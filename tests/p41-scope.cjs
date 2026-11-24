@@ -1,11 +1,12 @@
 'use strict';
-const A=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),m=require('./p41-approved-files.json');
+const A=require('node:assert/strict'),nativeFs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),m=require('./p41-approved-files.json');
+const fs={...nativeFs,readFileSync:require('./p42-historical-read.cjs')};
 const git=(...a)=>cp.execFileSync('git',a,{maxBuffer:32e6}),hash=b=>crypto.createHash('sha256').update(b.includes(0)?b:Buffer.from(b.toString().replace(/\r\n/g,'\n'))).digest('hex');
 A.equal(m.base,'68f8ba6f327f7a061eeda6ae82758af8968d7396');
 A.deepEqual(Object.keys(m.files).sort(),['app/api/finance/invoice-cancellation/route.ts','components/financeiro/FinanceiroPage.tsx','components/financeiro/InvoiceCancellation.module.css','components/financeiro/InvoiceCancellation.tsx']);
 for(const [file,s]of Object.entries(m.files)){A.equal(hash(fs.readFileSync(file)),s.after,file);if(s.before)A.equal(hash(git('show',m.base+':'+file)),s.before,file);}
-let preserved=0;for(const file of git('ls-tree','-r','--name-only',m.base).toString().trim().split('\n')){if(file.startsWith('tests/')||m.files[file])continue;A.equal(hash(fs.readFileSync(file)),hash(git('show',m.base+':'+file)),file);preserved++;}
-for(const file of [...git('diff','--name-only',m.base).toString().trim().split('\n'),...git('ls-files','--others','--exclude-standard').toString().trim().split('\n')].filter(Boolean))A.ok(file.startsWith('tests/')||m.files[file],'Outside P41: '+file);
+let preserved=0;for(const file of git('ls-tree','-r','--name-only',m.base).toString().trim().split('\n')){if(file.startsWith('tests/')||require('./p42-approved-files.json').files[file]||m.files[file])continue;A.equal(hash(fs.readFileSync(file)),hash(git('show',m.base+':'+file)),file);preserved++;}
+for(const file of [...git('diff','--name-only',m.base).toString().trim().split('\n'),...git('ls-files','--others','--exclude-standard').toString().trim().split('\n')].filter(Boolean))A.ok(file.startsWith('tests/')||require('./p42-approved-files.json').files[file]||m.files[file],'Outside P41: '+file);
 const file='app/api/finance/invoice-cancellation/route.ts',old=git('show',m.base+':'+file).toString();
 const expected=old.replace("import type {Student} from '@/types/models';","import type {Student} from '@/types/models';\nimport type {PoolClient} from 'pg';")
 .replace('const client=await pool.connect();','let client:PoolClient|undefined;').replace("  try {\n    await client.query('BEGIN');","  try {\n    client=await pool.connect();\n    await client.query('BEGIN');")

@@ -1,0 +1,41 @@
+{
+  "base": "7dc718bc552458f74f5de4b79c3f259f62d94827",
+  "files": {
+    "app/app/page.tsx": {
+      "before": "dd2c9575d5257ec9cf9b3a68b063b5a2795c6b7d1fb56303777f56520d777960",
+      "after": "58ddca32c616375e676e0b0ae930c8e9747d100b9511eb540090e87158bd110b"
+    },
+    "components/DmpApp.tsx": {
+      "before": "3fb2c1fb08eb78a4ed0adcd9f2c44b06013f4a53cd359983f6701708946f063e",
+      "after": "1e3f7b1978937b107d931d28fc0fe9107188ee9ea1f4c9c91b648e602c3690e6"
+    },
+    "components/appointments/FixedAppointments.tsx": {
+      "before": "06da5fbd6c3bd5ed5be870b8cffdc048df6bbb1461dfd0f8789a818237d5bd25",
+      "after": "d109844e2c841baa58eb85a260798c7f8902221428a2df710ac5d03d95693a1a"
+    },
+    "components/calendar/CalendarRosterEditor.tsx": {
+      "before": "39dd991c113b2f9a132e0a9bcb230418be4661152d50da6bc8e6030129134b65",
+      "after": "521c9ede34ad5bc85298b5137d4a51bc8fd794212c7ca0561649d27a27a1f449"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "19e50fb00fefd09a9da7a844abde6a826268ce1bbf200821e7ab34833decfda5",
+      "after": "91b74ee47b06b2d1b49658ba909158cac76d905c61aa841508ea095de2f6eec4"
+    },
+    "components/calendar/AgendaToolbar.tsx": {
+      "before": null,
+      "after": "1511a2286a0fa9ea717783e2302c5db69f1f4039578ce8dd3ffea00d4b799093"
+    },
+    "components/calendar/AgendaToolbar.module.css": {
+      "before": null,
+      "after": "4b94169b657d0a66a7c0b84038384bf5cc33b85f7475237652a0db03df6fa93d"
+    },
+    "components/settings/SettingsSections.module.css": {
+      "before": null,
+      "after": "a97559e308287d8c3beffcebf8ab7e28c5f33fedd9ec70cb1ec278f7d903f6ba"
+    },
+    "lib/widget/agenda-navigation.ts": {
+      "before": null,
+      "after": "1d565baa0e2372329b435b3dec77756a5b7cfac2336ac006e8ce8e0e2c679d56"
+    }
+  }
+}

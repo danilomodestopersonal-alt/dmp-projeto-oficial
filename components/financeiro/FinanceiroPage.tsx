@@ -7,7 +7,6 @@ import {editExpenseSeries,type ExpenseEditScope} from "@/lib/financeiro/expense-
 import {PixPayerProvider,PixPayerEditButton} from "./PixPayerEditor";
 import {pixDisplayLabel} from "@/lib/mercado-pago/pix-payer";
 import { FinanceSummaryView } from "./FinanceSummaryView";
-import { FinanceDeviceTrust } from "./FinanceDeviceTrust";
 import {InvoiceCancellation, InvoiceCancellationHistory, InvoiceCancelButton} from "./InvoiceCancellation";
 import cancellationStyles from "./InvoiceCancellation.module.css";
 import { PersonalManageButton, PersonalReceipts, PaymentHistory } from "./PersonalReceipts";
@@ -143,7 +142,7 @@ function ensureCalendarCompetence(base: FinanceData, students: Student[] = []): 
     : base;
 }
 
-export default function FinanceiroPage({students=[],onStudentsChange,onTrustRevoked}:{students?:Student[];onStudentsChange?:(next:Student[])=>void;onTrustRevoked?:()=>void}) {
+export default function FinanceiroPage({students=[],onStudentsChange}:{students?:Student[];onStudentsChange?:(next:Student[])=>void}) {
   const [storedData, setData] = useState<FinanceData>(financeSeedAugust2026);
   const [selectedCompetence, setSelectedCompetence] = useState<string | null>(null);
   const competence = selectedCompetence || storedData.currentCompetence;
@@ -634,7 +633,6 @@ export default function FinanceiroPage({students=[],onStudentsChange,onTrustRevo
           <p>{competenceLabel(competence)} · <strong>{futureReadOnly ? "Consulta futura" : competenceStatusLabel(data.competences[competence]?.status)}</strong> · {syncing ? "sincronizando..." : cloudWritable ? "nuvem ativa" : "backup local"}</p>
         </div>
         <div className={styles.topActions}>
-          <FinanceDeviceTrust onRevoked={onTrustRevoked} />
           <label className={styles.competencePicker}>
             <span>Competência</span>
             <select value={competence} onChange={event => dispatch({ type: "SWITCH_COMPETENCE", competence: event.target.value })}>

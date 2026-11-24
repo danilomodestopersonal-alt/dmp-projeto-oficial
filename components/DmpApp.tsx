@@ -41,14 +41,17 @@ import NavigationStrip from "./navigation/NavigationStrip";
 import ModuleSurface,{useModuleAppearance} from "./visual-modules/ModuleSurface";
 import {moduleFor} from "./visual-modules/defaults";
 import ModuleMetricIcon from "./visual-modules/MetricIcon";
-import WidgetWeekAgenda from "./WidgetWeekAgenda";
+import AgendaToolbar from "./calendar/AgendaToolbar";
+import {FinanceDeviceTrust} from "./financeiro/FinanceDeviceTrust";
+import settingsSections from "./settings/SettingsSections.module.css";
+import {widgetCalendarRange,widgetOccurrenceDestination,type WidgetOccurrence} from "@/lib/widget/agenda-navigation";
 import WidgetEventEditor from "./WidgetEventEditor";
 import {widgetTarget} from "@/lib/widget/links";
 import {createPortal} from "react-dom";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { restoredNavigation, moveDraftExercise, draftExercisesForReuse } from "../lib/navigation";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Assessment, CalendarEvent, Exercise, Measurements, Session, Student, TennisCategory, Workout, WorkoutProtocol, WorkoutSlot } from "@/types/models";
 import { importedStudents2026 } from "@/lib/imported-data";
 import { loadStudents, saveStudents } from "@/lib/storage";
@@ -139,6 +142,7 @@ export default function DmpApp() {
   const sharedAppearance=useSharedAppearance();
   const moduleAppearance=useModuleAppearance();
   const router = useRouter();
+  const widgetQuery=useSearchParams().toString();
   const [students, setStudents] = useState<Student[]>(importedStudents2026);
   const [studentsLoaded, setStudentsLoaded] = useState(false);
 const [cloudWritable, setCloudWritable] = useState(false);
@@ -166,8 +170,6 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const [calendarStatus, setCalendarStatus] = useState<{configured:boolean;connected:boolean}>({configured:false,connected:false});
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const calendarLoadSequence=useRef(0);
-  const [widgetWeek,setWidgetWeek]=useState(false);
-  useEffect(()=>{if(view!=="agenda"&&widgetWeek)setWidgetWeek(false);},[view,widgetWeek]);
   const [calendarRange,setCalendarRange]=useState<AgendaRange>("week");
   const [calendarAnchor,setCalendarAnchor]=useState(today());
   const [calendarLoading, setCalendarLoading] = useState(false);
@@ -220,8 +222,8 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const [spotifyProgressMs,setSpotifyProgressMs]=useState(0);
   const [selectedPerformanceActivityId,setSelectedPerformanceActivityId]=useState<string|null>(null);
   const deepLinkHandled = useRef(false);
-  const widgetNavigationHandled=useRef(false);
-  const [widgetAgendaEventId,setWidgetAgendaEventId]=useState<string|null>(null);
+  const widgetNavigationHandled=useRef<string|null>(null);
+  const [widgetAgendaOccurrence,setWidgetAgendaOccurrence]=useState<WidgetOccurrence|null>(null);
   const sessionReturnView = useRef<View>("student");
   const browserHistoryReady = useRef(false);
   const browserBackRestoring = useRef(false);
@@ -1394,7 +1396,6 @@ fetch("/api/google/status")
   useEffect(()=>{
     if(view!=="agenda"||!calendarStatus.connected)return;
     const request=agendaRequestRange(calendarAnchor,calendarRange);
-    if(widgetWeek&&calendarRange==="week")request.days=7;
     let cancelled=false;
     const loadSequence=++calendarLoadSequence.current;
     setCalendarLoading(true);
@@ -1410,7 +1411,7 @@ fetch("/api/google/status")
       );
     }).finally(()=>{if(!cancelled)setCalendarLoading(false);});
     return()=>{cancelled=true;};
-  },[view,calendarStatus.connected,calendarAnchor,calendarRange,students,widgetWeek]);
+  },[view,calendarStatus.connected,calendarAnchor,calendarRange,students]);
 
   function saveAssessment(assessment: Assessment) {
     if (!selectedStudent) return;
@@ -1479,7 +1480,6 @@ fetch("/api/google/status")
       }catch{if(attempt===financeAttempt.current){setFinancePin("");setFinancePinError("Não foi possível conferir o acesso. Tente novamente.");setShowFinancePin(true);}return;}
     }
     setShowFinancePin(false);
-    if(target==="agenda")setWidgetWeek(false);
     if(target==="workouts-overview")setWorkoutsOnly(false);
     if(target==="kids"){setKidsLessonRequest(null);setKidsStudentRequest(null);setKidsEntryKey(current=>current+1);}
     setView(target);
@@ -1518,30 +1518,29 @@ fetch("/api/google/status")
   useEffect(()=>{if(view!=="performance"&&selectedPerformanceActivityId)setSelectedPerformanceActivityId(null);},[view,selectedPerformanceActivityId]);
 
   // Widget occurrence context is one-shot; leaving Agenda never reopens it later.
-  useEffect(()=>{if(view!=="agenda"&&widgetAgendaEventId)setWidgetAgendaEventId(null);},[view,widgetAgendaEventId]);
+  useEffect(()=>{if(view!=="agenda"&&widgetAgendaOccurrence)setWidgetAgendaOccurrence(null);},[view,widgetAgendaOccurrence]);
 
   // Only widget URLs enter this bridge. Existing Home callbacks and calculations are untouched.
   useEffect(()=>{
-    if(!navigationReady||!studentsLoaded||widgetNavigationHandled.current)return;
-    const target=widgetTarget(window.location.search);if(!target)return;const consume=()=>{widgetNavigationHandled.current=true;window.history.replaceState(window.history.state,"","/app");};
+    if(!navigationReady||!studentsLoaded)return;
+    const target=widgetTarget(widgetQuery);if(!target){widgetNavigationHandled.current=null;return;}
+    if(widgetNavigationHandled.current===widgetQuery)return;
+    const consume=()=>{widgetNavigationHandled.current=widgetQuery;window.history.replaceState(window.history.state,"","/app");};
     if(target.kind==="home"){consume();setView("today");return;}
     if(target.kind==="student"){const student=students.find(s=>s.id===target.id);consume();if(student)openStudent(student.id);else alert("Aluno não encontrado. O registro pode ter sido removido.");return;}
     if(target.kind==="performance"){consume();setSelectedPerformanceActivityId(target.id||null);setView("performance");return;}
     if(target.kind==="kids"&&target.kids){consume();setKidsStudentRequest(null);setKidsLessonRequest(target.kids);setKidsEntryKey(current=>current+1);setView("kids");return;}
     if(target.kind==="commitment"){const note=notes.find(n=>n.id===target.id);if(!note)return;consume();setView("today");startEditingNote(note);return;}
-    if(target.kind==="agenda"&&target.range==="week")setWidgetWeek(true);
     setCalendarAnchor(target.date);
-    if(target.kind==="agenda"&&target.range==="preferred"){
-      setWidgetWeek(false);
-      let preferred="week";
-      try{preferred=localStorage.getItem("dmp.agenda.view")||"week";}catch{}
-      setCalendarRange((["day","week","month","year","list"].includes(preferred)?preferred:"week") as AgendaRange);
-    }else setCalendarRange(target.range==="week"?"week":"day");
+    let preferred:string|null=null;
+    try{preferred=localStorage.getItem("dmp.agenda.view");}catch{}
+    setCalendarRange(widgetCalendarRange(target,preferred));
+    setWidgetAgendaOccurrence(null);
     setView("agenda");
     if(target.kind==="new"){consume();setShowGoogleEventForm(true);return;}
     if(target.kind==="agenda"){consume();return;}
-    if(target.kind==="event"||target.kind==="kids"){setWidgetAgendaEventId(target.id);consume();}
-  },[navigationReady,studentsLoaded,students,notes]);
+    if(target.kind==="event"||target.kind==="kids"){setWidgetAgendaOccurrence({id:target.id,date:target.date});consume();}
+  },[navigationReady,studentsLoaded,students,notes,widgetQuery]);
 
   async function unlockFinance(event?:FormEvent,pinValue=financePin,trustDevice=false) {
     event?.preventDefault();
@@ -1965,13 +1964,13 @@ fetch("/api/google/status")
   </section></>;
 })() : null}
 
-          {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/><CalendarAgenda widgetWeek={widgetWeek} widgetNotes={notes} onWidgetNote={id=>{const note=notes.find(n=>n.id===id);if(note){setView("today");startEditingNote(note);}}} widgetEventId={widgetAgendaEventId} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
-          {view === "finance" ? <FinanceiroPage students={students} onStudentsChange={setStudents} onTrustRevoked={() => { financeAttempt.current++;setFinanceTrust(false);sessionStorage.removeItem(FINANCE_UNLOCK_KEY);setView("today");setFinancePin("");setShowFinancePin(true); }} /> : null}
+          {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/><CalendarAgenda widgetOccurrence={widgetAgendaOccurrence} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
+          {view === "finance" ? <FinanceiroPage students={students} onStudentsChange={setStudents} /> : null}
           {view === "reports" ? <><EvolutionReport students={students}/><PersonalReportsPage students={students} calendarEvents={calendarEvents} onStudent={openStudent} /></> : null}
           {view === "kids" ? <KidsPage key={kidsEntryKey} openRequest={kidsLessonRequest} openStudentId={kidsStudentRequest} onBack={()=>{setKidsLessonRequest(null);setKidsStudentRequest(null);setView("today");}} /> : null}
           {view === "performance" ? <PerformancePage openActivityId={selectedPerformanceActivityId} /> : null}
           {view === "data" ? <><DataCenter students={students} onReplace={setStudents} /><BackupCenter /></> : null}
-          {view === "settings" ? <SettingsCenter logout={logout} /> : null}
+          {view === "settings" ? <SettingsCenter logout={logout} onTrustRevoked={()=>{financeAttempt.current++;setFinanceTrust(false);sessionStorage.removeItem(FINANCE_UNLOCK_KEY);setFinancePin("");setFinancePinError("");}} /> : null}
           {view === "weather" ? <WeatherPage onBack={()=>setView("today")} /> : null}
         </div>
         {showFinancePin ? <FinancePinModal trust={financeTrust} onTrustChange={setFinanceTrust} pin={financePin} error={financePinError} busy={financeBusy} onChange={value => { const next=value.replace(/\D/g, "").slice(0,4);setFinancePin(next);setFinancePinError("");if(next.length===4)void unlockFinance(undefined,next,financeTrust); }} onClose={() => { financeAttempt.current++;setFinanceTrust(false);setShowFinancePin(false); setFinancePin(""); setFinancePinError(""); }} onSubmit={event => void unlockFinance(event,financePin,financeTrust)} /> : null}
@@ -2140,44 +2139,51 @@ function CalendarTodayPanel({onCorrected,kidsData,onKidsData,status,events,loadi
   </section>;
 }
 
-function CalendarAgenda({widgetWeek,widgetNotes,onWidgetNote,widgetEventId,onWidgetAbsence,status,events,loading,sync,students,range,anchor,onRange,onAnchor,onOpenStudent,onStartStudent,onOpenKids,onStatusChange,onRefresh,onNewEvent}:{widgetWeek?:boolean;widgetNotes?:DmpNote[];onWidgetNote?:(id:string)=>void;widgetEventId?:string|null;onWidgetAbsence?:(student:Student,event:CalendarEvent)=>Promise<void>;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];range:AgendaRange;anchor:string;onRange:(value:AgendaRange)=>void;onAnchor:(value:string)=>void;onOpenStudent:(id:string)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onOpenKids:(event:CalendarEvent)=>void;onStatusChange:(value:{configured:boolean;connected:boolean})=>void;onRefresh:()=>void;onNewEvent:()=>void}) {
-  const fixedState=useFixedAppointments(!widgetWeek&&!widgetEventId);
+function CalendarAgenda({widgetOccurrence,onWidgetAbsence,status,events,loading,sync,students,range,anchor,onRange,onAnchor,onOpenStudent,onStartStudent,onOpenKids,onStatusChange,onRefresh,onNewEvent}:{widgetOccurrence?:WidgetOccurrence|null;onWidgetAbsence?:(student:Student,event:CalendarEvent)=>Promise<void>;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];range:AgendaRange;anchor:string;onRange:(value:AgendaRange)=>void;onAnchor:(value:string)=>void;onOpenStudent:(id:string)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onOpenKids:(event:CalendarEvent)=>void;onStatusChange:(value:{configured:boolean;connected:boolean})=>void;onRefresh:()=>void;onNewEvent:()=>void}) {
+  const fixedState=useFixedAppointments();
   const [selectedFixed,setSelectedFixed]=useState<FixedOccurrence|null>(null);
-  const fixed=fixedAgendaProjection(fixedState.data,anchor,range,!widgetWeek&&!widgetEventId);
+  const fixed=fixedAgendaProjection(fixedState.data,anchor,range);
   const fixedById=new Map(fixed.map(o=>[o.id,o]));
   const [showMobileEncaixe,setShowMobileEncaixe]=useState(false);
-  const [showAgendaDate,setShowAgendaDate]=useState(false);
   const [showAgendaOptions,setShowAgendaOptions]=useState(false);
   const [timeEvent,setTimeEvent]=useState<CalendarEvent|null>(null);
   const [addingEvent,setAddingEvent]=useState<CalendarEvent|null>(null);
   const [appointmentEvent,setAppointmentEvent]=useState<CalendarEvent|null>(null);
   const [widgetEditingEvent,setWidgetEditingEvent]=useState<CalendarEvent|null>(null);
-  const widgetEventOpened=useRef<string|null>(null);
-  useEffect(()=>{if(!widgetEventId||widgetEventOpened.current===widgetEventId||loading)return;const event=events.find(e=>e.id===widgetEventId);if(!event)return;widgetEventOpened.current=widgetEventId;if(kidsCalendarRequest(event))onOpenKids(event);else if(!event.allDay)setWidgetEditingEvent(event);else setAddingEvent(event);},[widgetEventId,events,loading,onOpenKids]);
+  const widgetEventOpened=useRef<WidgetOccurrence|null>(null);
+  const widgetEvent=widgetOccurrence?events.find(e=>widgetOccurrenceDestination(e,students,widgetOccurrence)!=="history"):undefined;
+  useEffect(()=>{setAddingEvent(null);setTimeEvent(null);setAppointmentEvent(null);setWidgetEditingEvent(null);},[widgetOccurrence]);
+  useEffect(()=>{
+    if(!widgetOccurrence||widgetEventOpened.current===widgetOccurrence||loading||!widgetEvent)return;
+    widgetEventOpened.current=widgetOccurrence;
+    setAddingEvent(null);setTimeEvent(null);setAppointmentEvent(null);setWidgetEditingEvent(null);
+    const destination=widgetOccurrenceDestination(widgetEvent,students,widgetOccurrence);
+    if(destination==="kids")onOpenKids(widgetEvent);
+    else if(destination==="students")setAddingEvent(widgetEvent);
+    else if(destination==="appointment")setAppointmentEvent(widgetEvent);
+  },[widgetOccurrence,widgetEvent,students,loading,onOpenKids]);
   async function disconnect(){await fetch("/api/google/disconnect",{method:"POST"});onStatusChange({...status,connected:false});}
   async function removeEvent(id:string){if(!confirm("Excluir este compromisso do Google Calendar?"))return;const r=await fetch(`/api/google/events?id=${encodeURIComponent(id)}`,{method:"DELETE"});if(r.ok)onRefresh();else alert("Não foi possível excluir o compromisso.");}
   const visible:CalendarEvent[]=[...events.filter(event=>agendaRangeIncludes(event,anchor,range)),...fixed.map(o=>({id:o.id,summary:o.title,start:o.start,end:o.end,matchedStudentIds:[]}))].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
   const navigate=(direction:-1|1)=>onAnchor(shiftAgendaAnchor(anchor,range,direction));
   const openEvent=(event:CalendarEvent)=>{const own=fixedById.get(event.id);if(own){setSelectedFixed(own);return;}const kids=kidsCalendarRequest(event);if(kids){onOpenKids(event);return;}if(!getCalendarEventStudents(event,students).length){setAppointmentEvent(event);return;}setAddingEvent(event);};
   return <>
-    {widgetEventId&&!loading&&!events.some(e=>e.id===widgetEventId)?<WidgetOccurrenceHistory eventId={widgetEventId} date={anchor} students={students} onOpenStudent={onOpenStudent}/>:null}
-    {widgetWeek&&status.connected?<WidgetWeekAgenda anchor={anchor} events={events} students={students} notes={widgetNotes||[]} onAnchor={onAnchor} onEvent={event=>{if(kidsCalendarRequest(event))onOpenKids(event);else if(event.allDay)setAddingEvent(event);else setWidgetEditingEvent(event);}} onNote={id=>onWidgetNote?.(id)} loading={loading}/>:<>
-    <section className="agenda-view-toolbar"><div>{(["day","week","month","year","list"] as AgendaRange[]).map(value=><button key={value} className={range===value?"filter-active":"secondary"} onClick={()=>onRange(value)}>{agendaRangeLabel(value)}</button>)}</div><div className="agenda-period-nav"><button className="secondary" onClick={()=>navigate(-1)} aria-label="Período anterior">‹</button><strong>{agendaPeriodLabel(anchor,range)}</strong><button className="secondary" onClick={()=>navigate(1)} aria-label="Próximo período">›</button></div><button type="button" className="secondary agenda-mobile-only" aria-expanded={showAgendaDate} onClick={()=>setShowAgendaDate(value=>!value)}>Escolher data</button><input aria-label="Data da agenda" className={showAgendaDate?"agenda-date-picker is-open":"agenda-date-picker"} type="date" value={anchor} onChange={event=>{if(event.target.value){onAnchor(event.target.value);setShowAgendaDate(false);}}}/><button className="primary" onClick={onNewEvent}><span className="agenda-desktop-label">+ Novo compromisso</span><span className="agenda-mobile-label">+ Compromisso</span></button>{!widgetWeek&&!widgetEventId?<FixedAppointmentsManager anchor={anchor} events={events} selection={selectedFixed} onSelectionClose={()=>setSelectedFixed(null)}/>:null}{status.connected?<><button type="button" className="secondary agenda-mobile-only" onClick={()=>setShowMobileEncaixe(true)}>+ Encaixe</button><button type="button" className="secondary agenda-mobile-only" aria-expanded={showAgendaOptions} aria-controls="agenda-maintenance-options" onClick={()=>setShowAgendaOptions(value=>!value)}>Mais opções</button></>:null}</section>
+    {widgetOccurrence&&!loading&&!widgetEvent?<WidgetOccurrenceHistory eventId={widgetOccurrence.id} date={widgetOccurrence.date} students={students} onOpenStudent={onOpenStudent}/>:null}
+    <FixedAppointmentsManager anchor={anchor} events={events} selection={selectedFixed} onSelectionClose={()=>setSelectedFixed(null)} renderTrigger={onFixed=><AgendaToolbar range={range} anchor={anchor} period={agendaPeriodLabel(anchor,range)} count={visible.length} connected={status.connected} optionsOpen={showAgendaOptions} onRange={onRange} onAnchor={onAnchor} onNavigate={navigate} onNew={onNewEvent} onFixed={onFixed} onEncaixe={()=>setShowMobileEncaixe(true)} onOptions={()=>setShowAgendaOptions(value=>!value)}/>}/>
     {status.connected?<div id="agenda-maintenance-options" className={showAgendaOptions?"agenda-maintenance-options is-open":"agenda-maintenance-options"}><PersonalBatchCancellation anchor={anchor} onRefresh={onRefresh}/><PersonalAgendaTools anchor={anchor} onRefresh={onRefresh}/></div>:null}
     {!status.configured?<section className="panel setup-panel"><h2>Uma configuração única</h2><p>Para ativar, crie as credenciais OAuth no Google Cloud e configure <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code> e <code>APP_URL</code>. Depois o mesmo login funciona no computador e no celular.</p></section>:null}
     {status.connected||fixed.length?<section className="panel agenda-period-panel"><div className="panel-head"><div><h2>{agendaRangeTitle(range)}</h2><p className="muted">{agendaPeriodLabel(anchor,range)}</p></div><span className="status-chip ok">{visible.length} evento{visible.length===1?"":"s"}</span></div>{loading&&status.connected&&!fixed.length?<div className="calendar-empty">Carregando agenda...</div>:<AgendaRangeContent range={range} anchor={anchor} events={visible} fixed={fixed} students={students} onOpenEvent={openEvent} onOpenStudent={onOpenStudent} onStartStudent={onStartStudent} onOpenKids={onOpenKids} onAddStudent={setAddingEvent} onRemoveEvent={removeEvent} onSelectDate={date=>{onAnchor(date);onRange("day");}} onSelectMonth={date=>{onAnchor(date);onRange("month");}}/>}</section>:null}
-    {!widgetWeek&&!widgetEventId&&fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
+    {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
     <section className="panel agenda-connect agenda-connect-bottom"><div className="agenda-icon">📅</div><div className="agenda-connect-main"><h2>Google Calendar</h2><p>O Google continua sendo a agenda oficial. O DMP mantém os nomes e horários como estão na sua agenda e abre os treinos dos alunos daquele horário.</p><div className="agenda-roadmap"><span>✓ Atualiza ao abrir/voltar ao DMP</span><span>✓ Revisa o dia a cada 5 min em uso</span><span>✓ Domingo: pré-carrega 7 dias</span><span>✓ Vários alunos no mesmo horário</span><span>✓ Criar/excluir compromisso pelo DMP</span></div>{status.connected?<div className="agenda-sync-summary"><strong>Sincronização automática ativa</strong><span>Hoje{sync.dailyAt?` atualizado às ${formatSyncTime(sync.dailyAt)}`:" aguardando primeira atualização"}.</span><span>{sync.weeklyAt?`Última revisão semanal: ${formatSyncDateTime(sync.weeklyAt)} · ${sync.weeklyCount} compromissos.`:"A revisão dos próximos 7 dias acontece automaticamente no primeiro uso de domingo."}</span></div>:null}</div><div className="agenda-actions">{!status.configured?<span className="status-chip">Configuração pendente</span>:status.connected?<><span className="status-chip ok">Conectado</span><button className="primary" onClick={onNewEvent}>+ Compromisso</button><button className="secondary" onClick={onRefresh}>Atualizar</button><button className="secondary" onClick={disconnect}>Desconectar</button></>:<a className="primary button-link" href="/api/google/auth">Conectar Google</a>}</div></section>
-    </>}
     {widgetEditingEvent?<WidgetEventEditor event={widgetEditingEvent} students={getCalendarEventStudents(widgetEditingEvent,students)} onClose={()=>setWidgetEditingEvent(null)} onSaved={()=>{setWidgetEditingEvent(null);onRefresh();}} onStudents={()=>{setAddingEvent(widgetEditingEvent);setWidgetEditingEvent(null);}} onStudent={id=>{setWidgetEditingEvent(null);onOpenStudent(id);}} onPresence={id=>{setWidgetEditingEvent(null);onStartStudent(id,"attendance");}} onAbsence={student=>onWidgetAbsence?onWidgetAbsence(student,widgetEditingEvent):Promise.resolve()}/>:null}
     {showMobileEncaixe?<GoogleEventForm students={students} onClose={()=>setShowMobileEncaixe(false)} onSaved={()=>{setShowMobileEncaixe(false);onRefresh();}}/>:null}
     {timeEvent?<CalendarTimeEditor event={timeEvent} onClose={()=>setTimeEvent(null)} onSaved={()=>{setTimeEvent(null);setAddingEvent(null);onRefresh();}}/>:null}
     {appointmentEvent?<CalendarAppointmentDetails event={appointmentEvent} onClose={()=>setAppointmentEvent(null)} onSaved={onRefresh}/>:null}
-    {addingEvent&&!timeEvent?<AddStudentsToCalendarEventModal event={addingEvent} students={students} onClose={()=>setAddingEvent(null)} onSaved={()=>{setAddingEvent(null);onRefresh();}} onChangeTime={!widgetWeek&&!widgetEventId&&!addingEvent.allDay&&!kidsCalendarRequest(addingEvent)?()=>setTimeEvent(addingEvent):undefined}/>:null}
+    {addingEvent&&!timeEvent?<AddStudentsToCalendarEventModal event={addingEvent} students={students} onClose={()=>setAddingEvent(null)} onSaved={()=>{setAddingEvent(null);onRefresh();}} onChangeTime={!addingEvent.allDay&&!kidsCalendarRequest(addingEvent)?()=>setTimeEvent(addingEvent):undefined} onDetails={widgetOccurrence&&addingEvent.id===widgetOccurrence.id&&!addingEvent.allDay?()=>{setWidgetEditingEvent(addingEvent);setAddingEvent(null);}:undefined}/>:null}
   </>;
 }
 
-function AddStudentsToCalendarEventModal(props:{event:CalendarEvent;students:Student[];onClose:()=>void;onSaved:()=>void;onChangeTime?:()=>void}){return <CalendarRosterEditor {...props}/>;}
+function AddStudentsToCalendarEventModal(props:{event:CalendarEvent;students:Student[];onClose:()=>void;onSaved:()=>void;onChangeTime?:()=>void;onDetails?:()=>void}){return <CalendarRosterEditor {...props}/>;}
 
 function AgendaRangeContent({range,anchor,events,fixed=[],students,onOpenEvent,onOpenStudent,onStartStudent,onOpenKids,onAddStudent,onRemoveEvent,onSelectDate,onSelectMonth}:{range:AgendaRange;anchor:string;events:CalendarEvent[];fixed?:FixedOccurrence[];students:Student[];onOpenEvent:(event:CalendarEvent)=>void;onOpenStudent:(id:string)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onOpenKids:(event:CalendarEvent)=>void;onAddStudent:(event:CalendarEvent)=>void;onRemoveEvent:(id:string)=>void;onSelectDate:(date:string)=>void;onSelectMonth:(date:string)=>void}){
   const fixedById=new Map(fixed.map(o=>[o.id,o]));
@@ -2298,7 +2304,8 @@ function DataCenter({students,onReplace}:{students:Student[];onReplace:(students
 
 type DmpProfileSettings={birthdayImage?:string;birthdayMessage?:string;studentSummaryMessage?:string};
 const DEFAULT_STUDENT_SUMMARY_MESSAGE="Olá, {nome}! Segue um resumo do seu acompanhamento comigo:\n\n• Treinos realizados em {mes}: {treinos_mes}\n• Último treino: {ultimo_treino}\n{avaliacao}\n\nSeguimos acompanhando sua evolução! 💪";
-function SettingsCenter({logout}:{logout:()=>void}){
+function SettingsCenter({logout,onTrustRevoked}:{logout:()=>void;onTrustRevoked:()=>void}){
+  const [trustRevoked,setTrustRevoked]=useState(false);
   const [profile,setProfile]=useState<DmpProfileSettings>({birthdayMessage:"Parabéns pelo seu dia! 🎉 Desejo muita saúde, felicidade e um excelente novo ciclo. Abraço!",studentSummaryMessage:DEFAULT_STUDENT_SUMMARY_MESSAGE});
   const [health,setHealth]=useState<{database?:string;backup?:string;google?:string;strava?:string;spotify?:string;updatedAt?:string}>({});
   const [savingProfile,setSavingProfile]=useState(false);
@@ -2313,7 +2320,11 @@ function SettingsCenter({logout}:{logout:()=>void}){
   async function saveProfile(next=profile){setSavingProfile(true);try{const r=await fetch("/api/settings/profile",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});if(!r.ok)throw new Error();setProfile(next);alert("Configuração de comunicação salva.");}catch{alert("Não foi possível salvar a configuração.");}finally{setSavingProfile(false);}}
   function chooseImage(files:FileList|null){const file=files?.[0];if(!file)return;if(file.size>2_000_000){alert("Use uma imagem de até 2 MB.");return;}const reader=new FileReader();reader.onload=()=>setProfile(current=>({...current,birthdayImage:String(reader.result||"")}));reader.readAsDataURL(file);}
   const healthItems=[['Banco de dados',health.database,health.updatedAt?`Dados: ${new Date(health.updatedAt).toLocaleString("pt-BR")}`:null],['Backup',health.backup,null],['Google Agenda',health.google,null],['Strava',health.strava,null],['Spotify',health.spotify,null]];
-  return <><header className="dashboard-topbar"><div><p className="dashboard-eyebrow">Preferências e segurança</p><h1>Configurações</h1><p>Acesso, comunicação e saúde das integrações do DMP.</p></div></header><section className="dashboard-content settings-center-grid"><AccessSettings compact/><article className="panel settings-session-panel"><div className="panel-head"><div><h2>Sessão</h2><p className="muted">Use esta opção somente quando quiser encerrar seu acesso ao DMP neste aparelho.</p></div></div><button className="secondary settings-logout-button" onClick={logout}>Sair do DMP</button></article><article className="panel"><div className="panel-head"><div><h2>Comunicação de aniversário</h2><p className="muted">Imagem e mensagem usadas pelo aviso da Home.</p></div></div><label className="settings-image-upload">Imagem padrão<input type="file" accept="image/*" onChange={e=>chooseImage(e.target.files)}/></label>{profile.birthdayImage?<div className="settings-birthday-preview"><img src={profile.birthdayImage} alt="Imagem padrão de aniversário"/><button className="danger-link" onClick={()=>setProfile(current=>({...current,birthdayImage:""}))}>Remover imagem</button></div>:<p className="muted">Nenhuma imagem carregada.</p>}<label className="settings-message-label">Mensagem padrão<textarea rows={4} value={profile.birthdayMessage||""} onChange={e=>setProfile(current=>({...current,birthdayMessage:e.target.value}))}/></label><button className="primary" disabled={savingProfile} onClick={()=>void saveProfile()}>{savingProfile?"Salvando...":"Salvar comunicação"}</button></article><article className="panel"><div className="panel-head"><div><h2>Resumo do aluno para WhatsApp</h2><p className="muted">Edite o texto usado no botão WhatsApp resumo. Campos automáticos: {"{nome}"}, {"{mes}"}, {"{treinos_mes}"}, {"{ultimo_treino}"} e {"{avaliacao}"}.</p></div></div><label className="settings-message-label">Mensagem padrão<textarea rows={8} value={profile.studentSummaryMessage||""} onChange={e=>setProfile(current=>({...current,studentSummaryMessage:e.target.value}))}/></label><button className="primary" disabled={savingProfile} onClick={()=>void saveProfile()}>{savingProfile?"Salvando...":"Salvar mensagem do resumo"}</button></article><article className="panel settings-health-panel"><div className="panel-head"><div><h2>Central de saúde do DMP</h2><p className="muted">Visão rápida dos serviços essenciais.</p></div></div><div className="settings-health-list">{healthItems.map(([label,status,detail])=><div key={String(label)}><span className={`health-dot ${String(status||"").includes("Conectado")||String(status)==="Online"||String(status).startsWith("Último")||String(status)==="Pronto"?"ok":"warn"}`}/><div><strong>{label}</strong><small>{status||"Verificando..."}{detail?` · ${detail}`:""}</small></div></div>)}</div></article></section></>;
+  return <><header className="dashboard-topbar"><div><p className="dashboard-eyebrow">Preferências e segurança</p><h1>Configurações</h1><p>Acesso, comunicação e saúde das integrações do DMP.</p></div></header><section className={"dashboard-content "+settingsSections.groups}>
+    <details className={settingsSections.group} open><summary>Segurança e dispositivos</summary><div className={settingsSections.body+" "+settingsSections.security}><div className={settingsSections.access}><AccessSettings compact/></div><article className="panel"><h2>Confiança deste dispositivo</h2><p className="muted">Gerencie o acesso ao Financeiro neste aparelho. A revogação só ocorre quando você escolher a opção e confirmar.</p><FinanceDeviceTrust onRevoked={()=>{onTrustRevoked();setTrustRevoked(true);}}/>{trustRevoked?<p className={settingsSections.status} role="status">Confiança revogada. O próximo acesso ao Financeiro exigirá o PIN.</p>:<p className="muted">O botão aparece quando há confiança ativa neste dispositivo.</p>}</article><article className="panel settings-session-panel"><div className="panel-head"><div><h2>Sessão</h2><p className="muted">Use esta opção somente quando quiser encerrar seu acesso ao DMP neste aparelho.</p></div></div><button className="secondary settings-logout-button" onClick={logout}>Sair do DMP</button></article></div></details>
+    <details className={settingsSections.group}><summary>Comunicação e preferências</summary><div className={settingsSections.body+" settings-center-grid"}><article className="panel"><div className="panel-head"><div><h2>Comunicação de aniversário</h2><p className="muted">Imagem e mensagem usadas pelo aviso da Home.</p></div></div><label className="settings-image-upload">Imagem padrão<input type="file" accept="image/*" onChange={e=>chooseImage(e.target.files)}/></label>{profile.birthdayImage?<div className="settings-birthday-preview"><img src={profile.birthdayImage} alt="Imagem padrão de aniversário"/><button className="danger-link" onClick={()=>setProfile(current=>({...current,birthdayImage:""}))}>Remover imagem</button></div>:<p className="muted">Nenhuma imagem carregada.</p>}<label className="settings-message-label">Mensagem padrão<textarea rows={4} value={profile.birthdayMessage||""} onChange={e=>setProfile(current=>({...current,birthdayMessage:e.target.value}))}/></label><button className="primary" disabled={savingProfile} onClick={()=>void saveProfile()}>{savingProfile?"Salvando...":"Salvar comunicação"}</button></article><article className="panel"><div className="panel-head"><div><h2>Resumo do aluno para WhatsApp</h2><p className="muted">Edite o texto usado no botão WhatsApp resumo. Campos automáticos: {"{nome}"}, {"{mes}"}, {"{treinos_mes}"}, {"{ultimo_treino}"} e {"{avaliacao}"}.</p></div></div><label className="settings-message-label">Mensagem padrão<textarea rows={8} value={profile.studentSummaryMessage||""} onChange={e=>setProfile(current=>({...current,studentSummaryMessage:e.target.value}))}/></label><button className="primary" disabled={savingProfile} onClick={()=>void saveProfile()}>{savingProfile?"Salvando...":"Salvar mensagem do resumo"}</button></article></div></details>
+    <details className={settingsSections.group}><summary>Integrações e dados</summary><div className={settingsSections.body}><article className="panel settings-health-panel"><div className="panel-head"><div><h2>Central de saúde do DMP</h2><p className="muted">Visão rápida dos serviços essenciais.</p></div></div><div className="settings-health-list">{healthItems.map(([label,status,detail])=><div key={String(label)}><span className={`health-dot ${String(status||"").includes("Conectado")||String(status)==="Online"||String(status).startsWith("Último")||String(status)==="Pronto"?"ok":"warn"}`}/><div><strong>{label}</strong><small>{status||"Verificando..."}{detail?` · ${detail}`:""}</small></div></div>)}</div></article></div></details>
+  </section></>;
 }
 function AccessSettings({compact=false}:{compact?:boolean}){
   const [email,setEmail]=useState("");const [currentPassword,setCurrentPassword]=useState("");const [newPassword,setNewPassword]=useState("");const [confirmPassword,setConfirmPassword]=useState("");const [message,setMessage]=useState("");const [saving,setSaving]=useState(false);
@@ -2325,7 +2336,7 @@ function AccessSettings({compact=false}:{compact?:boolean}){
 function FinancePinModal({trust,onTrustChange,pin,error,busy,onChange,onClose,onSubmit}:{trust:boolean;onTrustChange:(value:boolean)=>void;pin:string;error:string;busy:boolean;onChange:(value:string)=>void;onClose:()=>void;onSubmit:(event:FormEvent)=>void}) {
   const [canTrust,setCanTrust]=useState(false);
   useEffect(()=>{setCanTrust(window.matchMedia("(pointer: coarse)").matches);},[]);
-  return <div className="modal-backdrop"><section className="modal"><div className="modal-head"><div><h2>Financeiro protegido</h2><p className="muted">Digite seu PIN para acessar. O Financeiro ficará liberado por 10 minutos.</p></div><button className="text-button" onClick={onClose}>Fechar</button></div><form className="form-grid" autoComplete="off" onSubmit={onSubmit}><label className="full">PIN<input autoFocus className="finance-pin-input" type="text" name="dmp-finance-pin" inputMode="numeric" autoComplete="one-time-code" maxLength={4} disabled={busy} value={pin} onChange={event=>onChange(event.target.value)} placeholder="••••" /></label>{canTrust?<label className="full" style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" style={{width:20,height:20}} checked={trust} disabled={busy} onChange={event=>onTrustChange(event.target.checked)} />Confiar neste dispositivo por 30 dias</label>:null}<p className="full muted">No celular pessoal, marque “Confiar neste dispositivo” antes de digitar o PIN para acessar diretamente nos próximos 30 dias. A confiança pode ser revogada no Financeiro.</p>{error?<div className="full restriction-mini">⚠ {error}</div>:null}<button className="primary full" disabled={busy||pin.length!==4}>{busy?"Validando...":"Entrar no Financeiro"}</button></form></section></div>;
+  return <div className="modal-backdrop"><section className="modal"><div className="modal-head"><div><h2>Financeiro protegido</h2><p className="muted">Digite seu PIN para acessar. O Financeiro ficará liberado por 10 minutos.</p></div><button className="text-button" onClick={onClose}>Fechar</button></div><form className="form-grid" autoComplete="off" onSubmit={onSubmit}><label className="full">PIN<input autoFocus className="finance-pin-input" type="text" name="dmp-finance-pin" inputMode="numeric" autoComplete="one-time-code" maxLength={4} disabled={busy} value={pin} onChange={event=>onChange(event.target.value)} placeholder="••••" /></label>{canTrust?<label className="full" style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" style={{width:20,height:20}} checked={trust} disabled={busy} onChange={event=>onTrustChange(event.target.checked)} />Confiar neste dispositivo por 30 dias</label>:null}<p className="full muted">No celular pessoal, marque “Confiar neste dispositivo” antes de digitar o PIN para acessar diretamente nos próximos 30 dias. A confiança pode ser revogada em Configurações → Segurança.</p>{error?<div className="full restriction-mini">⚠ {error}</div>:null}<button className="primary full" disabled={busy||pin.length!==4}>{busy?"Validando...":"Entrar no Financeiro"}</button></form></section></div>;
 }
 
 function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,onStudent,onKidsStudent,onMobileQuick,onMobileVoice}:{refined?:boolean;modern?:boolean;current:View;onNavigate:(view:View)=>void;logout:()=>void;students:Student[];onStudent:(id:string)=>void;onKidsStudent:(id:string)=>void;onMobileQuick:()=>void;onMobileVoice:()=>void}) {

@@ -1,0 +1,22 @@
+.mobile{display:none}
+@media(max-width:700px){
+ .desktop{display:none!important}
+ .mobile{display:block;position:relative;margin-bottom:8px;padding:4px 6px;background:#fff;border:1px solid #d6e1d9;border-radius:12px;color:#263c35}
+ .firstRow{display:grid;grid-template-columns:80px 36px minmax(0,1fr) 36px 36px;align-items:center;gap:2px;min-height:44px}
+ .mobile button,.mobile select{box-sizing:border-box;min-width:0;min-height:44px;margin:0;font:inherit;font-size:14px;line-height:1.25;cursor:pointer}
+ .firstRow select{width:100%;max-width:100%;padding:8px 19px 8px 7px;color:#244e43;border:1px solid #d6e1d9;border-radius:8px;background:#f5f8f4;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpath d='m1 2 4 4 4-4' fill='none' stroke='%23244e43' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center}
+ .mobile .icon{display:inline-flex;align-items:center;justify-content:center;width:36px;min-width:36px;border:0;border-radius:8px;background:transparent;color:#244e43;padding:4px;font-size:25px}
+ .icon svg{width:19px;height:19px}
+ .period{min-width:0;text-align:center;font-size:14px;line-height:1.2;overflow-wrap:normal;font-weight:650}
+ .secondRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-top:1px solid #eef1eb}
+ .count{padding-left:7px;font-size:13px;color:#586d64}
+ .actions{display:flex;align-items:center;gap:4px}
+ .mobile .newButton{width:auto;padding:6px 12px;border:0;border-radius:8px;background:#edf4ec;color:#244e43;font-weight:650}
+ .menu,.datePopover{position:absolute;right:6px;top:calc(100% + 3px);z-index:35;background:#fff;border:1px solid #d6e1d9;border-radius:12px;box-shadow:0 10px 26px #18392d26;padding:6px;max-width:calc(100% - 12px)}
+ .menu{display:grid;min-width:190px}
+ .menu button{width:100%;padding:10px 12px;border:0;border-radius:7px;background:#fff;color:#263c35;text-align:left}
+ .menu button:hover,.mobile button:focus-visible{background:#eef4eb}
+ .datePopover label{display:grid;gap:6px;padding:8px;font-size:14px}
+ .datePopover input{width:100%;min-width:0;min-height:44px;box-sizing:border-box;font:inherit}
+ .mobile button:focus-visible,.mobile select:focus-visible{outline:2px solid #397dbe;outline-offset:1px}
+}

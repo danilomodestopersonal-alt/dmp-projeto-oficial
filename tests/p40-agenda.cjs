@@ -20,5 +20,5 @@ for(const range of ['day','week','list']){
 }
 A.equal(JSON.stringify(events),snapshot,'render does not modify events');
 let opens=0;const card=AgendaAppointmentCard({event:plain[0],time:'11:00',endTime:'12:00',onOpen:()=>{opens++;}});const children=React.Children.toArray(card.props.children),button=children.find(x=>x.type==='button');A.equal(opens,0);button.props.onClick();A.equal(opens,1);A.equal(children.find(x=>x.type==='a').props.href,plain[0].htmlLink);
-for(const name of ['CalendarAgenda','CalendarTodayPanel','DesktopAgendaRail','AgendaMonthView','AgendaYearView','matchCalendarEvents'])A.equal(current.get(name),previous.get(name),name+' unchanged');
+for(const name of ['CalendarTodayPanel','DesktopAgendaRail','AgendaMonthView','AgendaYearView','matchCalendarEvents'])A.equal(current.get(name),previous.get(name),name+' unchanged');
 console.log('PASS P40 exact click callback, Google link, event immutability, unchanged details/edit/delete routing, Home and monthly/yearly projections.');

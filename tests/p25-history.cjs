@@ -13,7 +13,9 @@ const corrected=A.correctedAttendance(absence,A.correctionRevision(absence));ass
 // Render actual HistoryPanel for shared desktop/mobile DOM, never rewriting source under test.
 const source=H.read('components/DmpApp.tsx'),ast=ts.createSourceFile('app.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const extract=name=>ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name).getText(ast);
-const deps={useState:x=>[x,()=>{}],React,today:()=>today,normalizeName:s=>s.toLowerCase(),dateOffset:()=>'',formatDate:s=>s,assessmentSorted:s=>s.assessments,consultationStyles:{trigger:'trigger'},sessionSourceLabel:s=>s.source,exportStudentSessionsCsv(){},RecordsConsultation:()=>null,isRealizedSession};
+// Use the fixture date for both today() and the rolling 30-day cutoff.
+const FixtureDate=class extends Date{constructor(value){super(value===undefined?today+'T12:00:00Z':value)}};
+const deps={Date:FixtureDate,useState:x=>[x,()=>{}],React,today:()=>today,normalizeName:s=>s.toLowerCase(),dateOffset:()=>'',formatDate:s=>s,assessmentSorted:s=>s.assessments,consultationStyles:{trigger:'trigger'},sessionSourceLabel:s=>s.source,exportStudentSessionsCsv(){},RecordsConsultation:()=>null,isRealizedSession};
 const m={exports:{}};new Function('require','module','exports',...Object.keys(deps),H.compile(extract('HistoryPanel')+'\nexports.HistoryPanel=HistoryPanel'))(require,m,m.exports,...Object.values(deps));
 const student={...people[0],sessions:[absence,{...absence,id:'ancient',date:'2020-01-01'},present,workout,{...present,id:'future',date:'2099-01-01'}]};
 const html=renderToStaticMarkup(React.createElement(m.exports.HistoryPanel,{student,onSave(){},onDelete(){},onUseToday(){},onOpenWorkout(){},onCorrected(){}}));
