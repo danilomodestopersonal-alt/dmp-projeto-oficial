@@ -1,3 +1,4 @@
+import {operationalSession} from "../calendar/absence-policy";
 import type {CalendarEvent,Session,Student} from "@/types/models";
 import {getCalendarEventStudents,kidsCalendarRequest} from "./home-source";
 import {occurrenceState} from "./attendance-state";
@@ -21,7 +22,7 @@ export function widgetOccurrenceHistory(students:Student[],matched:CalendarEvent
   events.set(e.id,e);
  }
  for(const student of students)for(const session of student.sessions||[]){
-  if(session.date!==date)continue;
+  if(session.date!==date||!operationalSession(session))continue;
   const e=session.calendarEvent;
   if(!e?.id?.trim()){if(session.source==="ABSENCE")diagnose("unlinked-absence",undefined,student.id);continue;}
   const group=groups.get(e.id)||[];group.push({student,session});groups.set(e.id,group);

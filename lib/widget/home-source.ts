@@ -96,4 +96,4 @@ export function getCalendarEventStudents(event:CalendarEvent,students:Student[])
     .map(id=>students.find(student=>student.id===id))
     .filter((student):student is Student=>Boolean(student));
 }
-export function calendarEventDate(event:CalendarEvent){return event.start.slice(0,10);}
+export function calendarEventDate(event:CalendarEvent){return event.allDay||!Number.isFinite(Date.parse(event.start))?event.start.slice(0,10):new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(event.start));}

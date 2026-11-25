@@ -1,6 +1,8 @@
+import {operationalSession} from "../calendar/absence-policy";
 import type {CalendarEvent,Student,Session} from "@/types/models";
 import {kidsCalendarRequest,getCalendarEventStudents} from "./home-source";
 export function officialCounts(events:CalendarEvent[],students:Student[],sessions:{student:Student;session:Session}[]){
+  sessions=sessions.filter(item=>operationalSession(item.session));
   const timed=events
     .filter(event=>!event.allDay)
     .sort((a,b)=>a.start.localeCompare(b.start));
@@ -40,6 +42,7 @@ return {programmed,attended:attended.length,absent:absent.length,remaining:remai
 }
 
 export function officialPeople(events:CalendarEvent[],students:Student[],sessions:{student:Student;session:Session}[]){
+  sessions=sessions.filter(item=>operationalSession(item.session));
   const timed=events
     .filter(event=>!event.allDay)
     .sort((a,b)=>a.start.localeCompare(b.start));

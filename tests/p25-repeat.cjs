@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),H=require('./p15-harness.cjs');
-(async()=>{
+(async()=>require('./p43-harness.cjs').clock(H.date+'T12:00:00Z',async()=>{
  const people=H.students(),g=H.google(),L=H.loader({},g.fetch),R=L('lib/calendar/absence-removal.ts');
  const op={key:R.absenceKey('person',H.event.id),studentId:'person',event:{...H.snapshot(),etag:H.event.etag},state:'pending',message:'',updatedAt:''};
  await R.removeAbsentParticipant(op,people,'synthetic',g.fetch);
@@ -19,6 +19,7 @@ const assert=require('node:assert/strict'),H=require('./p15-harness.cjs');
  const register=load('app/api/google/absence/route.ts');
  const again=await register.POST(req({action:'register',studentId:'person',event:{...H.snapshot(),etag:g.event.etag}}));assert.equal(again.status,200,JSON.stringify(again.body));assert(again.body.saved);assert.equal(again.body.operation.state,'confirmed');
  assert.equal(state.students[0].sessions.length,1);assert.equal(state.students[0].sessions[0].source,'ABSENCE');assert.notEqual(state.students[0].sessions[0].id,'absence-1');assert.equal(state.students[0].undoneAbsences[0].session.id,'absence-1');
- assert(!JSON.parse(g.event.extendedProperties.private.dmpRosterV1).ids.includes('person'));
- console.log('PASS P25 repeat: undo restores exact occurrence; new absence removes again; old audit preserved, no duplicate presence.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+ assert(JSON.parse(g.event.extendedProperties.private.dmpRosterV1).ids.includes('person'));
+ assert.equal(again.body.session.absenceMode,'KEEP_OCCURRENCE');
+ console.log('PASS P25 repeat: undo restores exact occurrence; new same-day absence preserves event (P43); old audit preserved, no duplicate presence.');
+}))().catch(e=>{console.error(e);process.exitCode=1});

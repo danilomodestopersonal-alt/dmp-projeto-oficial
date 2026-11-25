@@ -1,10 +1,11 @@
+import type {AbsenceMode} from "./absence-policy";
 import {createHash} from "node:crypto";
 import {calendarRoster,ROSTER_KEY,rosterIds,rosterSummary,type RosterEdit} from "./roster";
 import {matchCalendarEvents,kidsCalendarRequest} from "../widget/home-source";
 import type {CalendarEvent,Student} from "../../types/models";
 
 export const ABSENCE_MARKER="dmpAbsenceRemovalV1";
-export type AbsenceOperation={key:string;studentId:string;event:CalendarEvent;state:"pending"|"confirmed"|"conflict";message:string;updatedAt:string;repairEmpty?:boolean};
+export type AbsenceOperation={mode?:AbsenceMode;key:string;studentId:string;event:CalendarEvent;state:"pending"|"confirmed"|"conflict";message:string;updatedAt:string;repairEmpty?:boolean};
 export const absenceKey=(studentId:string,eventId:string)=>createHash("sha256").update(JSON.stringify([studentId,eventId])).digest("hex");
 export class AbsenceConflict extends Error {}
 // Only fields relevant to ownership, participants and occurrence identity. No credentials.
@@ -21,6 +22,7 @@ export function cancelledByAbsence(event:any,studentId:string):boolean{
  }catch{return false;}
 }
 export async function removeAbsentParticipant(op:AbsenceOperation,students:Student[],token:string,request:typeof fetch=fetch):Promise<CalendarEvent>{
+ if(op.mode==="KEEP_OCCURRENCE")throw new AbsenceConflict("Esta ausência preserva a ocorrência no Google; não há retirada para repetir.");
  const url=(id:string)=>"https://www.googleapis.com/calendar/v3/calendars/primary/events/"+encodeURIComponent(id);
  const read=async(id:string)=>{const r=await request(url(id),{headers:{authorization:`Bearer ${token}`},cache:"no-store",signal:AbortSignal.timeout(15000)});if(r.status===404||r.status===410)throw new AbsenceConflict("A ocorrência não está disponível no Google. Confira manualmente; a ausência foi preservada.");if(!r.ok)throw Error(`Google não pôde ser consultado (HTTP ${r.status}). Tente novamente.`);const e=await r.json();if(e.id!==id)throw new AbsenceConflict("Identidade da ocorrência divergente.");return e;};
  const event=await read(op.event.id);

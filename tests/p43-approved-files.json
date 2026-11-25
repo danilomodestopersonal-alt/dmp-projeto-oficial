@@ -1,0 +1,57 @@
+{
+  "base": "ba414bd6fc2c7caf41610456bd87f2f597fc9013",
+  "files": {
+    "app/api/google/absence/route.ts": {
+      "before": "ff6d1b2ef1d80398fc4e6005f6b80cf6ab011ac00ab1ccd768808868004f738e",
+      "after": "c185ca0f36b580a736e2f092f164da485bde047e66e242a5c61f9f271878e474"
+    },
+    "components/DmpApp.tsx": {
+      "before": "1e3f7b1978937b107d931d28fc0fe9107188ee9ea1f4c9c91b648e602c3690e6",
+      "after": "a1c49df3cb5cadd9ca19cf91a25dafbc4b18688489d22881d330b6e9f9b86227"
+    },
+    "components/calendar/AbsenceSyncPanel.tsx": {
+      "before": "e94afb8528400b30eed4e2ba263bdb9d182f9019633cf0800206445257ca58b4",
+      "after": "4203dee24a4c7d89365850bbd1f84c21d6e299758f886c70edc9d70fb00c1737"
+    },
+    "lib/calendar/absence-pending.ts": {
+      "before": "0dc30cb0628631205e2f471996b567bc002c24cf1c7503cf7e88d907e50a91f4",
+      "after": "5a263782e2a97b03596e6c73e80864f5be396b38036860c350918d109971fff5"
+    },
+    "lib/calendar/absence-removal.ts": {
+      "before": "8dcf06b952416bf065652cbe0fdbac4757dea0b0291094e1a9afcc9fa2cf754b",
+      "after": "63e60cc61d9748a760a36d7d2a77ea979cc52a198159e0db4d774d744c85353b"
+    },
+    "lib/calendar/absence-policy.ts": {
+      "before": null,
+      "after": "e8cc650bfd3e7839f242289bbe74407413b16761c900fa6a4eb872575539f587"
+    },
+    "lib/calendar/absence-occurrence.ts": {
+      "before": null,
+      "after": "c6e5335fa198e43a9c8a36eec849afc1bcb201105a07ce8b3c875ab3fdab4da5"
+    },
+    "lib/widget/home-source.ts": {
+      "before": "4cb714987623649465501e285876328449c18a76621635ba70e81c07063bff07",
+      "after": "8f8721d1efbe139fbe29f5868011d8538d8053ebfdf731256aeea4a368a7cf53"
+    },
+    "lib/widget/occurrence-history.ts": {
+      "before": "2254c11a449f1913169e92e4330ed458a71d11dc0dfaee351d9582301d8b2b19",
+      "after": "36495a062f6ef546c4fa97a5db522f9883bd440c98e90ae9a1ee8d947a777231"
+    },
+    "lib/widget/student-action.ts": {
+      "before": "f44eec788d12090f078c24279897ec17cea6a46c913d446bb421a24ac270ef49",
+      "after": "6aba8523ab7e7c6264fa63689e5383089e5e78d3cfb5ab13fd5a68626b0a2693"
+    },
+    "lib/widget/summary.ts": {
+      "before": "6ee23ec9f78f116c95c2db9db60dfbaa28f243460b97c71ad9d1d8d9109864df",
+      "after": "c500cad7890b56b0d3189630aacd24e57ad3401176ce6c2da5cc37336e63fe21"
+    },
+    "lib/widget/today.ts": {
+      "before": "50b69e61f22ecf677b3f4ce3d861da1a9ea815b787763bf78be6f1277202eed0",
+      "after": "71123823e5e2bc79f617a384b0be8ca69850b96b7237a1e13e53c450e1ff9f32"
+    },
+    "types/models.ts": {
+      "before": "78dafa9aaa4d31cdfe953fed5eca57f6df4b1e781ccc8bc0466351495b80a26e",
+      "after": "e5c8685fec1acd577d4537d1d5a80bdf553a8d49de64e8a5c6e2310c58bd39bb"
+    }
+  }
+}
