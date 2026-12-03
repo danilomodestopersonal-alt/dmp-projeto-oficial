@@ -1,4 +1,5 @@
 "use client";
+import { kidsStudentReportBody, kidsStudentReportDocument } from "@/lib/kids/student-report";
 import {KidsTeacherSubstitution} from '@/components/calendar/AgendaOperations';
 import { mergeKidsStudentRegistryGroup } from "@/lib/kids/class-history";
 import { addChamadaReplacement, removeChamadaReplacement, chamadaSaveMatches } from "@/lib/kids/chamada-replacement";
@@ -3015,7 +3016,7 @@ function Reports({
   );
 }
 
-type Report = { title: string; subtitle: string; body: string; text: string };
+type Report = { title: string; subtitle: string; body: string; text: string; layout?: "kids-student" };
 function buildKidsFinancialReport(data:KidsData,finance:FinanceData|null):Report{
   const competence=finance?.currentCompetence||currentMonth();
   const monthEntries=(finance?.dsKids||[]).filter(item=>item.competence===competence);
@@ -3103,7 +3104,6 @@ function buildReport(
   kind: "student" | "class",
   id: string,
 ): Report {
-  const eligible = (lesson: KidsLesson) => lesson.status !== "HOLIDAY";
   if (kind === "class") {
     const group = data.classes.find((item) => item.id === id);
     if (!group) return { title: "Relatório", subtitle: "", body: "", text: "" };
@@ -3156,24 +3156,13 @@ function buildReport(
       .map((student) => ({ group, student })),
   );
   const name = occurrences[0]?.student.name || "Aluno";
-  const lessonSet = data.lessons.filter(lesson=>occurrences.some(item=>item.group.id===lesson.classId&&(!item.student.startDate||item.student.startDate<=lesson.date))&&eligible(lesson));
   const history=kidsStudentHistory(data,id);
   const {present,absent,cancelled,pending,replaced}=history.metrics;
   const rate=present+absent?Math.round(present/(present+absent)*100):0;
-  const contents = lessonSet
-    .filter((item) => item.date <= localDate())
-    .filter((item) => item.objective || item.actualPlan)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .map(
-      (item) =>
-        `<li><b>${formatDate(item.date)}</b> — ${item.status === "SCHEDULED" && lessonHasPassed(item, data.classes) ? "Realizada" : statusLabel[item.status]}${item.theme ? ` — ${escapeHtml(item.theme)}` : ""}${item.objective ? `<br>${escapeHtml(item.objective)}` : ""}</li>`,
-    )
-    .join("");
   const studentReplacementBalance = computeKidsStudentReplacementBalance(data, id);
-    const baseBody = `<div class="metrics"><b>${present}<small>Presenças</small></b><b>${absent}<small>Faltas</small></b><b>${cancelled}<small>Aulas canceladas</small></b><b>${rate}%<small>Frequência</small></b><b>${replaced}<small>Reposições realizadas</small></b><b>${pending}<small>Reposições pendentes</small></b></div><h3>Turmas</h3><p>${occurrences.map((item) => escapeHtml(item.group.name)).join(" · ")}</p><h3>Objetivos e conteúdos</h3><ul>${contents || "<li>Nenhum conteúdo registrado.</li>"}</ul>`;
-    const timeline=`<h3>Histórico da criança</h3><ul>${history.rows.map(row=>`<li><b>${formatDate(row.date)}</b> · ${escapeHtml(row.type)} · ${escapeHtml(row.title)}<br>${escapeHtml(row.detail)}</li>`).join("")||"<li>Nenhum registro no período.</li>"}</ul>`;
-    const body = `${kidsReplacementBalanceReportHtml(studentReplacementBalance)}${baseBody}${timeline}`;
+  const body = kidsStudentReportBody(data,studentReplacementBalance,{present,absent,cancelled,rate,replaced,pending},occurrences.map(item=>item.group));
   return {
+    layout: "kids-student",
     title: `Relatório de ${name}`,
     subtitle: `Período: ${formatDate(data.semesterStart)} a ${formatDate(data.semesterEnd)}`,
     body,
@@ -3181,6 +3170,7 @@ function buildReport(
   };
 }
 function reportHtml(report: Report) {
+  if(report.layout==="kids-student")return kidsStudentReportDocument(report,location.origin);
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(report.title)}</title><style>body{font-family:Arial,sans-serif;color:#173d37;max-width:850px;margin:30px auto;padding:24px}header{display:flex;justify-content:space-between;border-bottom:4px solid #ef7d00;padding-bottom:18px}img{width:160px;object-fit:contain;background:#fff}h1{margin:0}.teacher{font-weight:700;color:#ef7d00}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0}.metrics b{border:1px solid #ddd;border-radius:14px;padding:18px;font-size:24px}.metrics small{display:block;font-size:12px;color:#666;margin-top:5px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px;border-bottom:1px solid #ddd}@media print{body{margin:0}}</style></head><body><header><div><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(report.subtitle)}</p><p class="teacher">Professor Danilo Modesto</p></div><img src="${location.origin}/logo-ctds.png"></header><main>${report.body || "<p>Nenhum dado disponível para este relatório.</p>"}</main></body></html>`;
 }
 function printReport(report: Report) {
@@ -3190,6 +3180,7 @@ function printReport(report: Report) {
   win.document.write(reportHtml(report));
   win.document.close();
   const run = () => {
+    if(report.layout==="kids-student")(win as Window & {dmpPrepareStudentPrint?:()=>boolean}).dmpPrepareStudentPrint?.();
     win.focus();
     win.print();
   };
