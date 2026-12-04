@@ -1,0 +1,16 @@
+'use strict';
+const A=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),m=require('./p45-approved-files.json');
+const git=(...a)=>cp.execFileSync('git',a,{maxBuffer:32e6}),hash=b=>crypto.createHash('sha256').update(b.includes(0)?b:Buffer.from(b.toString().replace(/\r\n/g,'\n'))).digest('hex');
+A.equal(m.base,'388f8385e72cd566177a091c7d329d7df15c10b1');
+const allowed=['app/api/finance/other-receipt/route.ts','components/financeiro/FinanceSummaryView.tsx','components/financeiro/FinanceiroPage.tsx','components/financeiro/OtherReceiptEditor.tsx','components/financeiro/OtherReceipts.module.css','components/financeiro/OtherReceiptsSummary.tsx','lib/financeiro/other-receipts.ts','lib/financeiro/receipt-edit.ts','lib/students/lifecycle-calendar.ts','types/financeiro.ts'];
+A.deepEqual(Object.keys(m.files).sort(),allowed.sort());
+for(const [f,s]of Object.entries(m.files)){A.equal(hash(fs.readFileSync(f)),s.after,f);if(s.before){A.equal(hash(git('show',m.base+':'+f)),s.before,f);const altered=fs.readFileSync(f,'utf8')+'\n// unreviewed';A.equal(require('./p45-original-files.cjs')(f,altered),altered,'Unapproved source cannot masquerade as old snapshot');}}
+let preserved=0;for(const f of git('ls-tree','-r','--name-only',m.base).toString().trim().split('\n')){if(f.startsWith('tests/')||m.files[f])continue;A.equal(hash(fs.readFileSync(f)),hash(git('show',m.base+':'+f)),f);preserved++;}
+for(const f of [...git('diff','--name-only',m.base).toString().trim().split('\n'),...git('ls-files','--others','--exclude-standard').toString().trim().split('\n')].filter(Boolean))A.ok(f.startsWith('tests/')||m.files[f],'Outside P45: '+f);
+A.equal(git('diff',m.base,'--','app/api/mercado-pago','lib/mercado-pago','app/api/students','app/api/data','app/api/kids','lib/kids','components/kids','android-widget','components/DmpApp.tsx','lib/financeiro/calculos.ts','lib/financeiro/operacoes.ts','lib/financeiro/invoice-cancellation.ts').toString(),'');
+A.ok(!fs.existsSync('lib/mercado-pago/release-reserves.ts'));
+const old=f=>git('show',m.base+':'+f).toString(),now=f=>fs.readFileSync(f,'utf8');
+const page='components/financeiro/FinanceiroPage.tsx';A.equal(now(page).replace('receiptEditing={{data:storedData,disabled:cancellationDisabled,onSaving:invoiceSaving,onSaved:acceptInvoiceCancellation}} ','').replace('          <>\n            {cancellationMessage?<p role="status" className={cancellationStyles.success}>{cancellationMessage}</p>:null}\n            <FinanceSummaryView','          <>\n            <FinanceSummaryView'),old(page),'Only safe receipt callback wiring and summary confirmation added to FinanceiroPage');
+const lifecycle='lib/students/lifecycle-calendar.ts';A.equal(now(lifecycle).slice(now(lifecycle).indexOf('export async function executeLifecycle')),old(lifecycle).slice(old(lifecycle).indexOf('export async function executeLifecycle')),'Existing durable/idempotent Google execution untouched');
+A.doesNotMatch(now('app/api/finance/other-receipt/route.ts'),/mercado_pago|UPDATE.*students|fetch\(|DELETE|ALTER TABLE/);
+console.log('PASS P45 scope: 10 exact production files; '+preserved+' preserved; finance arithmetic, MP/P23/P39, student persistence, Kids P44 and Google execution untouched');

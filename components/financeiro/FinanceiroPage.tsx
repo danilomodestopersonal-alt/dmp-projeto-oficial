@@ -677,7 +677,8 @@ export default function FinanceiroPage({students=[],onStudentsChange}:{students?
 
         {tab === "summary" && !futureView.unavailable ? (
           <>
-            <FinanceSummaryView summary={summary} mercadoPagoBalance={mercadoPagoBalance} onOpen={setTab} onFilter={(next,target)=>{setListFilter(next);setTab(target);}} />
+            {cancellationMessage?<p role="status" className={cancellationStyles.success}>{cancellationMessage}</p>:null}
+            <FinanceSummaryView receiptEditing={{data:storedData,disabled:cancellationDisabled,onSaving:invoiceSaving,onSaved:acceptInvoiceCancellation}} summary={summary} mercadoPagoBalance={mercadoPagoBalance} onOpen={setTab} onFilter={(next,target)=>{setListFilter(next);setTab(target);}} />
 
 
 

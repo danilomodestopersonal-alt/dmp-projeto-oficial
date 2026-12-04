@@ -15,6 +15,9 @@ const day=86400000;
 const at=(date:string,time='00:00')=>date+'T'+time+':00-03:00';
 const nextDay=(date:string,days:number)=>new Date(Date.parse(date+'T12:00:00Z')+days*day).toISOString().slice(0,10);
 const stamp=(iso:string)=>new Date(iso).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+// Google birthdays and all-day/special events are not Personal lessons. Keep
+// them outside candidate discovery, before testing lesson recurrence shapes.
+const lessonCandidate=(e:Event)=>!e.start?.date&&!e.end?.date&&(!e.eventType||e.eventType==='default');
 export function lifecycleCommand(input:any,now=saoPauloDate()):LifecycleCommand{
  if(!input||!['pause','resume'].includes(input.kind)||typeof input.studentId!=='string'||!input.studentId||input.studentId.length>256||!validDate(input.from)||input.from<now)fail('Escolha o aluno e uma data de hoje ou futura.');
  const c:LifecycleCommand={kind:input.kind,studentId:input.studentId,from:input.from};
@@ -98,25 +101,26 @@ export async function buildLifecyclePlan(command:LifecycleCommand,students:Stude
   const processed=new Set<string>();
   for(const parent of parents){
    const exceptions=all.filter(e=>e.recurringEventId===parent.id);
-   const related=[parent,...exceptions.filter(e=>e.status!=='cancelled')];
+   const related=[parent,...exceptions.filter(e=>e.status!=='cancelled')].filter(lessonCandidate);
    const relevant=related.some(e=>(mappedPersonal(e,e===parent?undefined:parent,students).matchedStudentIds||[]).includes(student!.id)||unresolvedTarget(e,e===parent?undefined:parent,student!,students))||calendarRoster(parent.extendedProperties?.private).rules.some(r=>r.add.includes(student!.id));
    if(!relevant)continue;
    // Only the weekly shape supported by the existing safe cancellation flow.
-   if(!(parent.recurrence as string[]).some(r=>/^RRULE:FREQ=WEEKLY(?:;|$)/.test(r)))fail('Há uma recorrência fora do padrão semanal seguro. Revise essa série antes de inativar.');
+   checkLesson(parent,()=>{if(!(parent.recurrence as string[]).some(r=>/^RRULE:FREQ=WEEKLY(?:;|$)/.test(r)))fail('Há uma recorrência fora do padrão semanal seguro. Revise essa série antes de inativar.');});
    const from=new Date(Math.max(cutoff,Date.parse(parent.start.dateTime))).toISOString();
    const horizon=new Date(Date.parse(from)+370*day).toISOString();
    const instances=(await api.list({timeMin:from,timeMax:horizon,showDeleted:'false'},'/'+encodeURIComponent(parent.id)+'/instances')).filter(e=>Date.parse(e.start?.dateTime)>=cutoff).sort((a,b)=>Date.parse(a.originalStartTime?.dateTime)-Date.parse(b.originalStartTime?.dateTime));
    if(!instances.length){
     const rule=Object.fromEntries(String(parent.recurrence.find((r:string)=>r.startsWith('RRULE:'))).slice(6).split(';').map((v:string)=>v.split('=')));
     const until=rule.UNTIL?Date.parse(rule.UNTIL.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,'$1-$2-$3T$4:$5:$6Z')):rule.COUNT&&(!rule.BYDAY||!rule.BYDAY.includes(','))?Date.parse(parent.start.dateTime)+(Number(rule.COUNT)-1)*Number(rule.INTERVAL||1)*7*day:Infinity;
-    if(!Number.isFinite(until)||until>Date.parse(horizon))fail('Uma série não apresentou ocorrências no próximo ano. Confira o limite e as exceções dessa série antes de inativar.');
+    if(!Number.isFinite(until)||until>Date.parse(horizon))checkLesson(parent,()=>fail('Uma série não apresentou ocorrências no próximo ano. Confira o limite e as exceções dessa série antes de inativar.'));
     continue;
    }
    const first=instances[0];
    checkLesson(first,()=>assertPersonal(parent,undefined,students));
    if(!first.originalStartTime?.dateTime)fail('Vínculo da recorrência incompleto.');
    const boundary=first.originalStartTime.dateTime;
-   if(exceptions.some(e=>e.status!=='cancelled'&&(Date.parse(e.originalStartTime?.dateTime)>=Date.parse(boundary))!==(Date.parse(e.start?.dateTime)>=cutoff)))fail('Uma exceção mudou de lado da data da inativação. Confira essa ocorrência no Google; nada será removido automaticamente.');
+   const crossed=exceptions.find(e=>e.status!=='cancelled'&&(Date.parse(e.originalStartTime?.dateTime)>=Date.parse(boundary))!==(Date.parse(e.start?.dateTime)>=cutoff));
+   if(crossed)checkLesson(crossed,()=>fail('Uma exceção mudou de lado da data da inativação. Confira essa ocorrência no Google; nada será removido automaticamente.'));
    const affected=instances.filter(e=>(mappedPersonal(e,parent,students).matchedStudentIds||[]).includes(student!.id)||unresolvedTarget(e,parent,student!,students));
    if(!affected.length&&!calendarRoster(parent.extendedProperties?.private).rules.some(r=>r.add.includes(student!.id)&&Date.parse(r.from)>=cutoff))continue;
    affected.forEach(e=>checkLesson(e,()=>{assertPersonal(e,parent,students);assertTargetIdentity(e,parent,student!,students);withoutHistory(e,students);}));
@@ -126,11 +130,11 @@ export async function buildLifecyclePlan(command:LifecycleCommand,students:Stude
    const projectedApi={...api,read:async(id:string)=>id===parent.id?projected:api.read(id),list:async(params:Record<string,string>,path?:string)=>(await api.list(params,path)).map(e=>e.id===parent.id?projected:e)};
    let step:MaintenanceStep={before:parent,body:{extendedProperties},exceptions,label:parent.summary,start:first.start.dateTime};
    try{const empty=await followingStep({kind:'repair',id:first.id,etag:first.etag,scope:'following',expected:[]},first,projected,students,projectedApi);step={...empty,before:parent};}
-   catch(e){if(!(e instanceof Error)||e.message!=='Não foi encontrado um segmento vazio para cancelar.')throw e;}
+   catch(e){if(!(e instanceof Error)||e.message!=='Não foi encontrado um segmento vazio para cancelar.')lessonFailure(first,e);}
    plan.patches.push(step);processed.add(parent.id);
    for(const e of affected){const ids=mappedPersonal(e,parent,students).matchedStudentIds||[];plan.lessons.push({id:e.id,start:e.start.dateTime,label:e.summary,action:ids.length>1?'Retirar apenas '+student!.name:'Cancelar ocorrência sem alunos'});}
   }
-  for(const e of live.filter(e=>!e.recurrence?.length&&!processed.has(e.recurringEventId)&&e.start?.dateTime&&Date.parse(e.start.dateTime)>=cutoff)){
+  for(const e of live.filter(e=>lessonCandidate(e)&&!e.recurrence?.length&&!processed.has(e.recurringEventId)&&e.start?.dateTime&&Date.parse(e.start.dateTime)>=cutoff)){
    const parent=e.recurringEventId?live.find(p=>p.id===e.recurringEventId):undefined;
    const ids=mappedPersonal(e,parent,students).matchedStudentIds||[];if(!ids.includes(student!.id)&&!unresolvedTarget(e,parent,student!,students))continue;
    checkLesson(e,()=>{assertPersonal(e,parent,students);assertTargetIdentity(e,parent,student!,students);withoutHistory(e,students);});

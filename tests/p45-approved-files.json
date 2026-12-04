@@ -1,0 +1,45 @@
+{
+  "base": "388f8385e72cd566177a091c7d329d7df15c10b1",
+  "files": {
+    "app/api/finance/other-receipt/route.ts": {
+      "before": null,
+      "after": "4c2538117cdcfc0bbd3a62cc902d67596f8ba55df2fabfdff4ee8df5afff5a25"
+    },
+    "components/financeiro/FinanceSummaryView.tsx": {
+      "before": "358882890be1a4d8b409552aa1dfacc520529b862dec344ac606c8fe18f51c75",
+      "after": "e263be5e0375f84205bcd3825dcec25ebba55c72a7f57270741218aadd18ff91"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "91b74ee47b06b2d1b49658ba909158cac76d905c61aa841508ea095de2f6eec4",
+      "after": "10850bb3ad7ae0f7cf9d0aa96a20a35dd57d6515b8fedc9cabcd9fbe152679bf"
+    },
+    "components/financeiro/OtherReceiptEditor.tsx": {
+      "before": null,
+      "after": "7efcda2e26685f4b9f17bf2c69d57cd54301fac401bffed7b60879b9f3934e54"
+    },
+    "components/financeiro/OtherReceipts.module.css": {
+      "before": null,
+      "after": "426ffb3650266013f232807d57cb9c2629a0074dd851acac5cf14dc0f9aebb3e"
+    },
+    "components/financeiro/OtherReceiptsSummary.tsx": {
+      "before": "ad117fa49c71653fc2fc12f054e88d9904d462e8f2849ced97d330890b2a5043",
+      "after": "632a7537ee3fc5f701d788ba5e83aa3cb7ff56d92013f8b1c84ddde6e458d907"
+    },
+    "lib/financeiro/other-receipts.ts": {
+      "before": "cd82a12095c819eecc429f877123d42f6dfbfe90fad326168894306393425e71",
+      "after": "36e40da1ef23c4652cb2d9df12ea5f4b5668000574024356a2ef864b37d9ace0"
+    },
+    "lib/financeiro/receipt-edit.ts": {
+      "before": null,
+      "after": "0afd992760427d79d6f8d80a990ff477697c550559bbe6dc5f1113833759ed11"
+    },
+    "lib/students/lifecycle-calendar.ts": {
+      "before": "8b9f781369ce031ae4ac91ee1536a2a9972e3e50d4c1e205e6ea14aa8dd0e7e6",
+      "after": "a62ca98aa15cfad097fd5efb334d6b9a18e64c490e4d01cf4851ce70a68ead04"
+    },
+    "types/financeiro.ts": {
+      "before": "73d96723e0af523b9c8b868d814ef3346b0637ad576db5aeef947269ff23e010",
+      "after": "c88f7ffa80ca7d85161c9ed52e736ecf44319a85770b8b5052d51481885e8da1"
+    }
+  }
+}

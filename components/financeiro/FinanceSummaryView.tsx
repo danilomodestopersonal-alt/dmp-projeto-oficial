@@ -1,4 +1,5 @@
 "use client";
+import type {ReceiptEditing} from "./OtherReceiptEditor";
 import OtherReceiptsSummary from "./OtherReceiptsSummary";
 import type {financeSummary} from "@/lib/financeiro/calculos";
 import styles from "./FinanceiroPage.module.css";
@@ -16,7 +17,7 @@ function Tile({item}:{item:Item}){
 function Group({title,description,icon,items,onOpen}:{title:string;description:string;icon:IconName;items:Item[];onOpen:()=>void}){
  return <section className={`${styles.summaryGroup} ${title==="Despesas"?styles.mobileDuplicateExpenses:""}`}><header className={styles.summaryGroupHeader}><span className={`${styles.summaryIcon} ${styles[title==="Personal"?"summaryBlue":title==="DS Tênis"?"summaryOrange":"summaryRed"]}`}><Icon name={icon}/></span><div><h2>{title}</h2><p>{description}</p></div><button onClick={onOpen}>Ver detalhes <span aria-hidden="true">›</span></button></header><div className={`${styles.summaryTiles} ${items.length===5?styles.summaryFive:items.length===4?styles.summaryFour:styles.summaryThree}`}>{items.map(item=><Tile key={item.label} item={item}/>)}</div></section>;
 }
-export function FinanceSummaryView({summary:s,mercadoPagoBalance:mp,onOpen,onFilter}:{summary:ReturnType<typeof financeSummary>;mercadoPagoBalance:number|null;onOpen:(tab:Destination)=>void;onFilter:(filter:"ALL"|"PAID"|"OPEN",tab:"personal"|"expenses")=>void}){
+export function FinanceSummaryView({summary:s,mercadoPagoBalance:mp,onOpen,onFilter,receiptEditing}:{receiptEditing?:ReceiptEditing;summary:ReturnType<typeof financeSummary>;mercadoPagoBalance:number|null;onOpen:(tab:Destination)=>void;onFilter:(filter:"ALL"|"PAID"|"OPEN",tab:"personal"|"expenses")=>void}){
  const expenses:Item[]=[{label:"Previstas",value:s.expensesExpected,icon:"document",tone:"summaryRed"},{label:"Pagas",value:s.plannedExpensesPaid,icon:"check",tone:"summaryGreen"},{label:"A pagar",value:s.payable,icon:"clock",tone:"summaryOrange"},{label:"Gastos extras do mês",value:s.extrasTotal,icon:"extra",tone:"summaryPurple"}];
  return <div className={styles.approvedSummary}>
    <div className={styles.summaryBalances}>
@@ -28,7 +29,7 @@ export function FinanceSummaryView({summary:s,mercadoPagoBalance:mp,onOpen,onFil
      <section className={`${styles.summaryOverviewCard} ${styles.summaryGreen}`}><header><span className={styles.summaryIcon}><Icon name="income"/></span><h2>Receitas</h2></header><div className={styles.summaryOverviewRows}>{[["Previstas",s.projectedRevenue,"ALL"],["Recebidas",s.realizedRevenue,"PAID"],["A receber",s.receivable,"OPEN"]].map(([label,value,filter])=><button key={label} onClick={()=>onFilter(filter as "ALL"|"PAID"|"OPEN","personal")}><span>{label}</span><strong>{money.format(value as number)}</strong><span aria-hidden="true">›</span></button>)}</div></section>
      <section className={`${styles.summaryOverviewCard} ${styles.summaryRed}`}><header><span className={styles.summaryIcon}><Icon name="expense"/></span><h2>Despesas</h2></header><div className={styles.summaryOverviewRows}>{expenses.map((item,i)=><button key={item.label} onClick={()=>i===3?onOpen("extras"):onFilter((["ALL","PAID","OPEN"] as const)[i],"expenses")}><span>{item.label}</span><strong>{money.format(item.value)}</strong><span aria-hidden="true">›</span></button>)}</div></section>
    </div>
-   <OtherReceiptsSummary receipts={s.otherReceipts} total={s.otherReceived}/>
+   <OtherReceiptsSummary receipts={s.otherReceipts} total={s.otherReceived} editing={receiptEditing}/>
    <Group title="Personal" description="Suas receitas de alunos de personal." icon="personal" onOpen={()=>onOpen("personal")} items={[{label:"Previsto",value:s.personalExpected,icon:"dollar",tone:"summaryGreen"},{label:"Recebido",value:s.personalReceived,icon:"check",tone:"summaryBlue"},{label:"A receber",value:s.personalOpen,icon:"clock",tone:"summaryOrange"}]}/>
    <Group title="DS Tênis" description="Receitas por categoria." icon="tennis" onOpen={()=>onOpen("ds")} items={[{label:"Kids líquido",value:s.kidsNet,icon:"kids",tone:"summaryGreen"},{label:"Ranking",value:s.ranking,icon:"trophy",tone:"summaryBlue"},{label:"Eventos",value:s.events,icon:"calendar",tone:"summaryPurple"},{label:"Recebido",value:s.dsReceived,icon:"check",tone:"summaryBlue"},{label:s.dsBalance>=0?"A receber":"A devolver",value:Math.abs(s.dsBalance),icon:"clock",tone:"summaryOrange"}]}/>
    <Group title="Despesas" description="Suas contas de despesas fixas e variáveis." icon="expense" onOpen={()=>onOpen("expenses")} items={expenses}/>

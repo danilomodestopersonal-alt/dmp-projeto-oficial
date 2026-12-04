@@ -13,5 +13,7 @@ export function addOtherReceipt(data:FinanceData,receipt:OtherReceipt){
 }
 export function otherReceiptsPreserved(current:FinanceData,incoming:FinanceData){
  // Receipts are created by the atomic reconciliation endpoint. Stale clients may not erase them.
- return JSON.stringify(current.otherReceipts||[])===JSON.stringify(incoming.otherReceipts||[]);
+ return JSON.stringify(current.otherReceipts||[])===JSON.stringify(incoming.otherReceipts||[])
+  && JSON.stringify(current.otherReceiptAudit||[])===JSON.stringify(incoming.otherReceiptAudit||[])
+  && JSON.stringify((current.history||[]).filter(h=>h.kind==='OTHER_RECEIPT_UPDATED'))===JSON.stringify((incoming.history||[]).filter(h=>h.kind==='OTHER_RECEIPT_UPDATED'));
 }

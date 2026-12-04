@@ -118,6 +118,7 @@ export type FinanceHistoryKind =
   | "PERSONAL_DELETED"
   | "PERSONAL_PAYMENT_ADDED"
   | "OTHER_RECEIPT_ADDED"
+  | "OTHER_RECEIPT_UPDATED"
   | "PERSONAL_PAYMENT_DELETED"
   | "DS_KID_CREATED"
   | "DS_KID_UPDATED"
@@ -199,6 +200,7 @@ export type FinanceData = {
   expenseSeriesStops?: Record<string,string>;
   extraExpenses: ExtraExpense[];
   otherReceipts?: OtherReceipt[];
+  otherReceiptAudit?: FinanceOperationAudit[];
   carriedPendencies?: FinanceCarryoverEntry[];
   categories: string[];
   history?: FinanceHistoryEntry[];
