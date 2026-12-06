@@ -1,4 +1,5 @@
 "use client";
+import {BackLink} from "./navigation/PageNavigation";
 import {useEffect,useRef,useState} from "react";
 import {FreeSessionScreen,PlannedSession} from "./DmpApp";
 import {actionTarget,existingOccurrence,selectedOccurrence,type StudentActionTarget} from "@/lib/widget/student-action";
@@ -28,7 +29,7 @@ export default function WidgetStudentAction({target:raw}:{target:unknown}){
  const workout=workouts.find(w=>w.id===workoutId);
  const settled=selected?existingOccurrence(selected.student,target):null;
  return <main style={{maxWidth:760,margin:"0 auto",padding:20}}>
-  <a href="/app?home=1">← Voltar ao DMP</a>
+  <BackLink href="/app?home=1">Voltar ao DMP</BackLink>
   <h1>{labels[target.action]}</h1>
   <p>{target.date.split("-").reverse().join("/")} · {target.time}</p>
   {selected?<><h2>{selected.student.name}</h2><p>{selected.event.summary}</p></>:null}

@@ -1,0 +1,37 @@
+{
+  "base": "5fd25ff5c14b513460333ff9f095b96764e4aa4d",
+  "files": {
+    "app/app/widget/page.tsx": {
+      "before": "19e60e4cd5fe31f5920ca3a34f571a8e2c6c303914f38006326fcba8f49cc9fa",
+      "after": "eda9a33048e077aabfaeec1daf612fa33f649510e3f7ae4745b0dbe2a4fe96cb"
+    },
+    "components/DmpApp.tsx": {
+      "before": "a1c49df3cb5cadd9ca19cf91a25dafbc4b18688489d22881d330b6e9f9b86227",
+      "after": "e2d441f9fe14cb2f180346128a7986678252f94d2af271d17ef9cfd43c5a6945"
+    },
+    "components/WidgetStudentAction.tsx": {
+      "before": "4bc7f55bc0acd088a81635d97849afd4a01f89525ce1452a586e43a4c18fcc93",
+      "after": "d0e87f2d1c02037e640e5d09c658b2d2cb13a44e80b7b6dc009ed749398a12ff"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "31977dab0e21e99e2ee7276d61c89e5c767ab91aa8c6a1fb960d80b058531094",
+      "after": "7cd5b240ecd02c49d82ce8bb38b5af45a98c6e4c0a240c67c9dcab33cb5d32d3"
+    },
+    "components/navigation/PageNavigation.module.css": {
+      "before": null,
+      "after": "374aef26528b82524ed1f7a94f762cb7daf28a3d1d5ea86678a40e0f6403b756"
+    },
+    "components/navigation/PageNavigation.tsx": {
+      "before": null,
+      "after": "d3439385488a2ea7df1c273cc8e0bf7994dce6ac8f4e4e8fd3579cd3ac0e24ff"
+    },
+    "components/students/StudentNotebook.module.css": {
+      "before": "a2625adc4d75638ef7c545cad68e9f2044a392a62c956a22b47407fb01239750",
+      "after": "a181c0bd21923894a497f90690919642a03981cdaf3cd2fe50660553e90084a7"
+    },
+    "lib/students/start-date-display.ts": {
+      "before": null,
+      "after": "e1358cb7fdeb21dadf2b0ced4b1343917339a5df41b5b5e981b17039fc6680f9"
+    }
+  }
+}

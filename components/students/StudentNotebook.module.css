@@ -1,5 +1,9 @@
 /* P32 — scoped to the notebook. Existing fields, navigation and handlers stay intact. */
 .notebook{container-name:student-notebook;container-type:inline-size}
+.notebook:global(.student-profile-page.content){padding-top:12px!important}
+.notebook .startDate{display:block;font-size:11px;line-height:1.4;color:#64766d;overflow-wrap:anywhere}
+.notebook :global(.student-profile-command-contact)>:last-child{grid-column:1/-1}
+.notebook:global(.student-profile-page) :global(.student-profile-command){padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 .notebook :global(.student-profile-command){gap:10px!important;margin-bottom:12px!important}
 .notebook :global(.student-profile-command-main){padding:16px!important;gap:14px!important;border:1px solid #dce5df;border-radius:14px!important;background:#fff;box-shadow:0 3px 14px #173e2e05}
 .notebook :global(.student-profile-command-head){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;align-items:start!important}
@@ -45,3 +49,6 @@
  .notebook :global(.student-profile-tab-icon){width:20px;min-width:20px;font-size:18px!important}
  .notebook :global(.student-profile-tab-text strong){font-size:13px!important}
 }
+
+/* The selected tab follows its parent foreground in both approved themes. */
+.notebook :global(.student-profile-primary-tabs button.active .student-profile-tab-text strong){color:inherit!important}

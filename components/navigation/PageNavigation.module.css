@@ -1,0 +1,15 @@
+/* Only page navigation. Existing callbacks, links and browser history are unchanged. */
+.back[class]{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-width:44px;min-height:36px;padding:7px 10px;border:1px solid #dce4dd;border-radius:8px;background:#f6f8f4;color:#304b3e;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;white-space:normal;cursor:pointer;box-shadow:none;vertical-align:middle}
+.back svg{flex:0 0 16px}.back:hover{background:#eaf0e6;border-color:#a8bca6}.back:focus-visible,.brand:focus-visible{outline:3px solid #607d42;outline-offset:3px}
+.header:global(.topbar){min-height:0;padding:7px max(16px,calc((100% - 1180px)/2));gap:10px}
+.left:global(.header-left){display:flex;align-items:center;gap:12px;min-width:0;width:100%}
+.brand{display:inline-flex;flex:0 0 auto;padding:3px 6px;border:1px solid #e0e5dd;border-radius:7px;background:#f7f7f7}
+.brand .logo:global(.header-logo){display:block;width:104px!important;height:40px!important;max-width:100%!important;object-fit:contain;object-position:center;border-radius:0;margin:0}
+.title[class]{min-width:0;font-size:14px!important;line-height:1.35!important;font-weight:600;overflow-wrap:anywhere;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+@media(max-width:600px){
+ .header:global(.topbar){padding:5px 12px}
+ .left:global(.header-left){gap:8px}
+ .back[class]{min-height:44px;padding:7px 9px}
+ .brand{padding:2px 4px}.brand .logo:global(.header-logo){width:76px!important;height:30px!important}
+ .title[class]{font-size:12px!important}
+}

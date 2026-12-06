@@ -7,6 +7,8 @@ import StudentLifecycle from "./students/StudentLifecycle";
 import AgendaAppointmentCard from "./calendar/AgendaAppointmentCard";
 import {FixedAppointmentsManager,FixedAppointmentRow,useFixedAppointments} from "./appointments/FixedAppointments";
 import notebook from "./students/StudentNotebook.module.css";
+import PageHeader,{BackButton} from "./navigation/PageNavigation";
+import {studentStartDateDisplay} from "@/lib/students/start-date-display";
 import agendaRail from "./home/DesktopAgendaRail.module.css";
 import {fixedAgendaProjection} from "@/lib/appointments/agenda";
 import {type FixedOccurrence,fixedOccurrences,localDay,overlapsFixed} from "@/lib/appointments/fixed";
@@ -1992,8 +1994,7 @@ fetch("/api/google/status")
     return (
       <ModuleSurface choices={moduleAppearance} module={moduleFor(view,tab)}>
       <main className="app-page">
-        <Header title={selectedStudent.name} back={goStudents} />
-        <EvolutionReport key={selectedStudent.id} students={[selectedStudent]} initialStudent={selectedStudent.id}/>
+        <Header title="Caderno do aluno" back={goStudents} />
         <section className={`content student-profile-page ${notebook.notebook}`}>
           <section className="student-profile-command">
             <div className="student-profile-command-main">
@@ -2438,7 +2439,7 @@ function WeatherPage({onBack}:{onBack:()=>void}){
       }).catch(()=>setStatus("error"));
     },err=>setStatus(err.code===1?"denied":"error"),{enableHighAccuracy:false,timeout:8000,maximumAge:600000});
   },[]);
-  return <><header className="dashboard-topbar"><div><p className="dashboard-eyebrow">Planejamento das aulas</p><h1>Previsão do tempo</h1><p>Clima local para os próximos 7 dias.</p></div><button className="secondary" onClick={onBack}>← Voltar</button></header><section className="dashboard-content weather-page">
+  return <><header className="dashboard-topbar"><div><p className="dashboard-eyebrow">Planejamento das aulas</p><h1>Previsão do tempo</h1><p>Clima local para os próximos 7 dias.</p></div><BackButton onClick={onBack}/></header><section className="dashboard-content weather-page">
     {status==="loading"?<div className="panel"><strong>Carregando previsão...</strong></div>:status==="denied"?<div className="panel"><strong>Localização não autorizada.</strong><p className="muted">Permita a localização no navegador para consultar a previsão local.</p></div>:status==="error"?<div className="panel"><strong>Previsão indisponível.</strong><p className="muted">O restante do DMP continua funcionando normalmente.</p></div>:<>
       {current?<section className="panel weather-current"><div><span className="weather-big-icon">{weatherIcon(current.code)}</span><div><p className="dashboard-eyebrow">Agora</p><h2>{Math.round(current.temperature)}°C</h2><p>{weatherDescription(current.code)} · Vento {Math.round(current.wind)} km/h</p></div></div></section>:null}
       <div className="weather-days">{days.map((day,i)=><article className="panel weather-day" key={day.date}><div className="weather-day-head"><span>{weatherIcon(day.code)}</span><div><strong>{i===0?"Hoje":new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR",{weekday:"long"})}</strong><small>{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}</small></div></div><h3>{Math.round(day.min)}° / {Math.round(day.max)}°</h3><p>🌧️ Chuva {Math.round(day.rain)}%</p><p>💨 Vento até {Math.round(day.wind)} km/h</p><small>{weatherDescription(day.code)}</small></article>)}</div>
@@ -3135,7 +3136,7 @@ function MobileQuickActions({onClose,onNavigate}:{onClose:()=>void;onNavigate:(t
   return <div className="mobile-actions-backdrop" onClick={onClose}><section className="mobile-actions-sheet" onClick={event=>event.stopPropagation()}><div><strong>Ações rápidas</strong><button onClick={onClose}>×</button></div><button className="primary" onClick={()=>onNavigate("extra")}>💸 Lançar gasto extra</button><button onClick={()=>onNavigate("receive")}>💰 Registrar recebimento</button><button onClick={()=>onNavigate("students")}>✍ Registrar treino ou presença</button><button onClick={()=>onNavigate("kids")}>🎾 Abrir Aulas Kids</button></section></div>;
 }
 function kidsCategoryName(category:KidsCategory){return category==="RED"?"Bola vermelha":category==="ORANGE"?"Bola laranja":category==="GREEN"?"Bola verde":"Bola amarela";}
-function Header({title,back,titleClassName}:{title:string;back?:()=>void;titleClassName?:string}) { return <header className="topbar"><div className="header-left">{back ? <button className="text-button" onClick={back}>← Voltar</button> : null}<a className={logoPresentation.header} href="/app?home=1" aria-label="Ir para a Home do DMP"><img src="/logo-danilo.jpg" alt="Danilo Modesto" className="header-logo" /></a><strong className={titleClassName}>{title}</strong></div></header>; }
+function Header({title,back,titleClassName}:{title:string;back?:()=>void;titleClassName?:string}) { return <PageHeader title={title} back={back} titleClassName={titleClassName}/>; }
 
 function looksLikeTrainingSchedule(value?:string){
   const text=(value||"").trim().toLowerCase();
@@ -3158,7 +3159,8 @@ function studentScheduleDisplay(student:Student){
 
 function StudentProfileIdentity({student,onEdit,onRegisterWorkout,onRegisterAttendance}:{student:Student;onEdit:()=>void;onRegisterWorkout:()=>void;onRegisterAttendance:()=>void}) {
   const age=calculateAge(student.birthDate);
-  const months=monthsSince(student.startDate);
+  const startDate=studentStartDateDisplay(student.startDate);
+  const months=startDate?monthsSince(student.startDate):null;
   const wa=whatsappLink(student.phone);
   return <div className="student-profile-command-head">
     <div className="student-profile-command-identity">
@@ -3170,7 +3172,7 @@ function StudentProfileIdentity({student,onEdit,onRegisterWorkout,onRegisterAtte
         <h1>{student.name}</h1>
         <div className="student-profile-identity-meta">
           <span><small>Idade</small><strong>{age!==null?`${age} anos`:"Não informada"}</strong></span>
-          <span><small>Aluno há</small><strong>{months===null?"Não informado":formatMonths(months)}</strong></span>
+          <span><small>Aluno há</small><strong>{months===null?"Não informado":formatMonths(months)}</strong><span className={notebook.startDate}>{startDate?`Desde: ${startDate}`:"Data de início não cadastrada"}</span></span>
           <span><small>Frequência</small><strong>{studentFrequencyDisplay(student)}</strong></span>
           <span className="student-profile-schedule-meta"><small>Dias e horários</small><strong>{studentScheduleDisplay(student)}</strong></span>
         </div>
@@ -3181,6 +3183,7 @@ function StudentProfileIdentity({student,onEdit,onRegisterWorkout,onRegisterAtte
       <button className="secondary" onClick={onRegisterWorkout}>Registrar treino</button>
       <button className="secondary" onClick={onRegisterAttendance}>Registrar presença</button>
       <button className="secondary" onClick={onEdit}>Editar cadastro</button>
+      <EvolutionReport key={student.id} students={[student]} initialStudent={student.id}/>
     </div>
   </div>;
 }

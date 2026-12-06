@@ -1,4 +1,5 @@
 "use client";
+import {BackButton} from "../navigation/PageNavigation";
 import { kidsStudentReportBody, kidsStudentReportDocument } from "@/lib/kids/student-report";
 import {KidsTeacherSubstitution} from '@/components/calendar/AgendaOperations';
 import { mergeKidsStudentRegistryGroup } from "@/lib/kids/class-history";
@@ -737,9 +738,7 @@ const relatedGroup = lessonGroup(next);
     <div className={styles.page}>
       <header className={styles.hero}>
         <div>
-          <button className={styles.back} onClick={onBack}>
-            ← Voltar ao DMP
-          </button>
+          <BackButton onClick={onBack}>Voltar ao DMP</BackButton>
           <p>CT DS TENNIS · GESTÃO PEDAGÓGICA</p>
           <h1>Aulas Kids</h1>
           <span>
