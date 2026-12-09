@@ -5,6 +5,7 @@ import type { KidsData, KidsLesson } from "@/types/kids";
 import {
   KIDS_REPLACEMENT_BALANCE_START,
   computeKidsReplacementBalances,
+  kidsReplacementLedger, kidsReplacementExplanation,
   computeKidsStudentReplacementBalance,
   isKidsFifthMonthlyLesson,
   kidsBalanceSigned,
@@ -128,7 +129,7 @@ function EventList({title,events,empty}:{title:string;events:KidsReplacementBala
 function Metrics({balance}:{balance:KidsReplacementBalance}) {
   return <div className={styles.metrics}>
     <div><span>Aulas a repor</span><strong>{balance.due}</strong></div>
-    <div><span>Aulas repostas</span><strong>{balance.replaced}</strong></div>
+    <div><span>Aulas extras / créditos</span><strong>{balance.replaced}</strong></div>
     <div className={balance.balance > 0 ? styles.positive : balance.balance < 0 ? styles.negative : styles.neutral}>
       <span>Saldo</span><strong>{kidsBalanceSigned(balance.balance)}</strong>
     </div>
@@ -195,20 +196,12 @@ function operationPercent(resolved:number,total:number){
 }
 
 function dateKey(date=new Date()){
-  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
 
 function periodIncludes(date:string,period:OperationPeriod,data:KidsData){
   if(period==="month")return date.startsWith(dateKey().slice(0,7));
   return date>=data.semesterStart&&date<=data.semesterEnd;
-}
-
-function replacementLessonOccurred(lesson:KidsLesson,data:KidsData){
-  if(lesson.status==="COMPLETED")return true;
-  if(lesson.status!=="SCHEDULED")return false;
-  const group=data.classes.find(item=>item.id===lesson.classId);
-  const end=lesson.replacementEndTime||lesson.replacementStartTime||group?.endTime||group?.startTime||"23:59";
-  return new Date(`${lesson.date}T${end}:00`).getTime()<=Date.now();
 }
 
 function computeKidsReplacementOperationMetrics(data:KidsData,period:OperationPeriod,includeAll=false):KidsReplacementOperationMetrics {
@@ -217,79 +210,21 @@ function computeKidsReplacementOperationMetrics(data:KidsData,period:OperationPe
     if(!students.has(student.id))students.set(student.id,student.name);
   }));
   const studentIds=[...students.keys()];
-  const studentIdSet=new Set(studentIds);
-  const scheduledByStudent=new Map<string,string[]>();
-  const attendanceByStudent=new Map<string,Array<{date:string;status:"PRESENT"|"ABSENT";source:"REPLACEMENT"|"FIFTH_CLASS";className:string}>>();
-
-  data.lessons.filter(lesson=>lesson.kind==="REPLACEMENT"&&periodIncludes(lesson.date,period,data)).forEach(lesson=>{
-    const occurred=replacementLessonOccurred(lesson,data);
-    (lesson.replacementStudentIds||[]).filter(id=>studentIdSet.has(id)).forEach(studentId=>{
-      if(lesson.status==="SCHEDULED"&&!occurred){
-        const dates=scheduledByStudent.get(studentId)||[];
-        if(!dates.includes(lesson.date))dates.push(lesson.date);
-        scheduledByStudent.set(studentId,dates);
-      }
-      if(occurred){
-        const events=attendanceByStudent.get(studentId)||[];
-        events.push({
-          date:lesson.date,
-          status:lesson.attendance?.[studentId]==="ABSENT"?"ABSENT":"PRESENT",
-          source:"REPLACEMENT",
-          className:lesson.replacementName||data.classes.find(item=>item.id===lesson.classId)?.name||"Aula de reposição",
-        });
-        attendanceByStudent.set(studentId,events);
-      }
-    });
-  });
-
-  // A 5ª aula do mês já funciona como reposição para todos. Quando ela
-  // acontece, a chamada também precisa compor o indicador de comparecimento,
-  // sem alterar a regra de crédito: presença e falta contam igualmente como
-  // reposição realizada.
-  data.lessons
-    .filter(lesson=>lesson.kind!=="REPLACEMENT"&&periodIncludes(lesson.date,period,data))
-    .filter(lesson=>isKidsFifthMonthlyLesson(data,lesson)&&replacementLessonOccurred(lesson,data))
-    .forEach(lesson=>{
-      const group=data.classes.find(item=>item.id===lesson.classId);
-      if(!group)return;
-      group.students
-        .filter(student=>student.active&&(!student.startDate||student.startDate<=lesson.date)&&studentIdSet.has(student.id))
-        .forEach(student=>{
-          const events=attendanceByStudent.get(student.id)||[];
-          events.push({
-            date:lesson.date,
-            status:lesson.attendance?.[student.id]==="ABSENT"?"ABSENT":"PRESENT",
-            source:"FIFTH_CLASS",
-            className:group.name,
-          });
-          attendanceByStudent.set(student.id,events);
-        });
-    });
-
-  // A reposição externa usa o mesmo consumo, mas sua presença não depende de aula fictícia.
-  for(const record of data.externalReplacements||[]) {
-    if(record.status!=="ACTIVE"||!studentIdSet.has(record.studentId)||!periodIncludes(record.date,period,data)||!data.replacementUsages?.some(u=>u.lessonId===`external-replacement:${record.id}`&&u.studentId===record.studentId))continue;
-    const events=attendanceByStudent.get(record.studentId)||[];
-    events.push({date:record.date,status:"PRESENT",source:"REPLACEMENT",className:`Outro professor · ${record.teacher}`});
-    attendanceByStudent.set(record.studentId,events);
-  }
-
   const rows=studentIds.map((studentId):StudentOperationRow=>{
     const balance=computeKidsStudentReplacementBalance(data,studentId);
-    const allDueEvents=balance.events.filter(event=>event.type==="DUE").sort((a,b)=>a.date.localeCompare(b.date));
-    const allReplacedEvents=balance.events.filter(event=>event.type==="REPLACED").sort((a,b)=>a.date.localeCompare(b.date));
+    const ledger=kidsReplacementLedger(balance);
+    const allDueEvents=ledger.due,allReplacedEvents=ledger.used;
     const resolved=Math.min(allDueEvents.length,allReplacedEvents.length);
-    const creditLedger:CreditLedgerItem[]=allDueEvents.map((credit,index)=>({
-      credit,
-      replacement:index<resolved?allReplacedEvents[index]:undefined,
-      status:index<resolved
-        ? allReplacedEvents[index].stage==="ANTICIPATED"?"ANTICIPATED":"RESOLVED"
-        :"PENDING",
-    }));
+    const creditLedger:CreditLedgerItem[]=ledger.entries;
     const dueEvents=allDueEvents.filter(event=>periodIncludes(event.date,period,data));
-    const replacedEvents=allReplacedEvents.filter(event=>periodIncludes(event.date,period,data)&&event.stage!=="ANTICIPATED");
-    const pendingEvents=creditLedger.filter(item=>item.status==="PENDING"&&periodIncludes(item.credit.date,period,data)).map(item=>item.credit);
-    const advanceEvents=allReplacedEvents.slice(resolved).filter(event=>periodIncludes(event.date,period,data));
+    const replacedEvents=allReplacedEvents.filter(event=>periodIncludes(event.date,period,data)&&event.stage==="REALIZED");
+    const pendingEvents=ledger.pending.filter(event=>periodIncludes(event.date,period,data));
+    const advanceEvents=ledger.advance.filter(event=>periodIncludes(event.date,period,data));
+    const scheduledDates=[...new Set([
+      ...data.lessons.filter(l=>l.status==="SCHEDULED"&&(l.replacementStudentIds||[]).includes(studentId)&&periodIncludes(l.date,period,data)).map(l=>l.date),
+      ...allReplacedEvents.filter(e=>e.stage==="ANTICIPATED"&&periodIncludes(e.date,period,data)).map(e=>e.date)
+    ])].sort();
+    const attendanceEvents=allReplacedEvents.filter(e=>periodIncludes(e.date,period,data)&&(e.stage==="REALIZED"||e.stage==="CONSUMED_ABSENCE")).map(e=>({date:e.date,status:e.stage==="REALIZED"?"PRESENT" as const:"ABSENT" as const,source:e.source==="FIFTH_CLASS"?"FIFTH_CLASS" as const:"REPLACEMENT" as const,className:e.className}));
     return {
       id:studentId,
       name:students.get(studentId)||"Criança",
@@ -303,12 +238,9 @@ function computeKidsReplacementOperationMetrics(data:KidsData,period:OperationPe
       pendingEvents,
       advanceEvents,
       allAdvanceEvents:allReplacedEvents.slice(resolved),
-      scheduledDates:(scheduledByStudent.get(studentId)||[]).sort(),
-      absentReplacementEvents:replacedEvents.filter(event=>
-        !event.lessonId.startsWith("external-replacement:") && (
-        event.label.toLowerCase().includes("falta")||data.lessons.find(lesson=>lesson.id===event.lessonId)?.attendance?.[studentId]==="ABSENT")
-      ).filter((event,index,events)=>events.findIndex(other=>other.lessonId===event.lessonId)===index),
-      attendanceEvents:(attendanceByStudent.get(studentId)||[]).sort((a,b)=>a.date.localeCompare(b.date)),
+      scheduledDates,
+      absentReplacementEvents:allReplacedEvents.filter(event=>periodIncludes(event.date,period,data)&&event.stage==="CONSUMED_ABSENCE"),
+      attendanceEvents:attendanceEvents.sort((a,b)=>a.date.localeCompare(b.date)),
       creditLedger,
     };
   }).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
@@ -366,10 +298,10 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
   const reportAllMetric=allMetric;
 
   const detailMeta:Record<OperationDetail,{eyebrow:string;title:string;description:string}>={
-    generated:{eyebrow:"CONTROLE GERAL",title:"Histórico de reposições por aluno",description:"Verde: compensada ou crédito já contabilizado. Vermelho: ainda a repor. Histórico completo desde a base oficial, incluindo origens fora do período selecionado. A 5ª aula agendada permanece identificada como antecipada, com presença ainda não confirmada."},
-    performed:{eyebrow:"REPOSIÇÕES REALIZADAS",title:"Quem já realizou reposição",description:"🟢 Verde: presença na reposição | 🔴 Vermelho: falta na reposição (crédito consumido). Mostra a data e a aula compensada."},
+    generated:{eyebrow:"CONTROLE GERAL",title:"Histórico de reposições por aluno",description:"Verde: compensada ou crédito já contabilizado. Vermelho: ainda a repor. Distribuição cronológica no saldo, sem alterar vínculos gravados. Histórico completo desde a base oficial, incluindo origens fora do período selecionado. A 5ª aula agendada permanece identificada como antecipada, com presença ainda não confirmada."},
+    performed:{eyebrow:"REPOSIÇÕES REALIZADAS",title:"Quem já realizou reposição",description:"Somente reposições concluídas com presença confirmada. Faltas com crédito consumido aparecem separadamente."},
     pending:{eyebrow:"ALUNOS AGUARDANDO REPOSIÇÃO",title:"Crianças que ainda precisam repor",description:"Exibe apenas crianças com pendência, mantendo em verde o histórico já resolvido e em vermelho o que falta."},
-    absent:{eyebrow:"REPOSIÇÕES COM FALTA",title:"Faltas nas reposições realizadas",description:"Ocorrências reais no período: falta na reposição — crédito consumido. Inclui a 5ª aula efetivamente realizada; não inclui faltas regulares."},
+    absent:{eyebrow:"REPOSIÇÕES COM FALTA",title:"Créditos consumidos por falta",description:"Ocorrências reais no período: falta na reposição — crédito consumido. Inclui a 5ª aula efetivamente realizada; não inclui faltas regulares."},
     advance:{eyebrow:"CRÉDITOS ANTECIPADOS",title:"Crianças com saldo positivo",description:"Mostra o histórico completo da criança: aulas canceladas, reposições já feitas e créditos positivos, incluindo a 5ª aula do mês."},
     attendance:{eyebrow:"COMPARECIMENTO",title:"Presenças e faltas nas reposições",description:"Inclui aulas avulsas e a 5ª aula do mês. A falta permanece registrada e também consome a reposição utilizada."},
     attention:{eyebrow:"PRECISAM DE ATENÇÃO",title:"Crianças com 2 ou mais pendências",description:"Lista somente as pendências reais que ainda precisam ser repostas."},
@@ -386,7 +318,7 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
       label:item.status!=="PENDING"&&item.replacement
         ? item.status==="ANTICIPATED"
           ? `5ª aula agendada — crédito antecipado: ${fmtDate(item.replacement.date)}${replacementSource} · já contabilizado · presença ainda não confirmada`
-          : `Reposta em ${fmtDate(item.replacement.date)}${replacementSource}${replacementAbsent?" · falta registrada":""}`
+          : `${replacementAbsent?"Crédito consumido por falta em":item.replacement.stage==="UNCONFIRMED"?"Consumo a conferir em":"Reposta em"} ${fmtDate(item.replacement.date)}${replacementSource}`
         :"A repor",
       tone:item.status==="ANTICIPATED"?"anticipated":item.status==="RESOLVED"?"resolved":"pending",
     };
@@ -456,7 +388,7 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
         ...rowDates(row,"generated").map(event=>`${event.section?event.section+": ":""}${fmtDate(event.date)} · ${event.className||"Turma"} · ${event.label}`),
       ],
     })).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
-    const summary=`Verde: compensada; vermelho: a repor; amarelo: crédito antecipado. Saldo desde a base oficial. ${reportMetric.creditsPending} pendentes · ${reportMetric.creditsGenerated} gerados · ${reportMetric.creditsPerformed} realizados · ${reportMetric.creditsCoverage}% compensados`;
+    const summary=`Verde: compensada; vermelho: a repor; amarelo: crédito antecipado. Saldo desde a base oficial. ${reportMetric.creditsPending} pendentes · ${reportMetric.creditsGenerated} gerados · ${reportMetric.creditsPerformed} realizados · ${reportMetric.absentReplacements} consumidos por falta · ${reportMetric.creditsCoverage}% compensados`;
     const fileName=reportFileName(period,format);
     if(format==="pdf")exportReplacementPdf("Painel Geral de Reposições Kids",reportPeriodLabel(period,reportData),summary,rows,fileName);
     else exportReplacementPng("Painel Geral de Reposições Kids",reportPeriodLabel(period,reportData),summary,rows,fileName);
@@ -483,7 +415,7 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
 
       <div className={styles.operationHero}>
         <div><small>SITUAÇÃO ATUAL</small><strong>{metric.creditsPending}</strong><span>{metric.creditsPending===1?"reposição pendente":"reposições pendentes"}</span></div>
-        <div className={styles.coverageBlock}><strong>{metric.creditsCoverage}%</strong><span>dos créditos compensados</span><OperationProgress value={metric.creditsCoverage}/><small>{metric.creditsGenerated} gerados · {metric.creditsPerformed} realizados · {metric.creditsPendingPercent}% ainda pendente</small></div>
+        <div className={styles.coverageBlock}><strong>{metric.creditsCoverage}%</strong><span>dos créditos compensados</span><OperationProgress value={metric.creditsCoverage}/><small>{metric.creditsGenerated} gerados · {metric.creditsPerformed} realizados · {metric.absentReplacements} consumidos por falta · {metric.creditsPendingPercent}% ainda pendente</small></div>
       </div>
 
       <button type="button" className={styles.studentControlButton} onClick={()=>openDetail("generated")}><span><strong>Histórico de reposições por aluno</strong><small>Todos os alunos ativos · busca por nome · saldo e histórico completo</small><em>Consultar alunos e exportar individualmente →</em></span><b aria-hidden="true">→</b></button>
@@ -564,7 +496,7 @@ export function KidsReplacementBalanceOverview({data}:{data:KidsData}) {
     </label>
     <div className={styles.compactList}>
       <div className={styles.listHeader}>
-        <span>Aula</span><span>A repor</span><span>Repostas</span><span>Saldo</span><span></span>
+        <span>Aula</span><span>A repor</span><span>Extras / créditos</span><span>Saldo</span><span></span>
       </div>
       {filtered.length ? filtered.map(balance=>{
         const open=expanded===balance.classId;
@@ -581,7 +513,7 @@ export function KidsReplacementBalanceOverview({data}:{data:KidsData}) {
           </button>
           {open?<div className={styles.lineDetails}>
             <EventList title="A repor" events={due} empty="Nenhuma aula a repor."/>
-            <EventList title="Repostas" events={replaced} empty="Nenhuma aula reposta ainda."/>
+            <EventList title="Aulas extras / créditos" events={replaced} empty="Nenhuma aula reposta ainda."/>
           </div>:null}
         </article>;
       }):<div className={styles.noResults}>Nenhuma aula encontrada para “{search}”.</div>}
@@ -601,17 +533,18 @@ export function KidsStudentReplacementBalance({data,studentId}:{data:KidsData;st
     </div>
     <div className={styles.studentMetrics}>
       <div><span>Aulas canceladas</span><strong>{balance.due}</strong></div>
-      <div><span>Reposições feitas</span><strong>{balance.replaced}</strong></div>
+      <div><span>Reposições feitas</span><strong>{balance.realized??balance.replaced}</strong></div>
       <div className={balance.balance > 0 ? styles.positive : balance.balance < 0 ? styles.negative : styles.neutral}>
         <span>Saldo</span><strong>{kidsBalanceSigned(balance.balance)}</strong>
       </div>
     </div>
+    <p>{kidsReplacementExplanation(balance)}</p>
     <div className={styles.historyTable}>
       <div className={styles.historyHead}><span>Data</span><span>Turma</span><span>Tipo</span><span>Observação</span></div>
       {balance.events.length ? balance.events.map(event=><div className={styles.historyRow} key={event.id}>
         <time>{fmtDate(event.date)}</time>
         <strong>{event.className}</strong>
-        <span className={event.type==="DUE"?styles.typeCancelled:styles.typeReplaced}>{event.type==="DUE"?"Cancelada":"Reposta"}</span>
+        <span className={event.type==="DUE"?styles.typeCancelled:styles.typeReplaced}>{event.type==="DUE"?"A repor":event.stage==="REALIZED"?"Reposta":event.stage==="ANTICIPATED"?"Antecipada":event.stage==="CONSUMED_ABSENCE"?"Consumida":"Conferir"}</span>
         <small>{event.label}</small>
       </div>):<div className={styles.noHistory}>Nenhuma aula cancelada ou reposta desde agosto.</div>}
     </div>

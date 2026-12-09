@@ -1097,7 +1097,7 @@ const relatedGroup = lessonGroup(next);
                 <header><div><small>CONTROLE INDIVIDUAL</small><h3>Alunos aguardando reposição</h3></div><b>{waitingReplacementStudents.length}</b></header>
                 <div className={styles.replacementStudentList}>
                   {waitingReplacementStudents.length?waitingReplacementStudents.map(student=><button type="button" key={student.id} onClick={()=>openStudent(student.id)}>
-                    <span><strong>{student.name}</strong><small>{student.balance.due} cancelada{student.balance.due===1?"":"s"} · {student.balance.replaced} reposta{student.balance.replaced===1?"":"s"}</small></span>
+                    <span><strong>{student.name}</strong><small>{student.balance.due} cancelada{student.balance.due===1?"":"s"} · {student.balance.realized??student.balance.replaced} reposta{(student.balance.realized??student.balance.replaced)===1?"":"s"}{student.balance.consumedAbsences?` · ${student.balance.consumedAbsences} crédito(s) consumido(s) por falta`:""}{student.balance.anticipated?` · ${student.balance.anticipated} antecipado(s)`:""}</small></span>
                     <b>{student.saldoARepor}</b><em>a repor</em>
                   </button>):<Empty title="Nenhuma criança aguardando" text={replacementSearch?"Nenhum aluno corresponde à busca.":"Todos os créditos estão compensados."}/>}
                 </div>

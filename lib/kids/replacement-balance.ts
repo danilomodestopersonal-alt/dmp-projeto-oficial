@@ -15,7 +15,8 @@ export type KidsReplacementBalanceEvent = {
   source: "CANCELLED_CONTRACTED" | "LEGACY_CANCELLED_CREDIT" | "INDIVIDUAL_ABSENCE" | "FIFTH_CLASS" | "INDIVIDUAL_REPLACEMENT" | "RECORDED_INDIVIDUAL_REPLACEMENT" | "LEGACY_INDIVIDUAL_REPLACEMENT";
   label: string;
   lessonId: string;
-  stage?: "ANTICIPATED" | "REALIZED";
+  stage?: "ANTICIPATED" | "REALIZED" | "CONSUMED_ABSENCE" | "UNCONFIRMED";
+  creditIds?: string[];
 };
 
 export type KidsReplacementBalance = {
@@ -25,10 +26,12 @@ export type KidsReplacementBalance = {
   replaced: number;
   balance: number;
   events: KidsReplacementBalanceEvent[];
+  // replaced retains the established balance effect; realized is confirmed attendance only.
+  realized?: number; consumedAbsences?: number; anticipated?: number; unconfirmed?: number;
 };
 
 function localDateKey(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
 
 function effectiveStart(data: KidsData) {
@@ -37,21 +40,8 @@ function effectiveStart(data: KidsData) {
     : KIDS_REPLACEMENT_BALANCE_START;
 }
 
-function lessonHeld(lesson: KidsLesson, group: KidsClass) {
-  if (lesson.status === "COMPLETED") return true;
-  if (lesson.status !== "SCHEDULED") return false;
-  const end = group.endTime || group.startTime || "23:59";
-  return new Date(`${lesson.date}T${end}:00`).getTime() <= Date.now();
-}
-
-function individualLessonHeld(lesson: KidsLesson, group?: KidsClass) {
-  if (lesson.status === "COMPLETED") return true;
-  if (lesson.status !== "SCHEDULED") return false;
-  const end =
-    lesson.kind === "REPLACEMENT"
-      ? lesson.replacementEndTime || lesson.replacementStartTime || group?.endTime || group?.startTime || "23:59"
-      : group?.endTime || group?.startTime || "23:59";
-  return new Date(`${lesson.date}T${end}:00`).getTime() <= Date.now();
+function lessonHeld(lesson: KidsLesson, throughDate:string) {
+  return lesson.status === "COMPLETED" && lesson.date <= throughDate;
 }
 
 function latestLessonPerDate(lessons: KidsLesson[]) {
@@ -123,8 +113,7 @@ export function computeKidsClassReplacementBalance(
     monthLessons.sort((a, b) => a.date.localeCompare(b.date));
     monthLessons.forEach((lesson, index) => {
       const occurrenceClassName=kidsLessonClass(data,lesson)?.name||className;
-      if (index < 4) {
-        if (lesson.status === "CANCELLED") {
+      if (lesson.status === "CANCELLED" && lesson.replacementEligible && lesson.date <= throughDate) {
           events.push({
             id: `${classId}-${lesson.date}-due`,
             classId,
@@ -135,15 +124,15 @@ export function computeKidsClassReplacementBalance(
             label: "Aula regular cancelada",
             lessonId: lesson.id,
           });
-        }
         return;
       }
+      if(index < 4) return;
 
       // O pacote mensal cobre quatro aulas. A 5ª ocorrência agendada já conta
       // desde o início do mês e vira realizada ao acontecer. Cancelamento,
       // feriado ou remoção revertem a antecipação automaticamente.
       if (lesson.status === "SCHEDULED" || lesson.status === "COMPLETED") {
-        const realized = lessonHeld(lesson, kidsLessonClass(data,lesson)||group);
+        const realized = lessonHeld(lesson, throughDate);
         events.push({
           id: `${classId}-${lesson.date}-replaced`,
           classId,
@@ -173,199 +162,86 @@ export function computeKidsReplacementBalances(data: KidsData, throughDate = loc
     .sort((a, b) => a.className.localeCompare(b.className, "pt-BR"));
 }
 
-function individualReplacementEvents(
-  data: KidsData,
-  studentId: string,
-  throughDate: string,
-): KidsReplacementBalanceEvent[] {
-  const start = effectiveStart(data);
-  const lessonEvents = data.lessons
-    .filter(
-      (lesson) =>
-        lesson.date >= start &&
-        lesson.date <= throughDate &&
-        (lesson.replacementStudentIds || []).includes(studentId),
-    )
-    // A vaga utilizada consome a reposição quando a aula acontece.
-    // A falta continua registrada na chamada, mas não devolve o crédito.
-    .filter((lesson) => individualLessonHeld(lesson, kidsLessonClass(data,lesson)))
-    .map((lesson): KidsReplacementBalanceEvent => {
-      const group = kidsLessonClass(data,lesson);
-      const absent = lesson.attendance?.[studentId] === "ABSENT";
-      return {
-        id: `student:${studentId}:${lesson.id}:individual-replaced`,
-        classId: lesson.classId,
-        className: group?.name || lesson.replacementName || "Aula avulsa de reposição",
-        date: lesson.date,
-        type: "REPLACED",
-        source: "INDIVIDUAL_REPLACEMENT",
-        label: absent
-          ? "Reposição consumida · falta registrada"
-          : "Reposição individual realizada",
-        lessonId: lesson.id,
-      };
-    });
-
-  const lessonIds = new Set(
-    data.lessons
-      .filter((lesson) => (lesson.replacementStudentIds || []).includes(studentId))
-      .map((lesson) => lesson.id),
-  );
-
-  // Registro imutável criado ao concluir a chamada. Normalmente a própria aula
-  // já fornece o evento; o registro assume apenas se o vínculo da lista sumir.
-  const recordedEvents = (data.replacementUsages || [])
-    .filter((item) => item.studentId === studentId)
-    .filter((item) => item.date >= start && item.date <= throughDate)
-    .filter((item) => !lessonIds.has(item.lessonId))
-    .map((item): KidsReplacementBalanceEvent => {
-      const lesson = data.lessons.find((candidate) => candidate.id === item.lessonId);
-      const group = lesson
-        ? data.classes.find((candidate) => candidate.id === lesson.classId)
-        : undefined;
-      const external=(data.externalReplacements||[]).find(r=>r.status==="ACTIVE"&&`external-replacement:${r.id}`===item.lessonId&&r.studentId===item.studentId);
-      const category=external?({RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"})[external.category]:"";
-      return {
-        id: `student:${studentId}:${item.lessonId}:recorded-replaced`,
-        classId: lesson?.classId || "replacement",
-        className: external?`Outro professor · ${external.teacher}`:group?.name || lesson?.replacementName || "Aula avulsa de reposição",
-        date: item.date,
-        type: "REPLACED",
-        source: "RECORDED_INDIVIDUAL_REPLACEMENT",
-        label: external? [`Reposição realizada com outro professor: ${external.teacher}`,`Categoria ${category}`,external.time,external.notes].filter(Boolean).join(" · "):
-          item.attendance === "ABSENT"
-            ? "Reposição consumida · falta registrada"
-            : "Reposição individual realizada",
-        lessonId: item.lessonId,
-      };
-    });
-  const recordedLessonIds = new Set(
-    (data.replacementUsages || [])
-      .filter((item) => item.studentId === studentId)
-      .map((item) => item.lessonId),
-  );
-
-  // Preserva eventuais reposições individuais antigas já concluídas antes da mudança de critério.
-  const legacyEvents = (data.replacements || [])
-    .filter((item) => item.studentId === studentId && item.status === "COMPLETED")
-    .filter((item) => (item.completedDate || item.scheduledDate || item.sourceDate) >= start)
-    .filter((item) => (item.completedDate || item.scheduledDate || item.sourceDate) <= throughDate)
-    .filter(
-      (item) =>
-        !item.destinationLessonId ||
-        (!lessonIds.has(item.destinationLessonId) &&
-          !recordedLessonIds.has(item.destinationLessonId)),
-    )
-    .map((item): KidsReplacementBalanceEvent => ({
-      id: `student:${studentId}:${item.id}:legacy-replaced`,
-      classId: item.classId,
-      className: data.classes.find((group) => group.id === item.classId)?.name || "Reposição individual",
-      date: item.completedDate || item.scheduledDate || item.sourceDate,
-      type: "REPLACED",
-      source: "LEGACY_INDIVIDUAL_REPLACEMENT",
-      label: "Reposição individual realizada",
-      lessonId: item.destinationLessonId || item.sourceLessonId,
-    }));
-
-  return [...lessonEvents, ...recordedEvents, ...legacyEvents];
+function replacementStage(attendance:unknown):KidsReplacementBalanceEvent["stage"] {
+  return attendance === "PRESENT" ? "REALIZED" : attendance === "ABSENT" ? "CONSUMED_ABSENCE" : "UNCONFIRMED";
 }
 
-function preservedCancelledCreditEvents(
-  data: KidsData,
-  studentId: string,
-  throughDate: string,
-  activeDueEvents: KidsReplacementBalanceEvent[],
-): KidsReplacementBalanceEvent[] {
-  const start = effectiveStart(data);
-  const activeDates = new Set(activeDueEvents.map((event) => event.date));
-  const byDate = new Map<string, KidsReplacementBalanceEvent>();
-
-  for (const credit of data.replacements || []) {
-    if (
-      credit.origin === "INDIVIDUAL_ABSENCE" ||
-      credit.studentId !== studentId ||
-      credit.sourceDate < start ||
-      credit.sourceDate > throughDate ||
-      activeDates.has(credit.sourceDate)
-    ) continue;
-
-    const lesson = data.lessons.find((item) => item.id === credit.sourceLessonId);
-    if (lesson && (lesson.status !== "CANCELLED" || !lesson.replacementEligible)) continue;
-    if (
-      lesson &&
-      !computeKidsClassReplacementBalance(data, credit.classId, throughDate).events.some(
-        (event) => event.type === "DUE" && event.lessonId === lesson.id,
-      )
-    ) continue;
-    const group = data.classes.find((item) => item.id === credit.classId);
-    const event: KidsReplacementBalanceEvent = {
-      id: `student:${studentId}:${credit.sourceDate}:preserved-due`,
-      classId: credit.classId,
-      className: group?.name || "Turma anterior",
-      date: credit.sourceDate,
-      type: "DUE",
-      source: "LEGACY_CANCELLED_CREDIT",
-      label: "Aula regular cancelada",
-      lessonId: credit.sourceLessonId,
-    };
-
-    const current = byDate.get(credit.sourceDate);
-    const currentActive = current
-      ? data.classes.find((item) => item.id === current.classId)?.students.some(
-          (student) => student.id === studentId && student.active,
-        )
-      : false;
-    const nextActive = group?.students.some(
-      (student) => student.id === studentId && student.active,
-    );
-    if (!current || (nextActive && !currentActive)) byDate.set(credit.sourceDate, event);
-  }
-
-  return [...byDate.values()];
-}
-
-export function computeKidsStudentReplacementBalance(
-  data: KidsData,
-  studentId: string,
-  throughDate = localDateKey(),
-): KidsReplacementBalance {
-  const memberships=data.classes.flatMap(group=>kidsClassMemberships(group,studentId).map(membership=>({group,...membership})));
-  const activeCollectiveEvents=memberships.flatMap(({group,student,from,to})=>{
-    const start=student.startDate||data.semesterStart||KIDS_REPLACEMENT_BALANCE_START;
-    return computeKidsClassReplacementBalance(data,group.id,throughDate).events.filter(event=>event.date>=start&&event.date>=from&&event.date<to);
-  });
-  const activeDueEvents = activeCollectiveEvents.filter((event) => event.type === "DUE");
-  const preservedDueEvents = preservedCancelledCreditEvents(
-    data,
-    studentId,
-    throughDate,
-    activeDueEvents,
-  );
-
-  const events = [
-    ...activeCollectiveEvents,
-    ...preservedDueEvents,
-    ...individualAbsenceDueEvents(data, studentId, throughDate).filter(event => event.date >= effectiveStart(data)),
-    ...individualReplacementEvents(data, studentId, throughDate),
-  ];
-
-  const unique = new Map<string, KidsReplacementBalanceEvent>();
-  for (const event of events) unique.set(event.id, event);
-
-  const ordered = [...unique.values()].sort(
-    (a, b) => b.date.localeCompare(a.date) || a.className.localeCompare(b.className, "pt-BR"),
-  );
-  const due = ordered.filter((item) => item.type === "DUE").length;
-  const replaced = ordered.filter((item) => item.type === "REPLACED").length;
-
-  return {
-    classId: `student:${studentId}`,
-    className: "Saldo da criança",
-    due,
-    replaced,
-    balance: replaced - due,
-    events: ordered,
+function individualReplacementEvents(data:KidsData,studentId:string,throughDate:string):KidsReplacementBalanceEvent[] {
+  const start=effectiveStart(data), events=new Map<string,KidsReplacementBalanceEvent>();
+  const add=(lessonId:string,date:string,attendance:unknown,source:KidsReplacementBalanceEvent["source"],fallbackClassId?:string)=>{
+    if(date<start||date>throughDate||events.has(lessonId))return;
+    const lesson=data.lessons.find(l=>l.id===lessonId);
+    if(lesson && (!lessonHeld(lesson,throughDate)||lesson.date!==date))return;
+    const external=(data.externalReplacements||[]).find(r=>`external-replacement:${r.id}`===lessonId&&r.studentId===studentId);
+    if(lessonId.startsWith("external-replacement:")&&external?.status!=="ACTIVE")return;
+    const group=lesson?kidsLessonClass(data,lesson):data.classes.find(c=>c.id===fallbackClassId);
+    const recorded=(data.replacementUsages||[]).filter(u=>u.studentId===studentId&&u.lessonId===lessonId);
+    const statuses=new Set([attendance,...recorded.map(u=>u.attendance),lesson?.attendance?.[studentId]].filter(Boolean));
+    const stage=statuses.size>1?"UNCONFIRMED":replacementStage([...statuses][0]);
+    const label=stage==="REALIZED" ? external ? [`Reposição realizada com outro professor: ${external.teacher}`,`Categoria ${({RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"})[external.category]}`,external.time,external.notes].filter(Boolean).join(" · ") : "Reposição individual realizada" : stage==="CONSUMED_ABSENCE" ? "Reposição consumida · falta registrada" : "Consumo registrado · conferir presença";
+    events.set(lessonId,{id:`student:${studentId}:${lessonId}:replacement`,classId:lesson?.classId||fallbackClassId||"replacement",className:external?`Outro professor · ${external.teacher}`:group?.name||lesson?.replacementName||"Aula avulsa de reposição",date,type:"REPLACED",source,label,lessonId,stage});
   };
+  for(const lesson of data.lessons)if((lesson.replacementStudentIds||[]).includes(studentId)&&lessonHeld(lesson,throughDate))add(lesson.id,lesson.date,lesson.attendance?.[studentId],"INDIVIDUAL_REPLACEMENT");
+  for(const usage of data.replacementUsages||[])if(usage.studentId===studentId)add(usage.lessonId,usage.date,usage.attendance,"RECORDED_INDIVIDUAL_REPLACEMENT");
+  for(const credit of data.replacements||[])if(credit.studentId===studentId&&credit.status==="COMPLETED"){
+    const date=credit.completedDate||credit.scheduledDate||credit.sourceDate;
+    add(credit.destinationLessonId||`legacy-credit:${credit.id}`,date,credit.attendance,"LEGACY_INDIVIDUAL_REPLACEMENT",credit.classId);
+  }
+  return [...events.values()];
+}
+
+function preservedCancelledCreditEvents(data:KidsData,studentId:string,throughDate:string):KidsReplacementBalanceEvent[] {
+  const start=effectiveStart(data),events=new Map<string,KidsReplacementBalanceEvent>();
+  for(const credit of data.replacements||[]){
+    if(credit.studentId!==studentId||credit.origin==="INDIVIDUAL_ABSENCE"||credit.sourceDate<start||credit.sourceDate>throughDate)continue;
+    const lesson=data.lessons.find(l=>l.id===credit.sourceLessonId);
+    // A persisted right survives a renamed profile or changed membership. Never infer identity from its key.
+    if(lesson&&(lesson.status!=="CANCELLED"||!lesson.replacementEligible||lesson.date!==credit.sourceDate||lesson.classId!==credit.classId))continue;
+    const key=credit.sourceLessonId,prior=events.get(key);
+    if(prior){prior.creditIds!.push(credit.id);continue;}
+    events.set(key,{id:`student:${studentId}:${key}:due`,classId:credit.classId,className:(lesson?kidsLessonClass(data,lesson):data.classes.find(c=>c.id===credit.classId))?.name||"Turma anterior",date:credit.sourceDate,type:"DUE",source:"LEGACY_CANCELLED_CREDIT",label:credit.reason||"Aula regular cancelada",lessonId:key,creditIds:[credit.id]});
+  }
+  return [...events.values()];
+}
+
+export function computeKidsStudentReplacementBalance(data:KidsData,studentId:string,throughDate=localDateKey()):KidsReplacementBalance {
+  const memberships=data.classes.flatMap(group=>kidsClassMemberships(group,studentId).map(membership=>({group,...membership})));
+  const membershipEvents=memberships.flatMap(({group,student,from,to})=>{
+    const start=student.startDate||data.semesterStart||KIDS_REPLACEMENT_BALANCE_START;
+    return computeKidsClassReplacementBalance(data,group.id,throughDate).events.filter(e=>e.date>=start&&e.date>=from&&e.date<to);
+  });
+  // Explicit completed attendance remains evidence after a membership is inactivated or moved.
+  const historicalFifths=data.classes.flatMap(group=>computeKidsClassReplacementBalance(data,group.id,throughDate).events).filter(event=>{
+    const lesson=data.lessons.find(item=>item.id===event.lessonId);
+    return event.source==="FIFTH_CLASS"&&event.stage!=="ANTICIPATED"&&lesson&&Object.prototype.hasOwnProperty.call(lesson.attendance||{},studentId);
+  });
+  const collective=[...membershipEvents,...historicalFifths].map((event):KidsReplacementBalanceEvent=>{
+    if(event.type==="DUE")return event;
+    const lesson=data.lessons.find(l=>l.id===event.lessonId)!;
+    const stage=event.stage==="ANTICIPATED"?"ANTICIPATED":replacementStage(lesson.attendance?.[studentId]);
+    const label=stage==="REALIZED"?"5ª aula do mês · reposição realizada com presença":stage==="CONSUMED_ABSENCE"?"5ª aula do mês · crédito consumido por falta":stage==="ANTICIPATED"?"5ª aula do mês · crédito antecipado, presença não confirmada":"5ª aula do mês · conferir presença";
+    return {...event,stage,label};
+  });
+  const events=[...collective,...preservedCancelledCreditEvents(data,studentId,throughDate),...individualAbsenceDueEvents(data,studentId,throughDate).filter(e=>e.date>=effectiveStart(data)),...individualReplacementEvents(data,studentId,throughDate)];
+  // One occurrence per student, independently of credit key, source adapter, or class membership count.
+  const unique=new Map<string,KidsReplacementBalanceEvent>();
+  for(const event of events){const key=JSON.stringify([event.type,event.lessonId]);const prior=unique.get(key);if(prior?.source==="FIFTH_CLASS"&&event.type==="REPLACED")continue;unique.set(key,event);}
+  const ordered=[...unique.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.className.localeCompare(b.className,"pt-BR")||a.id.localeCompare(b.id));
+  const due=ordered.filter(e=>e.type==="DUE").length,replaced=ordered.filter(e=>e.type==="REPLACED").length;
+  const count=(stage:KidsReplacementBalanceEvent["stage"])=>ordered.filter(e=>e.type==="REPLACED"&&e.stage===stage).length;
+  return {classId:`student:${studentId}`,className:"Saldo da criança",due,replaced,balance:replaced-due,events:ordered,realized:count("REALIZED"),consumedAbsences:count("CONSUMED_ABSENCE"),anticipated:count("ANTICIPATED"),unconfirmed:count("UNCONFIRMED")};
+}
+
+/** Shared chronological balance allocation; it does not persist a new link between records. */
+export function kidsReplacementLedger(balance:KidsReplacementBalance){
+  const order=(a:KidsReplacementBalanceEvent,b:KidsReplacementBalanceEvent)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
+  const due=balance.events.filter(e=>e.type==="DUE").sort(order),used=balance.events.filter(e=>e.type==="REPLACED").sort(order);
+  return {due,used,pending:due.slice(used.length),advance:used.slice(due.length),entries:due.map((credit,index)=>({credit,replacement:used[index],status:used[index]?(used[index].stage==="ANTICIPATED"?"ANTICIPATED" as const:"RESOLVED" as const):"PENDING" as const}))};
+}
+
+export function kidsReplacementExplanation(balance:KidsReplacementBalance){
+  if(balance.realized===undefined)return "";
+  return `Saldo: ${balance.due} créditos − ${balance.realized} realizadas − ${balance.consumedAbsences||0} consumidos por falta − ${balance.anticipated||0} antecipados${balance.unconfirmed?` − ${balance.unconfirmed} consumos a conferir`:""} = ${balance.balance > 0 ? `${balance.balance} créditos em adiantamento` : `${-balance.balance} a repor`}. A falta consome o crédito, mas não é presença. Antecipação não é aula realizada.`;
 }
 
 export function kidsBalanceSigned(value: number) {

@@ -1,0 +1,25 @@
+{
+  "base": "098738d1a3d2589bdca347bef1c933f8084b38ae",
+  "files": {
+    "lib/kids/replacement-balance.ts": {
+      "before": "f3bd7a016735449b849568ab1dca4a47b222966d62ab34b74db10f43b516d1be",
+      "after": "46c71a766df00311014183178c97eed04deee9fd2cccb860976b44d7bc87dd58"
+    },
+    "lib/kids/student-history.ts": {
+      "before": "365291832d29ca4e304bdd1a047c0f0a77f73c246784b5fb563e9b9f37d02508",
+      "after": "8ec08003056a7cced58f64bd1012c29c71940125aad70bd7d6d6bc2fa8532189"
+    },
+    "lib/kids/student-report.ts": {
+      "before": "5e322313997eb2ae799c0650774865487184f8c8ebc9260f00b664f546e50ca1",
+      "after": "19d61fb90ea5443cb468f4a8c7b0b78067eada686510f69264bfab1a02a50028"
+    },
+    "components/kids/KidsReplacementBalance.tsx": {
+      "before": "90550f0f3e86b0aad0db4b77f1eb4a7fef2aafbde5f66ba8f96afb6e158b6660",
+      "after": "b1a326f86553efb9313367e0544e869d0a684bee1720f4027d131c8c3e340679"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "7cd5b240ecd02c49d82ce8bb38b5af45a98c6e4c0a240c67c9dcab33cb5d32d3",
+      "after": "16b4bf902e34124e89c62ccf178e4bb17d99e5c01f2ce6faf0ba4d6e274e4ae2"
+    }
+  }
+}

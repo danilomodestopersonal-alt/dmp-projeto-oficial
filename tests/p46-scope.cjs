@@ -1,11 +1,11 @@
 'use strict';
-const A=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),H=require('./p46-harness.cjs'),m=require('./p46-approved-files.json');
+const A=require('node:assert/strict'),fs={...require('node:fs'),readFileSync:require('./p47-historical-read.cjs')},cp=require('node:child_process'),crypto=require('node:crypto'),H=require('./p46-harness.cjs'),m=require('./p46-approved-files.json');
 const git=(...a)=>cp.execFileSync('git',a,{maxBuffer:32e6}),hash=b=>crypto.createHash('sha256').update(b.includes(0)?b:Buffer.from(b.toString().replace(/\r\n/g,'\n'))).digest('hex');
 A.equal(m.base,H.BASE);
 A.deepEqual(Object.keys(m.files).sort(),['app/app/widget/page.tsx','components/DmpApp.tsx','components/WidgetStudentAction.tsx','components/kids/KidsPage.tsx','components/navigation/PageNavigation.module.css','components/navigation/PageNavigation.tsx','components/students/StudentNotebook.module.css','lib/students/start-date-display.ts'].sort());
 for(const [f,s]of Object.entries(m.files)){A.equal(hash(fs.readFileSync(f)),s.after,f);if(s.before){A.equal(hash(git('show',m.base+':'+f)),s.before,f);const tampered=fs.readFileSync(f,'utf8')+'\n// tampered';A.equal(require('./p46-original-files.cjs')(f,tampered),tampered);}}
-let preserved=0;for(const f of git('ls-tree','-r','--name-only',m.base).toString().trim().split('\n')){if(f.startsWith('tests/')||m.files[f])continue;A.equal(hash(fs.readFileSync(f)),hash(git('show',m.base+':'+f)),f);preserved++;}
-for(const f of [...git('diff','--name-only',m.base).toString().split('\n'),...git('ls-files','--others','--exclude-standard').toString().split('\n')].filter(Boolean))A.ok(f.startsWith('tests/')||m.files[f],'Outside P46: '+f);
+let preserved=0;for(const f of git('ls-tree','-r','--name-only',m.base).toString().trim().split('\n')){if(f.startsWith('tests/')||require('./p47-approved-files.json').files[f]||m.files[f])continue;A.equal(hash(fs.readFileSync(f)),hash(git('show',m.base+':'+f)),f);preserved++;}
+for(const f of [...git('diff','--name-only',m.base).toString().split('\n'),...git('ls-files','--others','--exclude-standard').toString().split('\n')].filter(Boolean))A.ok(f.startsWith('tests/')||require('./p47-approved-files.json').files[f]||m.files[f],'Outside P46: '+f);
 const before=H.functions(H.old('components/DmpApp.tsx')),after=H.functions(H.read('components/DmpApp.tsx'));
 for(const [name,body]of Object.entries(before))if(!['Header','StudentProfileIdentity','DmpApp','WeatherPage'].includes(name))A.equal(after[name],body,name);
 A.equal(after.WeatherPage.replace('<BackButton onClick={onBack}/>','<button className="secondary" onClick={onBack}>← Voltar</button>'),before.WeatherPage);

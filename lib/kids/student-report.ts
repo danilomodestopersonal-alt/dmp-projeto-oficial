@@ -1,6 +1,6 @@
 import type { KidsClass, KidsData } from "@/types/kids";
 import type { KidsReplacementBalance, KidsReplacementBalanceEvent } from "./replacement-balance";
-import { kidsBalanceSigned } from "./replacement-balance";
+import { kidsBalanceSigned, kidsReplacementExplanation } from "./replacement-balance";
 import { kidsLessonClass } from "./class-history";
 
 // Presentation only: all counts and events come from the existing Kids engines.
@@ -14,8 +14,8 @@ const timeRange = (start?:string,end?:string) => start ? (end && end !== start ?
 export const kidsStudentReportCss = `
 .kids-student-report{color:#173d37;font:10.5pt/1.35 Arial,sans-serif;overflow-wrap:anywhere}
 .kids-student-report *{box-sizing:border-box}
-.kids-student-report section{margin:6mm 0 0}
-.kids-student-report h2{font:700 10.5pt/1.25 Arial,sans-serif;letter-spacing:.4px;text-transform:uppercase;margin:0 0 3mm;padding-left:2.5mm;border-left:3px solid #ef7d00;color:#173d37;break-after:avoid}
+.kids-student-report section{margin:3mm 0 0}
+.kids-student-report h2{font:700 10.5pt/1.25 Arial,sans-serif;letter-spacing:.4px;text-transform:uppercase;margin:0 0 2mm;padding-left:2.5mm;border-left:3px solid #ef7d00;color:#173d37;break-after:avoid}
 .kids-student-report .report-metrics{display:grid;gap:2.5mm}
 .kids-student-report .report-balance{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kids-student-report .report-attendance{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -27,7 +27,7 @@ export const kidsStudentReportCss = `
 .kids-student-report .report-attendance strong{font-size:18pt}
 .kids-student-report table{width:100%;border-collapse:collapse;table-layout:fixed;font:inherit}
 .kids-student-report th{font-size:9pt;color:#405b53;background:#f2f6f3;text-align:left;font-weight:700}
-.kids-student-report th,.kids-student-report td{padding:2.5mm 2mm;border:0;border-bottom:1px solid #dce5e0;vertical-align:top;overflow-wrap:anywhere}
+.kids-student-report th,.kids-student-report td{padding:1.5mm 2mm;border:0;border-bottom:1px solid #dce5e0;vertical-align:top;overflow-wrap:anywhere}
 .kids-student-report tr{break-inside:avoid}
 .kids-student-report thead{display:table-header-group}
 .kids-student-report .report-date{width:18%}
@@ -36,8 +36,9 @@ export const kidsStudentReportCss = `
 .kids-student-report .report-state{width:38%}
 .kids-student-report .report-time-cell{font-variant-numeric:tabular-nums;font-size:9.5pt}
 .kids-student-report .report-empty{color:#61736c;font-style:italic;margin:0;padding:3mm 2mm;border-bottom:1px solid #dce5e0}
+.kids-student-report .report-explanation{font-size:9pt;line-height:1.3;margin:2mm 0 0;color:#405b53}
 .kids-student-report .report-groups{list-style:none;padding:0;margin:0}
-.kids-student-report .report-groups li{display:grid;grid-template-columns:1fr 1fr;gap:2mm;padding:2.5mm 2mm;border-bottom:1px solid #dce5e0;break-inside:avoid}
+.kids-student-report .report-groups li{display:grid;grid-template-columns:1fr 1fr;gap:2mm;padding:1.5mm 2mm;border-bottom:1px solid #dce5e0;break-inside:avoid}
 .kids-student-report .report-groups small{display:block;font-size:9pt;color:#405b53;margin-top:1mm}
 @media screen and (max-width:650px){.kids-student-report .report-attendance{grid-template-columns:repeat(3,minmax(0,1fr))}.kids-student-report .report-groups li{grid-template-columns:1fr}}
 `;
@@ -63,7 +64,7 @@ export function kidsStudentReportBody(data:KidsData,balance:KidsReplacementBalan
     return `<section aria-label="${title}"><h2>${title}</h2>${events.length?`<table><colgroup><col class="report-date"><col class="report-class"><col class="report-time"><col class="report-state"></colgroup><thead><tr><th>Data</th><th>${type==="DUE"?"Turma":"Turma / tipo"}</th><th>Horário</th><th>${type==="DUE"?"Motivo / situação":"Situação"}</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="report-empty">Nenhum registro.</p>'}</section>`;
   };
   const groupRows=groups.map(group=>`<li><div><strong>${escape(group.name)}</strong><small>Tênis Kids · Bola ${escape(category[group.category])}</small></div><div>${escape(weekdays[group.weekday]||"Dia não informado")}<small>${escape(timeRange(group.startTime,group.endTime))}</small></div></li>`).join("");
-  return `<style>${kidsStudentReportCss}</style><div class="kids-student-report"><section aria-label="Saldo de reposições"><h2>Saldo de reposições</h2><div class="report-metrics report-balance">${cards([["Aulas a repor",balance.due],["Aulas repostas",balance.replaced],["Saldo atual",kidsBalanceSigned(balance.balance)]])}</div></section><section aria-label="Indicadores das aulas"><h2>Indicadores das aulas</h2><div class="report-metrics report-attendance">${cards([["Presenças",metrics.present],["Faltas",metrics.absent],["Aulas canceladas",metrics.cancelled],["Frequência",`${metrics.rate}%`],["Reposições realizadas",metrics.replaced],["Reposições pendentes",metrics.pending]])}</div></section>${list("DUE","Aulas a repor")}${list("REPLACED","Aulas repostas")}<section aria-label="Turmas"><h2>Turmas</h2>${groupRows?`<ul class="report-groups">${groupRows}</ul>`:'<p class="report-empty">Nenhuma turma cadastrada.</p>'}</section></div>`;
+  return `<style>${kidsStudentReportCss}</style><div class="kids-student-report"><section aria-label="Saldo de reposições"><h2>Saldo de reposições</h2><div class="report-metrics report-balance">${cards([["Aulas a repor",balance.due],["Aulas repostas",balance.realized??balance.replaced],["Saldo atual",kidsBalanceSigned(balance.balance)]])}</div>${balance.realized===undefined?"":`<p class="report-explanation">${escape(kidsReplacementExplanation(balance))}</p>`}</section><section aria-label="Indicadores das aulas"><h2>Indicadores das aulas</h2><div class="report-metrics report-attendance">${cards([["Presenças",metrics.present],["Faltas",metrics.absent],["Aulas canceladas",metrics.cancelled],["Frequência",`${metrics.rate}%`],["Reposições realizadas",metrics.replaced],["Reposições pendentes",metrics.pending]])}</div></section>${list("DUE","Aulas a repor")}${list("REPLACED",(balance.consumedAbsences||balance.anticipated||balance.unconfirmed)?"Aulas repostas e consumo de créditos":"Aulas repostas")}<section aria-label="Turmas"><h2>Turmas</h2>${groupRows?`<ul class="report-groups">${groupRows}</ul>`:'<p class="report-empty">Nenhuma turma cadastrada.</p>'}</section></div>`;
 }
 
 export function kidsStudentReportDocument(report:{title:string;subtitle:string;body:string},origin:string){
