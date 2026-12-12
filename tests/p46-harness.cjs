@@ -10,7 +10,7 @@ const Nav=load('components/navigation/PageNavigation.tsx');
 function compile(text,deps={},name){const m={exports:{}};new Function('require','module','exports',...Object.keys(deps),H.compile(text+'\nexports.test='+name))(require,m,m.exports,...Object.values(deps));return m.exports.test;}
 const EvolutionReport=compile(functions(H.read('components/evolution/EvolutionReport.tsx')).EvolutionReport,{useState:React.useState},'EvolutionReport');
 function components(before=false){const source=before?old('components/DmpApp.tsx'):H.read('components/DmpApp.tsx'),f=functions(source);const names=['StudentProfileIdentity','calculateAge','monthsSince','formatMonths','whatsappLink','inferredWeeklyFrequency','studentFrequencyDisplay','studentScheduleDisplay','looksLikeTrainingSchedule','tabLabel','Header'];
- const deps={pauseLabel:load('lib/students/lifecycle.ts').pauseLabel,notebook,logoPresentation,EvolutionReport,PageHeader:Nav.default,studentStartDateDisplay:load('lib/students/start-date-display.ts').studentStartDateDisplay};
+ const deps={AnnualReview:load('components/retrospective/AnnualReview.tsx').default,pauseLabel:load('lib/students/lifecycle.ts').pauseLabel,notebook,logoPresentation,EvolutionReport,PageHeader:Nav.default,studentStartDateDisplay:load('lib/students/start-date-display.ts').studentStartDateDisplay};
  const text=names.map(n=>{if(!f[n])throw Error('Missing '+n);return f[n]}).join('\n');
  return compile(text,deps,'{StudentProfileIdentity,Header,tabLabel}');}
 const fixture=()=>({id:'synthetic-p46',name:'Aluno Sintético Sobrenome',status:'ACTIVE',birthDate:'1978-05-12',startDate:'2025-05-01',phone:'11999990000',weeklyFrequency:'2x por semana',trainingSchedule:'Segundas e quartas, 07h',sessions:[],workouts:[],assessments:[]});

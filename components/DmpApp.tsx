@@ -19,6 +19,7 @@ import PersonalAgendaTools from "./calendar/PersonalAgendaTools";
 import {projectHomeKidsEvents} from "@/lib/kids/home-calendar";
 import WidgetOccurrenceHistory from "./WidgetOccurrenceHistory";
 import EvolutionReport from "@/components/evolution/EvolutionReport";
+import AnnualReview from "@/components/retrospective/AnnualReview";
 import CalendarTimeEditor from "@/components/calendar/CalendarTimeEditor";
 import CalendarAppointmentDetails from "./calendar/CalendarAppointmentDetails";
 import CalendarRosterEditor from "@/components/calendar/CalendarRosterEditor";
@@ -3184,6 +3185,7 @@ function StudentProfileIdentity({student,onEdit,onRegisterWorkout,onRegisterAtte
       <button className="secondary" onClick={onRegisterAttendance}>Registrar presença</button>
       <button className="secondary" onClick={onEdit}>Editar cadastro</button>
       <EvolutionReport key={student.id} students={[student]} initialStudent={student.id}/>
+      <AnnualReview key={"annual-" + student.id} student={student}/>
     </div>
   </div>;
 }
