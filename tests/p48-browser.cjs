@@ -21,6 +21,7 @@ async function wait(test,msg) {
  throw Error(msg+' | '+(q('[role=status]')?.innerText||''));
 }
 async function run(){
+ const images=require('./p49-browser.cjs')({q,assert,wait,delay,fetchFile}),png=[];
  const original=JSON.stringify(student),root=createRoot(q('#root'));
  root.render(React.createElement(Annual,{student}));
  await wait(()=>q('button'),'launch');
@@ -55,21 +56,26 @@ async function run(){
   assert(d.scrollWidth<=d.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth,'overflow');
  };
  checkLayout();
+ if(innerWidth===390)await images.failure();
+ png.push(await images.compare('initial'));
  if(innerWidth===390||innerWidth===1280){
   const previous=q('a[download]').href,t=q('textarea');
   const change=v=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,v);t.dispatchEvent(new Event('input',{bubbles:true}))};
-  change('Esta mensagem foi substituída.');
+  const verifyCancelled=await images.invalidate(change);
   await delay(40);
   assert(!q('a[download]'),'stale export');
   change('Marina, parabéns pela sua dedicação!');
   q('input[type=checkbox]').click();
   await wait(()=>q('a[download]')&&q('a[download]').href!==previous,'edit');
   const updated=await pdf();
+  verifyCancelled();
   assert(updated.includes('parabéns pela sua dedicação!')&&!updated.includes('70,0 kg')&&!updated.includes('substituída'),'message and privacy');
   checkLayout();
+  png.push(await images.compare('edited'));
   change('   ');
   await wait(()=>q('[role=status]').textContent.includes('Escreva'),'empty text');
   assert(!q('a[download]'),'empty download');
+  assert(images.btn().disabled,'PNG blocked for empty text');
   q('textarea+div button').click();
   await wait(()=>q('a[download]'),'reset');
   assert((await pdf()).includes('obrigado pela confiança'),'restored');
@@ -78,5 +84,6 @@ async function run(){
  await wait(()=>!q('dialog'),'close');
  assert(JSON.stringify(student)===original,'mutation');
  assert(network.length===2,'local assets');
+ return png;
 }
-run().then(()=>window.done({pass:true,errors:[]})).catch(e=>window.done({pass:false,errors:[String(e.stack||e).slice(0,650)]}));
+run().then(png=>window.done({pass:true,errors:[],png})).catch(e=>window.done({pass:false,errors:[String(e.stack||e).slice(0,650)]}));

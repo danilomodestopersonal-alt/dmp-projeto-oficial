@@ -6,7 +6,9 @@ const hash=text=>crypto.createHash('sha256').update(text.replace(/\r\n/g,'\n')).
 function approved(file) {
  const f=m.files[file];
  if(!f)return false;
- A.equal(hash(fs.readFileSync(path.join(root,file),'utf8')),f.after,file);
+ const change=require('./p49-approved-files.json').files[file];
+ if(change)A.equal(change.before,f.after,file);
+ A.equal(hash(fs.readFileSync(path.join(root,file),'utf8')),change?change.after:f.after,file);
  return true;
 }
 approved.original=(file,text)=>{

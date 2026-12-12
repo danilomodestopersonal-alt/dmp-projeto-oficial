@@ -10,6 +10,7 @@ A.deepEqual(Object.keys(manifest.files).sort(),allowed);
 const changed=[git('diff','--name-only','-z',original),git('ls-files','-z','--others','--exclude-standard')].join('').split('\0').filter(Boolean);
 A.deepEqual(changed.filter(p=>!p.startsWith('tests/')).sort(),allowed);
 for(const f of changed.filter(x=>x.startsWith('tests/'))){
+ if(['tests/p49-approved-files.json','tests/p49-scope.cjs','tests/p49-browser.cjs','tests/p49-png.cjs'].includes(f))continue;
  A.match(f,/^tests\/(p48-(approved-files\.json|(browser|chrome|data|loader|pdf|scope|verified)\.cjs)|p(29|3[0-8]|37b|4[0-7])-scope\.cjs|p46-harness\.cjs|p47-(original-files|historical-read)\.cjs|widget-visual\.cjs)$/);
 }
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n');

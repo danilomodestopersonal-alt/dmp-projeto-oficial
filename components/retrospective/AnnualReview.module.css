@@ -28,9 +28,12 @@
 .controls .choice {flex-direction:row;justify-content:flex-start;font-size:15px;font-weight:650;color:#173a32;cursor:pointer}
 .choice input {width:19px;height:19px;accent-color:#11644b;margin:0;flex-shrink:0}
 .choice small {display:block;font-weight:400}
-.controls .download {background:#113b32;color:white;text-decoration:none;border:none;padding:14px 16px;display:block;
-  width:100%;border-radius:11px;font-weight:700;font-size:16px;text-align:center}
-.controls a.download:hover {background:#1b604c}
+.downloads {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.controls .download {background:#113b32;color:white;text-decoration:none;border:none;padding:12px 4px;display:grid;
+  place-items:center;width:100%;min-height:46px;border-radius:11px;font:inherit;font-weight:700;font-size:14px;
+  text-align:center;cursor:pointer;line-height:1.25}
+.controls .download:enabled:hover,.controls a.download:hover {background:#1b604c}
+.imageError {grid-column:1/-1;color:#953821;font-size:13px;line-height:1.4}
 .controls .download:disabled {opacity:.45}
 .error {color:#953821}
 .error button {display:block;text-decoration:underline}

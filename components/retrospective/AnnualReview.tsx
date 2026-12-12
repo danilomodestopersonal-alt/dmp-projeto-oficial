@@ -23,7 +23,7 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
   const [retry,setRetry]=useState(0);
   const [error,setError]=useState("");
   const [preview,setPreview]=useState<{
-    data:typeof data; message:string; health:boolean; url:string; image:string; description:string;
+    data:typeof data; message:string; health:boolean; url:string; pdf:Blob; image:string; description:string;
   } | null>(null);
   const current=preview?.data===data && preview.message===message && preview.health===health ? preview : null;
 
@@ -44,7 +44,7 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
         const result=await makePreview(data,message,health);
         if(stale) return;
         url=URL.createObjectURL(result.pdf);
-        setPreview({data,message,health,url,image:result.image,description:result.description});
+        setPreview({data,message,health,url,pdf:result.pdf,image:result.image,description:result.description});
       } catch(e) {
         if(!stale) setError(e instanceof Error && e.name==="AnnualInputError" ? e.message :
           "Não foi possível gerar a prévia. Confira a conexão e tente novamente.");
@@ -54,7 +54,7 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
   },[data,message,health,retry]);
 
   const filename="Retrospectiva-2026-"+(data.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"")
-    .replace(/[^A-Za-z0-9]+/g,"-").slice(0,80) || "Aluno")+".pdf";
+    .replace(/[^A-Za-z0-9]+/g,"-").slice(0,80) || "Aluno");
   return <dialog ref={dialog} aria-labelledby="annual-heading" className={styles.dialog}
     onCancel={e=>{e.preventDefault();close();}}>
     <div className={styles.head}>
@@ -68,7 +68,7 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
       </div>
       <div className={styles.controls}>
         <div><h3>Mensagem do Personal</h3>
-          <p>Edite a dedicatória antes de baixar. A alteração vale só para este PDF.</p>
+          <p>Edite a dedicatória antes de baixar. O mesmo texto aparece no PDF e na imagem.</p>
         </div>
         <div>
           <textarea aria-label="Mensagem final" maxLength={MESSAGE_LIMIT} value={message} rows={7}
@@ -86,9 +86,54 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
         <div role="status" aria-live="polite">{error ? <div className={styles.error}>{error}
           <button type="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></div> :
           current ? "Prévia pronta · 1 página" : "Atualizando a prévia…"}</div>
-        {current ? <a href={current.url} download={filename} className={styles.download}>Baixar PDF</a> :
-          <button type="button" disabled className={styles.download}>Baixar PDF</button>}
+        <div className={styles.downloads}>
+          {current ? <a href={current.url} download={filename+".pdf"} className={styles.download}>Baixar PDF</a> :
+            <button type="button" disabled className={styles.download}>Baixar PDF</button>}
+          <ImageDownload key={current?.url} pdf={current?.pdf} filename={filename+".png"}/>
+        </div>
       </div>
     </div>
   </dialog>;
+}
+
+function ImageDownload({pdf,filename}:{pdf?:Blob;filename:string}) {
+  const active=useRef<AbortController|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  // A change of preview or closing the dialog unmounts this button.
+  useEffect(()=>()=>active.current?.abort(),[]);
+
+  async function download() {
+    if(!pdf || active.current) return;
+    const job=new AbortController();
+    active.current=job;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const {exportPng}=await import("./preview");
+      const image=await exportPng(pdf,job.signal);
+      if(job.signal.aborted) return;
+      const link=document.createElement("a");
+      const url=URL.createObjectURL(image);
+      link.href=url;
+      link.download=filename;
+      link.hidden=true;
+      document.body.appendChild(link);
+      try {link.click();} finally {
+        link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+      }
+    } catch {
+      if(!job.signal.aborted) setFailed(true);
+    } finally {
+      active.current=null;
+      if(!job.signal.aborted) setBusy(false);
+    }
+  }
+  return <>
+    <button type="button" className={styles.download} onClick={download} disabled={!pdf||busy} aria-busy={busy}>
+      {busy ? "Gerando…" : "Baixar imagem"}
+    </button>
+    {failed && <span className={styles.imageError} role="alert">Não foi possível gerar a imagem. Tente novamente ou baixe o PDF.</span>}
+  </>;
 }
