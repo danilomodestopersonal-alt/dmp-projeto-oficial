@@ -3,6 +3,8 @@
 import DesktopConsultation from "./desktop/Consultation";
 import {Bike,CompactActions,useWideWorkspace} from "./desktop/Workspace";
 import "./desktop/workspace.css";
+import "./desktop/p51.css";
+import {Fragment} from "react";
 import {operationalSession,absenceLocalDate} from "@/lib/calendar/absence-policy";
 import {PersonalBatchCancellation} from '@/components/calendar/AgendaOperations';
 import {personalTeachingEvents,taughtBySubstitute} from '@/lib/kids/personal-teaching';
@@ -1601,17 +1603,43 @@ fetch("/api/google/status")
     const allAssessments = students.flatMap(student=>student.assessments.map(assessment=>({student,assessment}))).sort((a,b)=>a.student.name.localeCompare(b.student.name,"pt-BR")||b.assessment.date.localeCompare(a.assessment.date));
     const filteredHistory = allHistory.filter(({student,session}) => { const q=normalizeName(historySearch); const matchText=!q || normalizeName(`${session.date} ${student.name} ${session.workoutName} ${session.focus||""} ${session.notes} ${session.completedExercises.map(ex=>ex.name).join(" ")}`).includes(q); const matchSource=historySource==="ALL" || (session.source||"PLANNED")===historySource; const now=today(); const cutoff=historyPeriod==="30"?dateOffset(now,-29):historyPeriod==="90"?dateOffset(now,-89):historyPeriod==="YEAR"?`${now.slice(0,4)}-01-01`:""; const matchPeriod=!cutoff||session.date>=cutoff; return matchText&&matchSource&&matchPeriod; });
 
+    const TaskGroup=wideWorkspace?"div":Fragment;
+    const homeDate=new Date(todayKey+"T12:00:00");
+    const spotifyPlayer=view==="today"?(<div className="spotify-shortcut" style={{position:"relative"}}>
+{spotifyState.connected?<SpotifyPanelLink/>:null}
+  {spotifyState.connected ? <>
+    <div className="spotify-track" title={wideWorkspace?[spotifyState.track?.name,spotifyState.track?.artist].filter(Boolean).join(" · "):undefined}>
+      {spotifyState.track?.image ? <img src={spotifyState.track.image} alt=""/> : <span className="spotify-logo">S</span>}
+      <div><strong>{spotifyState.track?.name || "Spotify"}</strong><small>{spotifyState.track?.artist || (spotifyState.active ? "Pronto para tocar" : "Abra o Spotify")}</small></div>
+    </div>
+    {spotifyState.track&&spotifyState.durationMs ? <div className="spotify-progress-block">
+      <div className="spotify-progress-bar">
+        <i style={{width:`${Math.min(100,Math.max(0,(spotifyProgressMs/Number(spotifyState.durationMs))*100))}%`}}/>
+      </div>
+      <div className="spotify-progress-times">
+        <span>{formatSpotifyTime(spotifyProgressMs)}</span>
+        <span>{formatSpotifyTime(Number(spotifyState.durationMs))}</span>
+      </div>
+    </div> : null}
+    <div className="spotify-controls" style={{position:"relative",zIndex:2,pointerEvents:"none"}}>
+      <button style={{pointerEvents:"auto"}} type="button" disabled={spotifyBusy} onClick={()=>void controlSpotify("previous")} aria-label="Música anterior">◀</button>
+      <button style={{pointerEvents:"auto"}} type="button" disabled={spotifyBusy} onClick={()=>void controlSpotify(spotifyState.isPlaying?"pause":"play")} aria-label={spotifyState.isPlaying?"Pausar":"Tocar"}>{spotifyState.isPlaying?"❚❚":"▶"}</button>
+      <button style={{pointerEvents:"auto"}} type="button" disabled={spotifyBusy} onClick={()=>void controlSpotify("next")} aria-label="Próxima música">▶</button>
+    </div>
+  </> : <a className="spotify-connect" href="/api/spotify/login">Conectar Spotify</a>}
+</div>):null;
     return (
       <ModuleSurface choices={moduleAppearance} module={moduleFor(view,tab)}>
       <main data-desk={wideWorkspace?view:undefined} data-dmp-visual={sharedAppearance&&(view!=="today"||modernHome)?"2":undefined} id={view==="today"&&modernHome?"dmp-home-modern":undefined} className={`dashboard-shell ${view==="today"&&modernHome?homeVisual.root:""} ${sharedAppearance&&(view!=="today"||modernHome)?sharedVisual.shell:""} ${sharedAppearance&&view==="today"&&modernHome?homeRefinements.refined:""}`}>
         <Sidebar refined={sharedAppearance&&(view!=="today"||modernHome)} modern={sharedAppearance&&(view!=="today"||modernHome)||view==="today"&&modernHome} current={view} onNavigate={navigateMain} logout={logout} students={students} onStudent={openStudent} onKidsStudent={openKidsStudent} onMobileQuick={()=>setShowMobileActions(true)} onMobileVoice={()=>{sessionStorage.setItem("dmp_finance_voice_start","1");navigateMain("finance");}} />
         <div className="dashboard-main">
           {view === "today" ? <>
-            <header className="dashboard-topbar"><div className="today-heading"><div><p className="dashboard-eyebrow">Sua central do dia</p><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/><a className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
+            <header className="dashboard-topbar"><div className="today-heading"><div><p className="dashboard-eyebrow">Sua central do dia</p>{wideWorkspace?<h1>{formatWeekday(todayKey).split("-")[0]} <span>{homeDate.getDate()} {homeDate.toLocaleDateString("pt-BR",{month:"short"}).replace(".","")} {homeDate.getFullYear()}</span></h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
             <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
-              <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"})}/></div>
+              <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
               <div data-home-size-key="calendar">{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
+              <TaskGroup {...(wideWorkspace?{className:"desk-tasks"}:{})}>
               <div id="home-desktop-commitments"/>
               <section className="panel notes-panel todoist-notes-panel" id="todoist-notes-panel" data-home-size-key="notes">
                 <div className="panel-head todoist-panel-head">
@@ -1694,30 +1722,9 @@ fetch("/api/google/status")
                   </div>
                 :null}
               </section>
+              </TaskGroup>
               <SpecialDatesHome students={students} onStudent={openStudent} />
-            </section><aside className="home-right-rail"><div className="spotify-shortcut" style={{position:"relative"}}>
-{spotifyState.connected?<SpotifyPanelLink/>:null}
-  {spotifyState.connected ? <>
-    <div className="spotify-track">
-      {spotifyState.track?.image ? <img src={spotifyState.track.image} alt=""/> : <span className="spotify-logo">S</span>}
-      <div><strong>{spotifyState.track?.name || "Spotify"}</strong><small>{spotifyState.track?.artist || (spotifyState.active ? "Pronto para tocar" : "Abra o Spotify")}</small></div>
-    </div>
-    {spotifyState.track&&spotifyState.durationMs ? <div className="spotify-progress-block">
-      <div className="spotify-progress-bar">
-        <i style={{width:`${Math.min(100,Math.max(0,(spotifyProgressMs/Number(spotifyState.durationMs))*100))}%`}}/>
-      </div>
-      <div className="spotify-progress-times">
-        <span>{formatSpotifyTime(spotifyProgressMs)}</span>
-        <span>{formatSpotifyTime(Number(spotifyState.durationMs))}</span>
-      </div>
-    </div> : null}
-    <div className="spotify-controls" style={{position:"relative",zIndex:2,pointerEvents:"none"}}>
-      <button style={{pointerEvents:"auto"}} type="button" disabled={spotifyBusy} onClick={()=>void controlSpotify("previous")} aria-label="Música anterior">◀</button>
-      <button style={{pointerEvents:"auto"}} type="button" disabled={spotifyBusy} onClick={()=>void controlSpotify(spotifyState.isPlaying?"pause":"play")} aria-label={spotifyState.isPlaying?"Pausar":"Tocar"}>{spotifyState.isPlaying?"❚❚":"▶"}</button>
-      <button style={{pointerEvents:"auto"}} type="button" disabled={spotifyBusy} onClick={()=>void controlSpotify("next")} aria-label="Próxima música">▶</button>
-    </div>
-  </> : <a className="spotify-connect" href="/api/spotify/login">Conectar Spotify</a>}
-</div>{wideWorkspace?<MiniMonthCalendar onSelect={(date)=>{setCalendarAnchor(date);setView("agenda");}} notes={notes}/>:null}<DesktopAgendaRail events={calendarEvents} students={students} onOpenAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onOpenStudent={openStudent} onRefresh={()=>void refreshCalendarAutomatic(true)}/></aside></div>
+            </section><aside className="home-right-rail">{!wideWorkspace?spotifyPlayer:null}{wideWorkspace?<MiniMonthCalendar onSelect={(date)=>{setCalendarAnchor(date);setView("agenda");}} notes={notes}/>:null}<DesktopAgendaRail events={calendarEvents} students={students} onOpenAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onOpenStudent={openStudent} onRefresh={()=>void refreshCalendarAutomatic(true)}/></aside></div>
             <div className="mobile-home-logout"><button type="button" onClick={logout}>Sair</button></div>
             {showMobileActions?<MobileQuickActions onClose={()=>setShowMobileActions(false)} onNavigate={target=>{if(target==="extra")sessionStorage.setItem("dmp_finance_quick_action","extra");setShowMobileActions(false);navigateMain(target==="extra"||target==="receive"?"finance":target);}}/>:null}
           </> : null}
@@ -2396,7 +2403,7 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
   return (
     <aside className="dashboard-sidebar">
       <div className={`dashboard-logo-card ${logoPresentation.sidebar}`} role="button" tabIndex={0} title="Voltar para Hoje" onClick={()=>onNavigate("today")} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onNavigate("today");}}}>
-        <a href="/app?home=1" aria-label="Ir para a Home do DMP" onClick={event=>{event.preventDefault();onNavigate("today");}}><img src="/logo-danilo.jpg" alt="Danilo Modesto Personal Trainer" className="dashboard-sidebar-logo" /></a>
+        <a href="/app?home=1" aria-label="Ir para a Home do DMP" onClick={event=>{event.preventDefault();onNavigate("today");}}><img src={wideMenu?"/dmp-symbol.svg":"/logo-danilo.jpg"} alt="Danilo Modesto Personal Trainer" className="dashboard-sidebar-logo" /></a>
       </div>
       {mobile&&current==="today"?<div className="sidebar-mobile-actions"><button className="mobile-quick-launch" onClick={onMobileQuick} aria-label="Abrir ações rápidas">＋</button><button className="mobile-voice-launch" onClick={onMobileVoice} aria-label="Falar lançamento financeiro">🎤</button></div>:null}
       {!mobile?<button className={`sidebar-kids-special ${current==="kids"?"active":""}`} onClick={()=>onNavigate("kids")}><img src="/logo-ctds.png" alt="CT DS Tennis"/><span><strong>Aulas Kids</strong></span></button>:null}
@@ -2609,8 +2616,34 @@ function TodayHighlights({wide=false,events,monthEvents,monthKidsCount,monthKids
     const update=()=>{setDesktop(media.matches);setSelectedMetric(null);};
     setCommitmentsReady(true);update();media.addEventListener("change",update);return()=>media.removeEventListener("change",update);
   },[]);
-  const openMetric=(key:string)=>{setShowSummary(false);setShowMonthClosing(false);setSelectedMetric(key);};
-  const metricAction=(key:string)=>({role:"button" as const,tabIndex:0,"data-home-metric":key,"aria-label":`Abrir ${{programmed:"alunos programados",attended:"atendidos",absent:"ausências",remaining:"ainda faltam",sessions:"atendimentos",assessments:"avaliações",kids:"aulas Kids",cycling:"ciclismo",strength:"musculação",pilates:"pilates"}[key as "programmed"]}`,onClick:()=>openMetric(key),onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openMetric(key);}}});
+  useEffect(()=>{
+    if(wide){setShowMonthClosing(false);setShowSummary(false);setSelectedMetric(null);}
+  },[wide]);
+  const isDay=selectedMetric?["programmed","attended","absent","remaining"].includes(selectedMetric):showSummary;
+  const expanded=selectedMetric||showMonthClosing||showSummary;
+  const closeDetails=()=>{
+    if(wide)document.querySelector<HTMLElement>('.today-highlight-grid [aria-expanded="true"]')?.focus({preventScroll:true});
+    setShowSummary(false);setShowMonthClosing(false);setSelectedMetric(null);
+  };
+  useEffect(()=>{
+    if(!wide||!expanded)return;
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key==="Escape"&&!e.defaultPrevented&&!document.querySelector('[aria-modal="true"],dialog[open],.note-modal-backdrop'))closeDetails();
+    };
+    document.addEventListener("keydown",escape);
+    return ()=>document.removeEventListener("keydown",escape);
+  },[wide,expanded]);
+  const openMetric=(key:string)=>{
+    if(wide&&selectedMetric===key){closeDetails();return;}
+    setShowSummary(false);setShowMonthClosing(false);setSelectedMetric(key);
+  };
+  const metricAction=(key:string)=>({
+    role:"button" as const,tabIndex:0,"data-home-metric":key,
+    "aria-expanded":wide?selectedMetric===key:undefined,
+    "aria-controls":wide&&selectedMetric===key?"desk-home-details":undefined,
+    "aria-label":`${wide&&selectedMetric===key?"Fechar":"Abrir"} ${{programmed:"alunos programados",attended:"atendidos",absent:"ausências",remaining:"ainda faltam",sessions:"atendimentos",assessments:"avaliações",kids:"aulas Kids",cycling:"ciclismo",strength:"musculação",pilates:"pilates"}[key as "programmed"]}`,
+    onClick:()=>openMetric(key),onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openMetric(key);}}
+  });
 
   const timed=events
     .filter(event=>!event.allDay)
@@ -2734,6 +2767,15 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
     return activity.title||"Atividade";
   };
 
+  const desktopTraining=(activity:PerformanceActivity)=>{
+    const minutes=activity.durationMinutes||activity.elapsedMinutes||0;
+    const distance=activity.type==="CYCLING"&&activity.distanceKm&&activity.distanceKm>0
+      ?activity.distanceKm.toLocaleString("pt-BR",{maximumFractionDigits:1})+" km":"";
+    const label=activityTodayLine(activity.type==="CYCLING"?{...activity,distanceKm:0}:activity).replace(/ — /g," · ");
+    const total=distance||(minutes>0?durationText(minutes):"");
+    return <><b>{total&&label.endsWith(" · "+total)?label.slice(0,-total.length-3):label}</b>{total?<strong>{total}</strong>:null}</>;
+  };
+
   const commitmentsCard=(<section
         className="today-highlight-card today-notes-card todoist-inbox-widget todoist-inbox-clickable"
         role="link"
@@ -2741,7 +2783,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
         aria-label="Abrir Todoist"
         onClick={()=>window.open("https://app.todoist.com/app/inbox","_blank","noopener,noreferrer")}
         onKeyDown={event=>{
-          if(event.key==="Enter"){
+          if(event.key==="Enter"&&(!wide||event.currentTarget===event.target)){
             event.preventDefault();
             window.open("https://app.todoist.com/app/inbox","_blank","noopener,noreferrer");
           }
@@ -2792,89 +2834,9 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
         :null}
       </section>);
 
-  return <>
-    <div className="today-highlight-grid todoist-home-grid">
-
-      {!wide?<MiniMonthCalendar onSelect={onAgenda} notes={notes}/>:null}
-
-      {desktop?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():commitmentsReady?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():null}
-
-      <section
-        className="today-highlight-card today-summary-card"
-      >
-        <div>
-          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showSummary} onClick={()=>{setSelectedMetric(null);setShowSummary(value=>!value);}}>Resumo do dia</button></strong>
-
-          <span className="highlight-lines">
-            <small {...metricAction("programmed")}><b>{programmed}</b><span className="home-metric-label">alunos programados</span></small>
-            <small {...metricAction("attended")}><b>{attended.length}</b><span className="home-metric-label">atendidos</span></small>
-            <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">ausências</span></small>
-            <small {...metricAction("remaining")}><b>{remaining.length}</b><span className="home-metric-label">ainda faltam</span></small>
-          </span>
-
-          <i><b style={{width:`${progress}%`}}/></i>
-
-          {kids.length?
-            <span className="today-kids-inline">
-              {kids.map(({event,kids:item})=>
-                <span
-                  className="today-kids-inline-row" role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onKids(event);}}}
-                  key={event.id}
-                  onClick={click=>{
-                    click.stopPropagation();
-                    onKids(event);
-                  }}
-                >
-                  <span className={`kids-category-dot kids-category-${item.category.toLowerCase()}`}/>
-                  <b>{desktop?formatCalendarTime(event).replace(":","h"):formatCalendarTime(event)}</b>
-                  {desktop?null:<span>{` · ${kidsCategoryName(item.category)}`}</span>}
-                </span>
-              )}
-            </span>
-          :null}
-        </div>
-      </section>
-
-
-      <section
-        className="today-highlight-card month-closing-today-card"
-      >
-        <div>
-          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showMonthClosing} onClick={()=>{setSelectedMetric(null);setShowMonthClosing(value=>!value);}}>Fechamento do mês</button></strong>
-          <span className="highlight-lines">
-            <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
-            <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
-            <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
-            <small {...metricAction("cycling")}><b>{monthCycling.length}</b><span className="home-metric-label">ciclismo<span className="home-metric-distance"><b>{monthCyclingDistance.toLocaleString("pt-BR",{maximumFractionDigits:1})} km</b></span></span></small>
-            <small {...metricAction("strength")}><b>{monthStrength.length}</b><span className="home-metric-label">musculação</span></small>
-            <small {...metricAction("pilates")}><b>{monthPilates.length}</b><span className="home-metric-label">pilates</span></small>
-          </span>
-        </div>
-      </section>
-
-
-      <button
-        className={`today-highlight-card performance-today-card ${performanceActivities.length?"":"performance-today-empty"}`}
-        onClick={onPerformance}
-      >
-        <div>
-          <strong>Treino do dia</strong>
-          {performanceActivities.length?
-            <span className="performance-today-list">
-              {performanceActivities.map(activity=>
-                <span className="performance-today-row" key={activity.id} role="button" tabIndex={0} onClick={event=>{event.stopPropagation();onOpenPerformanceActivity(activity);}} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();onOpenPerformanceActivity(activity);}}}>
-                  <b style={{fontWeight:400}}>{activityTodayLine(activity)}</b>
-                </span>
-              )}
-            </span>
-          :<span className="highlight-lines"><small>Nenhum treino pessoal registrado hoje.</small></span>}
-        </div>
-      </button>
-
-    </div>
-
+  const details=<>
     {selectedMetric?<section className="home-exact-detail panel" aria-live="polite">
-      <div className="panel-head"><h2>{({programmed:"Alunos programados",attended:"Atendidos",absent:"Ausências",remaining:"Ainda faltam",sessions:"Atendimentos",assessments:"Avaliações",kids:"Aulas Kids",cycling:"Ciclismo",strength:"Musculação",pilates:"Pilates"} as Record<string,string>)[selectedMetric]}</h2><button type="button" className="secondary" onClick={()=>setSelectedMetric(null)}>Fechar</button></div>
+      <div className="panel-head"><h2>{({programmed:"Alunos programados",attended:"Atendidos",absent:"Ausências",remaining:"Ainda faltam",sessions:"Atendimentos",assessments:"Avaliações",kids:"Aulas Kids",cycling:"Ciclismo",strength:"Musculação",pilates:"Pilates"} as Record<string,string>)[selectedMetric]}</h2><button type="button" className="secondary" onClick={wide?closeDetails:()=>setSelectedMetric(null)}>{wide?"Fechar ×":"Fechar"}</button></div>
       <p className="muted">{["programmed","attended","absent","remaining"].includes(selectedMetric)?`Dia ${formatDate(today())}`:`Mês ${new Date(`${monthKey}-01T12:00:00`).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}`}</p>
       {selectedMetric==="programmed"?renderPeople("Alunos programados",[...programmedStudents.values()],"Nenhum aluno programado.","programmed"):null}
       {selectedMetric==="attended"?renderPeople("Atendidos",attended,"Nenhum atendimento concluído.","done"):null}
@@ -2893,7 +2855,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <h2>Fechamento do mês</h2>
             <p className="muted">Detalhes dos registros de {new Date(`${monthKey}-01T12:00:00`).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}.</p>
           </div>
-          <button className="secondary" onClick={()=>setShowMonthClosing(false)}>Fechar</button>
+          <button className="secondary" onClick={wide?closeDetails:()=>setShowMonthClosing(false)}>{wide?"Fechar ×":"Fechar"}</button>
         </div>
         <div className="month-closing-detail-grid">
           <article>
@@ -2939,7 +2901,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <p className="muted">Resumo dos alunos programados, já atendidos, pendentes e ausentes.</p>
           </div>
 
-          <button className="secondary" onClick={()=>setShowSummary(false)}>Fechar</button>
+          <button className="secondary" onClick={wide?closeDetails:()=>setShowSummary(false)}>{wide?"Fechar ×":"Fechar"}</button>
         </div>
 
         <div className="today-summary-columns">
@@ -2949,6 +2911,92 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
         </div>
       </section>
     :null}
+  </>;
+  const inlineDetails=wide&&expanded?<div key={selectedMetric||String(showSummary)} className="desk-details" id="desk-home-details" data-period={isDay?"day":"month"}>{details}</div>:null;
+  return <>
+    <div className="today-highlight-grid todoist-home-grid">
+
+      {!wide?<MiniMonthCalendar onSelect={onAgenda} notes={notes}/>:null}
+
+      {desktop?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():commitmentsReady?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():null}
+
+      <section
+        className="today-highlight-card today-summary-card"
+      >
+        <div>
+          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showSummary} aria-controls={wide&&showSummary?"desk-home-details":undefined} onClick={()=>{if(wide)setShowMonthClosing(false);setSelectedMetric(null);setShowSummary(value=>!value);}}>Resumo do dia</button></strong>
+
+          <span className="highlight-lines">
+            <small {...metricAction("programmed")}><b>{programmed}</b><span className="home-metric-label">alunos programados</span></small>
+            <small {...metricAction("attended")}><b>{attended.length}</b><span className="home-metric-label">atendidos</span></small>
+            <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">ausências</span></small>
+            <small {...metricAction("remaining")}><b>{remaining.length}</b><span className="home-metric-label">ainda faltam</span></small>
+          </span>
+
+          <i><b style={{width:`${progress}%`}}/></i>
+
+          {kids.length?
+            <span className="today-kids-inline">
+              {kids.map(({event,kids:item})=>
+                <span
+                  className="today-kids-inline-row" role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onKids(event);}}}
+                  key={event.id}
+                  onClick={click=>{
+                    click.stopPropagation();
+                    onKids(event);
+                  }}
+                >
+                  <span className={`kids-category-dot kids-category-${item.category.toLowerCase()}`}/>
+                  <b>{desktop?formatCalendarTime(event).replace(":","h"):formatCalendarTime(event)}</b>
+                  {desktop?null:<span>{` · ${kidsCategoryName(item.category)}`}</span>}
+                </span>
+              )}
+            </span>
+          :null}
+        </div>
+      </section>
+
+
+      {isDay?inlineDetails:null}
+      <section
+        className="today-highlight-card month-closing-today-card"
+      >
+        <div>
+          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showMonthClosing} aria-controls={wide&&showMonthClosing?"desk-home-details":undefined} onClick={()=>{if(wide)setShowSummary(false);setSelectedMetric(null);setShowMonthClosing(value=>!value);}}>Fechamento do mês</button></strong>
+          <span className="highlight-lines">
+            <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
+            <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
+            <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
+            <small {...metricAction("cycling")}><b>{monthCycling.length}</b><span className="home-metric-label">ciclismo<span className="home-metric-distance"><b>{monthCyclingDistance.toLocaleString("pt-BR",{maximumFractionDigits:1})} km</b></span></span></small>
+            <small {...metricAction("strength")}><b>{monthStrength.length}</b><span className="home-metric-label">musculação</span></small>
+            <small {...metricAction("pilates")}><b>{monthPilates.length}</b><span className="home-metric-label">pilates</span></small>
+          </span>
+        </div>
+      </section>
+
+
+      {!isDay?inlineDetails:null}
+      <button
+        className={`today-highlight-card performance-today-card ${performanceActivities.length?"":"performance-today-empty"}`}
+        onClick={onPerformance}
+      >
+        <div>
+          <strong>Treino do dia</strong>
+          {performanceActivities.length?
+            <span className="performance-today-list">
+              {performanceActivities.map(activity=>
+                <span className="performance-today-row" key={activity.id} role="button" tabIndex={0} onClick={event=>{event.stopPropagation();onOpenPerformanceActivity(activity);}} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();onOpenPerformanceActivity(activity);}}}>
+                  {wide?desktopTraining(activity):<b style={{fontWeight:400}}>{activityTodayLine(activity)}</b>}
+                </span>
+              )}
+            </span>
+          :<span className="highlight-lines"><small>{wide?"Sem treino hoje.":"Nenhum treino pessoal registrado hoje."}</small></span>}
+        </div>
+      </button>
+
+    </div>
+
+    {!wide?details:null}
   </>;
 }
 

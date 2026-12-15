@@ -1,4 +1,4 @@
-import {monthlyCards} from "../desktop/modalities";
+import {monthlyCards,summarySport,uniqueSessions,type SummarySport} from "../desktop/modalities";
 import {activityGearId,automaticCycling,gearDisplay} from '@/lib/performance-cycling';
 import type {PerformanceGear} from '@/types/performance';
 import RoutineManager from "@/components/routine/RoutineManager";
@@ -96,7 +96,12 @@ const ACTIVITY_ICONS: Record<PerformanceActivityType, string> = {
   OTHER: "⚡",
 };
 
-function DmpActivityIcon({type}:{type:PerformanceActivityType}) {
+function DmpActivityIcon({type}:{type:SummarySport}) {
+  if(type==="UNRESOLVED")return <b aria-hidden="true">?</b>;
+  if(type==="SPINNING")return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#92521d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="16.5" cy="15" r="4.5"/><circle cx="8" cy="15" r="2"/>
+    <path d="M3 20h18M4 20l4-5 8-7M3 6h6M6 6l2 9m7-4 3-8h3M14 5h3M8 15l-2-2"/>
+  </svg>;
   if(type === "STRENGTH") {
     return <svg className={styles.dmpDumbbellIcon} viewBox="0 0 36 24" aria-hidden="true" focusable="false">
       <rect x="2" y="7" width="4" height="10" rx="1.4"/>
@@ -510,9 +515,14 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   const calendarYear = performanceCalendar.year;
   const calendarMonth = performanceCalendar.month;
   const calendarMonthKey = `${calendarYear}-${String(calendarMonth).padStart(2, "0")}`;
+  const wideSummary=wideWorkspace&&tab==="summary";
+  const sportLabels={...ACTIVITY_LABELS,SPINNING:"Spinning",UNRESOLVED:"Bike a confirmar"};
+  const sportKeys=Object.keys(wideSummary?sportLabels:ACTIVITY_LABELS) as SummarySport[];
+  const sportOf=(activity:PerformanceActivity)=>wideSummary?summarySport(activity,data.gears):activity.type;
+  const summaryRows=useMemo(()=>wideSummary?uniqueSessions(data.activities):data.activities,[wideSummary,data.activities]);
   const calendarActivities = useMemo(
-    () => data.activities.filter(activity => activity.date.startsWith(calendarMonthKey)),
-    [data.activities, calendarMonthKey]
+    () => summaryRows.filter(activity => activity.date.startsWith(calendarMonthKey)),
+    [summaryRows, calendarMonthKey]
   );
   const calendarDays = useMemo(() => {
     const firstDay = new Date(calendarYear, calendarMonth - 1, 1);
@@ -534,10 +544,8 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
   }, [calendarActivities, calendarMonth, calendarYear]);
-  const calendarLegendTypes = useMemo(
-    () => Array.from(new Set(calendarActivities.map(activity => activity.type))),
-    [calendarActivities]
-  );
+  const calendarLegendTypes=Array.from(new Set(calendarActivities.map(sportOf)));
+
 
   function movePerformanceCalendar(delta:number) {
     setSelectedCalendarWeek(null);
@@ -556,19 +564,16 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
   const monthTotals = useMemo(() => summarize(monthActivities), [monthActivities]);
   const yearTotals = useMemo(() => summarize(yearActivities), [yearActivities]);
-  const monthByType = useMemo(
-    () => (Object.keys(ACTIVITY_LABELS) as PerformanceActivityType[])
+  const monthByType = sportKeys
       .map(type => {
-        const activities = monthActivities.filter(activity => activity.type === type);
+        const activities = monthActivities.filter(activity => sportOf(activity) === type);
         return {
           type,
           count: activities.length,
           distance: activities.reduce((total, activity) => total + (activity.distanceKm || 0), 0),
         };
       })
-      .filter(item => item.count > 0),
-    [monthActivities]
-  );
+      .filter(item => item.count > 0);
 
   const monthlySeries = useMemo(() => {
     const output = Array.from({ length: 12 }, (_, index) => ({
@@ -936,17 +941,17 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   }
   const selectedWeekEndKey=selectedCalendarWeek?performanceWeekEndKey(selectedCalendarWeek):"";
   const selectedWeekActivities=selectedCalendarWeek
-    ? data.activities.filter(activity=>activity.date>=selectedCalendarWeek&&activity.date<=selectedWeekEndKey)
+    ? summaryRows.filter(activity=>activity.date>=selectedCalendarWeek&&activity.date<=selectedWeekEndKey)
     : [];
   const selectedWeekTotals=summarize(selectedWeekActivities);
-  const selectedWeekByType=(Object.keys(ACTIVITY_LABELS) as PerformanceActivityType[])
-    .map(type=>({type,count:selectedWeekActivities.filter(activity=>activity.type===type).length}))
+  const selectedWeekByType=sportKeys
+    .map(type=>({type,count:selectedWeekActivities.filter(activity=>sportOf(activity)===type).length}))
     .filter(item=>item.count>0);
-  const selectedWeekCyclingActivities=selectedWeekActivities.filter(activity=>activity.type==="CYCLING");
+  const selectedWeekCyclingActivities=selectedWeekActivities.filter(activity=>sportOf(activity)==="CYCLING");
   const selectedWeekCyclingTotals=summarize(selectedWeekCyclingActivities);
   const shortPerformanceDate=(dateKey:string)=>new Date(`${dateKey}T12:00:00`).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
 
-  const wideSummary=wideWorkspace&&tab==="summary";
+
   const unavailable=wideSummary&&Boolean(error)&&!data.activities.length;
   const monthView=wideSummary&&!unavailable?monthlyCards(monthActivities,data.gears):null;
   if (loading) {
@@ -982,10 +987,10 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                   <div className={styles.heroMonthlyItem} key={item.type}>
                     <span className={styles.heroMonthlyIcon}><DmpActivityIcon type={item.type} /></span>
                     <div>
-                      <strong>{ACTIVITY_LABELS[item.type]}</strong>
+                      <strong>{sportLabels[item.type]}</strong>
                       <small>
                         {item.count} {item.count === 1 ? "atividade" : "atividades"}
-                        {item.distance > 0 ? ` · ${fmtNumber(item.distance, 1)} km` : ""}
+                        {item.type!=="SPINNING" && item.distance > 0 ? ` · ${fmtNumber(item.distance, 1)} km` : ""}
                       </small>
                     </div>
                   </div>
@@ -1042,25 +1047,25 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                   {weekCells.map((cell,cellIndex)=>{
                     if(!cell)return <span className={styles.calendarDayEmpty} key={`empty-${weekIndex}-${cellIndex}`}/>;
 
-                    const activityTypes=Array.from(new Set(cell.activities.map(activity=>activity.type)));
+                    const activityTypes=Array.from(new Set(cell.activities.map(sportOf)));
                     const isToday=cell.date===localToday();
 
                     return <div
                       className={`${styles.calendarDay} ${isToday?styles.calendarToday:""} ${cell.activities.length?styles.calendarDayActive:""}`}
                       key={cell.date}
-                      title={cell.activities.length?cell.activities.map(activity=>`${ACTIVITY_LABELS[activity.type]}: ${activity.title}`).join("\n"):undefined}
+                      title={cell.activities.length?cell.activities.map(activity=>`${sportLabels[sportOf(activity)]}: ${activity.title}`).join("\n"):undefined}
                     >
                       <span className={styles.calendarDayNumber}>{cell.day}</span>
                       <div className={styles.calendarDayActivities}>
                         {activityTypes.slice(0,3).map(type=>{
-                          const activity=cell.activities.find(item=>item.type===type);
+                          const activity=cell.activities.find(item=>sportOf(item)===type);
                           if(!activity)return null;
                           return <button
                             type="button"
                             key={type}
                             onClick={event=>{event.stopPropagation();setDetailActivity(activity);}}
-                            title={`${ACTIVITY_LABELS[type]} — ${activity.title}`}
-                            aria-label={`${ACTIVITY_LABELS[type]} em ${fmtDate(cell.date)}: ${activity.title}`}
+                            title={`${sportLabels[type]} — ${activity.title}`}
+                            aria-label={`${sportLabels[type]} em ${fmtDate(cell.date)}: ${activity.title}`}
                           >
                             <DmpActivityIcon type={type} />
                           </button>;
@@ -1074,7 +1079,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
             </div>
             <div className={styles.calendarLegend}>
               {calendarLegendTypes.length
-                ? calendarLegendTypes.map(type => <span key={type}><DmpActivityIcon type={type} /> {ACTIVITY_LABELS[type]}</span>)
+                ? calendarLegendTypes.map(type => <span key={type}><DmpActivityIcon type={type} /> {sportLabels[type]}</span>)
                 : <span>Sem atividades neste mês</span>}
             </div>
             <div className={styles.calendarWeekHint}>Toque em uma semana para ver o resumo.</div>
@@ -1087,7 +1092,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                 <span><b>{selectedWeekTotals.count}</b> atividade{selectedWeekTotals.count===1?"":"s"}</span>
                 {selectedWeekCyclingActivities.length?<><span><b>{fmtNumber(selectedWeekCyclingTotals.distance,1)} km</b> ciclismo</span><span><b>{fmtHours(selectedWeekCyclingTotals.minutes)}</b> tempo</span><span><b>{fmtNumber(selectedWeekCyclingTotals.elevation)} m</b> altimetria</span></>:null}
               </div>
-              {selectedWeekByType.length?<div className={styles.calendarWeekSummaryTypes}>{selectedWeekByType.map(item=><span key={item.type}><DmpActivityIcon type={item.type} /> {ACTIVITY_LABELS[item.type]} <b>{item.count}</b></span>)}</div>:<p className={styles.calendarWeekEmpty}>Sem atividades registradas nesta semana.</p>}
+              {selectedWeekByType.length?<div className={styles.calendarWeekSummaryTypes}>{selectedWeekByType.map(item=><span key={item.type}><DmpActivityIcon type={item.type} /> {sportLabels[item.type]} <b>{item.count}</b></span>)}</div>:<p className={styles.calendarWeekEmpty}>Sem atividades registradas nesta semana.</p>}
             </div>:null}
           </section>
         </div>
@@ -1108,11 +1113,17 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
         {monthView?<section className="desk-sports" aria-label="Modalidades no mês selecionado">
           {monthView.cards.map((card,i)=><article key={card.title}>
-            <span><DmpActivityIcon type={i===1?"STRENGTH":i===3?"TENNIS":"CYCLING"}/> {card.title}</span>
+            <span><DmpActivityIcon type={i===1?"STRENGTH":i===3?"TENNIS":i===2?"SPINNING":"CYCLING"}/> {card.title}</span>
             <strong>{card.count} treino{card.count===1?"":"s"}</strong>
             <small>{card.detail}</small>
           </article>)}
         </section>:null}
+        {monthView?.unresolved.length?<aside className="desk-unresolved">
+          <span>Bike a confirmar · incluída no total geral</span>
+          {monthView.unresolved.map(activity=><button type="button" className="text-button" key={activity.id} onClick={()=>setDetailActivity(activity)}>
+            {fmtDate(activity.date)} · {activity.title||"Ver atividade"}
+          </button>)}
+        </aside>:null}
         {tab === "routine" ? <RoutineManager/> : null}
         {tab === "summary" && !unavailable ? (
           <div className={styles.stack}>

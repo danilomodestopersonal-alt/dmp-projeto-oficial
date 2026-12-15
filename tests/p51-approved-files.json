@@ -1,0 +1,25 @@
+{
+  "base": "c052c9e281a0446a66de31511f4b7ca0d26715e1",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "60cbed316cfe0d050dcafd13629e2079079d9f78755499b8dcb058a5d9a7594d",
+      "after": "244baa8a2fa3eb4dbbf9bbf1dba7ee5edcf60d69be47d448d43be87677b05011"
+    },
+    "components/performance/PerformancePage.tsx": {
+      "before": "0327384c25e80c1e0e5df0db2d80f844b322882690ce6099a2e67fb5e14ad4f5",
+      "after": "dd782e685cdf45686f7497ba4cc7b4252ec7d43471f8676b82e2ac1884cc18c9"
+    },
+    "components/desktop/modalities.ts": {
+      "before": "d50752ca8ad179c9464b200c82900dffeaf42dbb21a7e1b1849ec68a1b19a899",
+      "after": "58366b9d133119788bbafd347a2956121cd6e744258d219e68bba31bf516530b"
+    },
+    "components/desktop/p51.css": {
+      "before": null,
+      "after": "e9a426374dd3226ec2f35f4aeb21d5f0da27c9e0ebb61489659a9fa444219088"
+    },
+    "public/dmp-symbol.svg": {
+      "before": null,
+      "after": "3e7fe674067bdb36d45db62cd57957def0a31d1a4abaff13184775845d526db7"
+    }
+  }
+}

@@ -197,8 +197,38 @@ async function run(){
       if(mode==='empty')A.match(text,/Sem registro no mês/);
       if(mode==='tennis'){A.match(text,/2h 15min no total/);A.match(text,/23 atividades/);continue;}
     }
+    // Block only the in-memory balance response. The income table can
+    // mount before the two async balances have a value.
+    if(mode==='negative'){
+      await runJS('('+function holdMock(){
+        const mock=window.fetch;
+        const pending=new Promise(resolve=>{window.releaseBalance=()=>resolve(true)});
+        window.fetch=async(input,opts)=>{
+          if(new URL(input.url||input,location.href).pathname==='/api/mercado-pago'){
+            window.balanceRequested=true;
+            await pending;
+          }
+          return mock(input,opts);
+        };
+      }+')()');
+    }
     await menu('Financeiro');await visible('.desk-income');
-    if(mode==='negative'){A.equal(await runJS('document.querySelectorAll("[data-tone=out]").length'),2);continue;}
+    if(mode==='negative'){
+      const read=()=>runJS('Array.from(document.querySelectorAll("[data-tone]"),e=>[e.dataset.tone,e.querySelector("strong").innerText])');
+      await wait('window.balanceRequested && document.querySelectorAll("[data-tone] strong").length===3');
+      const initial=await read();
+      A.deepEqual(initial.map(x=>x[0]),['out','neutral','neutral']);
+      A.match(initial[2][1],/Aguardando saldo MP/);
+      await runJS('window.releaseBalance()');
+      await wait('document.querySelectorAll("[data-tone] strong").length===3 && [...document.querySelectorAll("[data-tone] strong")].every(e=>e.textContent.includes("R$"))');
+      const final=await read();
+      A.equal(await runJS('document.querySelectorAll("[data-tone=out]").length'),2);
+      A.deepEqual(final.map(x=>x[0]),['out','in','out']);
+      A.deepEqual(final.map(x=>x[1].replace(/\s/g,'')),['-R$19.740,00','R$5.800,00','-R$13.940,00']);
+      A.deepEqual(await runJS('window.errors'),[]);
+      console.log('PASS saldos sinteticos: estado pendente, resposta, 3 valores e 2 negativos.');
+      continue;
+    }
     await click(financeTabs,1);await visible('.desk-sync');await delay(250);
     const panel=await runJS('document.querySelector(".desk-sync").innerText');
     A.match(panel,({old:/Dados anteriores/,unknown:/Aguardando/,wait:/Buscando/,error:/Falha/,empty:/Nenhuma pendência/})[mode]);
