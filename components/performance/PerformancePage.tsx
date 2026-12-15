@@ -558,8 +558,8 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   const monthActivities = calendarActivities;
 
   const yearActivities = useMemo(
-    () => data.activities.filter(a => a.date.startsWith(`${currentYear}-`)),
-    [data.activities, currentYear]
+    () => summaryRows.filter(a => a.date.startsWith(`${wideSummary?calendarYear:currentYear}-`)),
+    [summaryRows, calendarYear, currentYear, wideSummary]
   );
 
   const monthTotals = useMemo(() => summarize(monthActivities), [monthActivities]);
@@ -1014,6 +1014,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
               <div>
                 <strong>{MONTHS[calendarMonth - 1]}</strong>
                 <span>{calendarYear}</span>
+                {monthView&&<b className="month52" aria-live="polite">{monthView.count} {monthView.count===1?"treino":"treinos"} no mês</b>}
               </div>
               <button type="button" onClick={() => movePerformanceCalendar(1)} aria-label="Próximo mês">›</button>
             </div>
@@ -1077,11 +1078,11 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                 </div>;
               })}
             </div>
-            <div className={styles.calendarLegend}>
+            {!wideSummary&&<div className={styles.calendarLegend}>
               {calendarLegendTypes.length
                 ? calendarLegendTypes.map(type => <span key={type}><DmpActivityIcon type={type} /> {sportLabels[type]}</span>)
                 : <span>Sem atividades neste mês</span>}
-            </div>
+            </div>}
             <div className={styles.calendarWeekHint}>Toque em uma semana para ver o resumo.</div>
             {selectedCalendarWeek?<div className={styles.calendarWeekSummary}>
               <div className={styles.calendarWeekSummaryHead}>
@@ -1133,7 +1134,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
               <Metric label="Distância no mês" value={`${fmtNumber(monthTotals.distance, 1)} km`} detail={`${fmtNumber(yearTotals.distance, 1)} km no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="↗" />
               <Metric label="Tempo no mês" value={fmtHours(monthTotals.minutes)} detail={`${fmtHours(yearTotals.minutes)} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="◷" />
               <Metric label="Altimetria no mês" value={`${fmtNumber(monthTotals.elevation)} m`} detail={`${fmtNumber(yearTotals.elevation)} m no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="△" />
-              <Metric label="Treinos no mês" value={String(monthTotals.count)} detail={`${yearTotals.count} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="✓" />
+              <Metric label={wideSummary?"Treinos no ano":"Treinos no mês"} value={String(wideSummary?yearTotals.count:monthTotals.count)} detail={wideSummary?"Em "+calendarYear:`${yearTotals.count} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="✓" />
             </div>
 
             <PerformanceSummaryInsights activities={data.activities} selectedMonth={calendarMonthKey} today={`${currentYear}-${String(currentMonth).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`} goals={activeGoals} onConfigureGoal={openNewGoal} onEditGoal={openEditGoal} onOpen={setDetailActivity}/>

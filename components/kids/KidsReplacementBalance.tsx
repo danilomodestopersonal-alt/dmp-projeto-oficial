@@ -281,8 +281,9 @@ function OperationProgress({value}:{value:number}){
   </div>;
 }
 
-export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpenStudent,studentTarget,onCloseDetail}:{studentTarget?:string;onCloseDetail?:()=>void;data:KidsData|null;compact?:boolean;onOpen?:()=>void;onOpenStudent?:(studentId:string)=>void}) {
-  const [period,setPeriod]=useState<OperationPeriod>("semester");
+export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpenStudent,studentTarget,onCloseDetail,exportPeriod}:{exportPeriod?:OperationPeriod;studentTarget?:string;onCloseDetail?:()=>void;data:KidsData|null;compact?:boolean;onOpen?:()=>void;onOpenStudent?:(studentId:string)=>void}) {
+  const [chosenPeriod,setPeriod]=useState<OperationPeriod>("semester");
+  const period=exportPeriod||chosenPeriod;
   const [detail,setDetail]=useState<OperationDetail|null>(studentTarget?"generated":null);
   const [detailSearch,setDetailSearch]=useState("");
   const [expandedStudent,setExpandedStudent]=useState<string|null>(studentTarget||null);
@@ -394,6 +395,7 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
     else exportReplacementPng("Painel Geral de Reposições Kids",reportPeriodLabel(period,reportData),summary,rows,fileName);
   }
 
+  if(exportPeriod)return <div className="row52"><button type="button" onClick={()=>exportPanelReport("pdf")}>Exportar PDF</button><button type="button" onClick={()=>exportPanelReport("png")}>Exportar imagem</button></div>;
   return <>
     {!studentTarget?<section className={`${styles.operationPanel} ${compact?styles.operationCompact:""}`}>
       <div className={styles.operationHeading}>
@@ -550,3 +552,5 @@ export function KidsStudentReplacementBalance({data,studentId}:{data:KidsData;st
     </div>
   </section>;
 }
+
+export {computeKidsReplacementOperationMetrics,periodIncludes};

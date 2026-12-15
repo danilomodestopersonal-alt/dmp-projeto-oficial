@@ -1,0 +1,57 @@
+{
+  "base": "2d1210630e56ce7748de240dfc15d81b34ac24fb",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "244baa8a2fa3eb4dbbf9bbf1dba7ee5edcf60d69be47d448d43be87677b05011",
+      "after": "dc2a26aeafd9fe2d485852cdfee766ebd72ad4d83e9053d9cadbe03b99c6e82c"
+    },
+    "components/calendar/CalendarRosterEditor.tsx": {
+      "before": "521c9ede34ad5bc85298b5137d4a51bc8fd794212c7ca0561649d27a27a1f449",
+      "after": "58b19aa23ca11732b6f81ed69c181105bec61d7c992a3b67b814999f404433f4"
+    },
+    "components/desktop/AgendaWeek52.tsx": {
+      "before": null,
+      "after": "81739f6e1d6d37841b16de778ed9e7457a0e123e949dc6b0a88cae4ae4b2800f"
+    },
+    "components/desktop/Kids52.tsx": {
+      "before": null,
+      "after": "c4b1c1853cb252671f220fa270c5239b0d161582538a88807c565e47e286e338"
+    },
+    "components/desktop/Overview52.tsx": {
+      "before": null,
+      "after": "720d8592695b18f66e5efbf17e9ea35c3c2e38669e28f26c437f12dabcb2e09f"
+    },
+    "components/desktop/Reports52.tsx": {
+      "before": null,
+      "after": "428e38ef902b0fdcee1251303af967f7024850a6c7853ad651c314d6c69781aa"
+    },
+    "components/desktop/desk52.ts": {
+      "before": null,
+      "after": "39a9511c1e2e304cf7c4711953a2e321c8b77928a6080cdc129b7cc290d5e316"
+    },
+    "components/desktop/fit52.ts": {
+      "before": null,
+      "after": "237b1e9f624469dd36aee9cf6db97d77a68e4f0d689860fc07aefda3966b2d11"
+    },
+    "components/desktop/p52.css": {
+      "before": null,
+      "after": "ed2f570627224ac22e76e75a153436bf66ec61ab6c898759876b8ab99d91340a"
+    },
+    "components/desktop/week52.ts": {
+      "before": null,
+      "after": "88f45380f7e91fb2fcfdf4cd8ac929edf4a32be743b69a7858183d57fc62ad92"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "16b4bf902e34124e89c62ccf178e4bb17d99e5c01f2ce6faf0ba4d6e274e4ae2",
+      "after": "51752110a3c4e94e4d119a92c4cc928f6ba3961614a1dde120e3157fdb83b002"
+    },
+    "components/kids/KidsReplacementBalance.tsx": {
+      "before": "b1a326f86553efb9313367e0544e869d0a684bee1720f4027d131c8c3e340679",
+      "after": "92ea07da93a7ffecfb296b97800083a24eaaae69ac6f4e3a45d542e3ceae82b9"
+    },
+    "components/performance/PerformancePage.tsx": {
+      "before": "dd782e685cdf45686f7497ba4cc7b4252ec7d43471f8676b82e2ac1884cc18c9",
+      "after": "85c36334a9dfe966c80cae789900e6efde8d5b7d3991ccce451a9d8b940f90a5"
+    }
+  }
+}

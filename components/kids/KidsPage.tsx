@@ -1,4 +1,6 @@
 "use client";
+import Kids52,{KidsPreview52} from "../desktop/Kids52";
+import {useWideWorkspace} from "../desktop/Workspace";
 import {BackButton} from "../navigation/PageNavigation";
 import { kidsStudentReportBody, kidsStudentReportDocument } from "@/lib/kids/student-report";
 import {KidsTeacherSubstitution} from '@/components/calendar/AgendaOperations';
@@ -89,6 +91,8 @@ function whatsappNumber(phone?:string){
 
 export default function KidsPage({ onBack, openRequest, openStudentId }: { onBack: () => void; openRequest?:KidsLessonOpenRequest|null; openStudentId?:string|null }) {
   const [data, setData] = useState<KidsData | null>(null);
+  const wide52=useWideWorkspace();
+  const latestAttendance=useRef<KidsData|null>(null);
   const [tab, setTab] = useState<KidsTab>("dashboard");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -735,7 +739,7 @@ const relatedGroup = lessonGroup(next);
   const visibleReplacementHistory=replacementHistoryLessons.filter(lesson=>!replacementQuery||replacementLessonSearchText(lesson).includes(replacementQuery));
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-kids52={wide52||undefined}>
       <header className={styles.hero}>
         <div>
           <BackButton onClick={onBack}>Voltar ao DMP</BackButton>
@@ -777,6 +781,30 @@ const relatedGroup = lessonGroup(next);
       ) : null}
       {saving ? <div className={styles.saving}>Salvando...</div> : null}
 
+      {wide52?<Kids52 data={data} tab={tab} setTab={setTab} groups={activeClassesByCapacity} classes={classes}
+        active={allKids} inactive={inactiveKids} today={localDate()} label={categoryLabel} days={weekdayLabel}
+        semesterCompleted={semesterCompleted} semesterCancelled={semesterCancelled} semesterScheduled={semesterScheduled}
+        getGroup={lessonGroup} passed={lesson=>lesson.kind==="REPLACEMENT"?replacementLessonHasPassed(lesson,classes):lessonHasPassed(lesson,classes)} time={lessonTime}
+        onClass={openClass} onStudent={openStudent} onLesson={openLesson} onNew={()=>setShowNewStudentForm(true)} onNewLesson={()=>setShowReplacementForm(true)}
+        onReport={id=>{setReportKind("student");setReportId(id);setTab("reports")}}
+        onData={updated=>{
+          setData(updated);
+          // A quick mark has its own write protocol. Only adopt a cloud token
+          // alongside the exact fresh snapshot it describes.
+          void fetch("/api/kids",{cache:"no-store"}).then(async res=>{
+            const body=await res.json();
+            if(!res.ok||!body.updatedAt||body.data?.version!==1)throw Error();
+            if(latestAttendance.current!==updated)return;
+            window.sessionStorage.setItem("dmp_kids_cloud_updated_at",String(body.updatedAt));
+            setData(body.data);
+          }).catch(()=>setNotice("Confira a chamada antes da próxima edição. Não foi possível atualizar a versão."));
+          latestAttendance.current=updated;
+        }}
+        external={<ExternalReplacementManager data={data} disabled={saving} onSaved={(updated,version,message)=>{window.sessionStorage.setItem("dmp_kids_cloud_updated_at",version);setData(updated);setNotice(message);}}/>}
+        events={<KidsEvents desktop events={data.events||[]} onSave={saveEvent} onDelete={deleteEvent}/>}
+        reports={<Reports desktop data={data} kind={reportKind} setKind={setReportKind} reportId={reportId} setReportId={setReportId} financeData={financeData}/>}
+        upcoming={upcomingReplacementLessons} past={replacementHistoryLessons} searchText={replacementLessonSearchText} roster={replacementRosterIds}
+      />:<>
       {tab === "dashboard" ? (
         <>
           <section className={styles.semesterPanel}>
@@ -1146,6 +1174,7 @@ const relatedGroup = lessonGroup(next);
           financeData={financeData}
         />
       ) : null}
+      </>}
       {lessonId ? (
         <LessonEditor
           lesson={lessons.find((item) => item.id === lessonId)!}
@@ -1207,7 +1236,7 @@ function NewStudentForm({classes,semesterStart,onClose,onSave}:{classes:KidsClas
   </section></div>;
 }
 
-function KidsEvents({events,onSave,onDelete}:{events:KidsEvent[];onSave:(event:KidsEvent)=>void;onDelete:(eventId:string)=>void}){
+function KidsEvents({events,onSave,onDelete,desktop}:{desktop?:boolean;events:KidsEvent[];onSave:(event:KidsEvent)=>void;onDelete:(eventId:string)=>void}){
   const [query,setQuery]=useState("");
   const currentYear=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric"}).format(new Date());
   const [year,setYear]=useState(currentYear);
@@ -1222,6 +1251,8 @@ function KidsEvents({events,onSave,onDelete}:{events:KidsEvent[];onSave:(event:K
     if(aPast!==bPast)return aPast?1:-1;
     return aPast?b.startDate.localeCompare(a.startDate):a.startDate.localeCompare(b.startDate);
   });
+  const [picked,pick]=useState("");
+  const shown=filtered.find(e=>e.id===picked)||filtered[0];
   const visibleYears=[...new Set(filtered.map(item=>item.year))].sort();
   const createEvent=()=>{
     const today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -1234,7 +1265,10 @@ function KidsEvents({events,onSave,onDelete}:{events:KidsEvent[];onSave:(event:K
       <div className={styles.eventHeaderActions}><button onClick={()=>setShowExport(true)}>Exportar</button><button className={styles.primary} onClick={createEvent}>+ Novo evento</button></div>
     </div>
     <div className={styles.eventFilters}><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar evento..."/><select value={year} onChange={event=>setYear(event.target.value)}><option value="ALL">Todos os anos</option>{years.map(value=><option key={value} value={value}>{value}</option>)}</select><select value={month} onChange={event=>setMonth(event.target.value)}><option value="ALL">Todos os meses</option>{Array.from({length:12},(_,index)=>{const value=String(index+1).padStart(2,"0");return <option key={value} value={value}>{new Date(2026,index,1).toLocaleDateString("pt-BR",{month:"long"})}</option>;})}</select></div>
-    {visibleYears.map(value=><div key={value} className={styles.eventsYear}>
+    {desktop?<div className="ksplit52 events"><div>{[...new Set(filtered.map(e=>e.startDate.slice(0,7)))].map(key=><section key={key}><h3>{new Date(key+"-01T12:00:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</h3>
+      {filtered.filter(e=>e.startDate.startsWith(key)).map(e=><button className="kevent52" key={e.id} aria-pressed={e.id===shown?.id} onClick={()=>pick(e.id)}><time>{formatDate(e.startDate)}</time>{e.name}<span>›</span></button>)}</section>)}</div>
+      {shown&&[shown].map(event=><KidsEventCard key={event.id} event={event} onEdit={()=>setEditingEvent(event)} onDuplicate={()=>duplicateEvent(event)} onDelete={()=>{if(confirm(`Excluir o evento "${event.name}"?`))onDelete(event.id);}}/>)}</div>:null}
+    {!desktop&&visibleYears.map(value=><div key={value} className={styles.eventsYear}>
       <h3>{value}</h3>
       <div className={styles.eventsGrid}>{filtered.filter(item=>item.year===value).map(event=><KidsEventCard key={event.id} event={event} onEdit={()=>setEditingEvent(event)} onDuplicate={()=>duplicateEvent(event)} onDelete={()=>{if(confirm(`Excluir o evento "${event.name}"?`))onDelete(event.id);}}/>)}</div>
     </div>)}
@@ -2927,14 +2961,14 @@ function StudentEditor({
 }
 
 function Reports({
-  data,
+  desktop, data,
   kind,
   setKind,
   reportId,
   setReportId,
   financeData,
 }: {
-  data: KidsData;
+  desktop?:boolean; data: KidsData;
   kind: "student" | "class" | "financial";
   setKind: (value: "student" | "class" | "financial") => void;
   reportId: string;
@@ -3005,12 +3039,12 @@ function Reports({
           Compartilhar
         </button>
       </div>
-      <article className={styles.report}>
+      {desktop?<div className="ksplit52 print"><article className={styles.report}><h2>{report.title}</h2><p>{report.subtitle}</p><div dangerouslySetInnerHTML={{__html:report.body}}/></article><KidsPreview52 html={reportHtml(report)}/></div>:<article className={styles.report}>
         <img src="/logo-ctds.png" alt="CT DS Tennis" />
         <h2>{report.title}</h2>
         <p>{report.subtitle}</p>
         <div dangerouslySetInnerHTML={{ __html: report.body }} />
-      </article>
+      </article>}
     </section>
   );
 }
