@@ -4,6 +4,7 @@ import type {KidsData,KidsClass,KidsLesson,KidsCategory} from "@/types/kids";
 import {kidsStudentHistory} from "@/lib/kids/student-history";
 import {computeKidsStudentReplacementBalance,kidsReplacementLedger,isKidsFifthMonthlyLesson} from "@/lib/kids/replacement-balance";
 import {KidsReplacementOperationSummary,computeKidsReplacementOperationMetrics,periodIncludes} from "../kids/KidsReplacementBalance";
+import {PendingList54} from "./PendingList54";
 import HomeKidsLessonCard from "../home/HomeKidsLessonCard";
 import {dateBR,initials,matches} from "./desk52";
 type Kid={id:string;name:string;categories:KidsCategory[];classIds:string[]};
@@ -141,7 +142,9 @@ export default function Kids52(p:Props){
  <div className="row52"><input type="search" placeholder="Buscar criança, turma ou data" aria-label="Buscar reposição" value={search} onChange={e=>query(e.target.value)}/>
  {rep==="Pendentes"&&<button aria-pressed={more} onClick={()=>two(!more)}>2 ou mais</button>}
  <button aria-pressed={period==="semester"} onClick={()=>range("semester")}>Semestre</button><button aria-pressed={period==="month"} onClick={()=>range("month")}>Este mês</button></div>
- {["Pendentes","Antecipados"].includes(rep)?<Book key={rep+period+search+more} headers={["Aluno","Geradas","Com presença","Faltas com consumo",rep==="Pendentes"?"A repor":"Antecipadas"]} list={attention.map(k=><tr key={k.id} onClick={()=>detail(k.id)}><td><button className="n52" onClick={()=>detail(k.id)}><i>{initials(k.name)}</i>{k.name}</button></td><td>{k.due}</td><td>{k.replaced}</td><td>{k.absentReplacementEvents.length}</td><td><b>{rep==="Pendentes"?k.pending:k.advance}</b></td></tr>)}/>:
+ {rep==="Pendentes"?<PendingList54 key={period+search+more} rows={attention} open={detail}
+   period={period==="month"?monthName(today.slice(0,7)):"Semestre de "+dateBR(data.semesterStart)+" a "+dateBR(data.semesterEnd)}
+   search={search} more={more}/>:rep==="Antecipados"?<Book key={rep+period+search+more} headers={["Aluno","Geradas","Com presença","Faltas com consumo","Antecipadas"]} list={attention.map(k=><tr key={k.id} onClick={()=>detail(k.id)}><td><button className="n52" onClick={()=>detail(k.id)}><i>{initials(k.name)}</i>{k.name}</button></td><td>{k.due}</td><td>{k.replaced}</td><td>{k.absentReplacementEvents.length}</td><td><b>{k.advance}</b></td></tr>)}/>:
  <Book key={rep+period+search} headers={["Data e hora","Turma","Tipo",...(rep==="Agendadas"?["Inscritos"]:["Presenças","Faltas"]),"Chamada"]} list={repLessons.map(l=>{const ids=p.roster(l),states=ids.map(id=>l.attendance?.[id]);return <tr key={l.id} onClick={()=>onLesson(l.id)}><td>{dateBR(l.date)} · {time(l)}</td><td>{lesson(l)}</td><td>{l.kind==="REPLACEMENT"?"Reposição":"5ª aula do mês"}</td>{rep==="Agendadas"?<td>{ids.length}</td>:<><td>{states.filter(s=>s==="PRESENT").length}</td><td>{states.filter(s=>s==="ABSENT").length}</td></>}<td><button onClick={()=>onLesson(l.id)}>Ver chamada ›</button></td></tr>})}/>}</>}</section>
  <aside className="kcol52">{statusPanel}<section className="sheet52"><h2>Consulta por aluno</h2>
  <select aria-label="Histórico individual" value={individual} onChange={e=>detail(e.target.value)}><option value="">Selecione uma criança</option>{[...active,...inactive].map(k=><option key={k.id} value={k.id}>{k.name}</option>)}</select>

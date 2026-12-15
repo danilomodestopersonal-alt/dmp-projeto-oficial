@@ -113,7 +113,7 @@ async function run(){
   try{
    phase='home';
    await resize(1890,900);await start('normal');
-   await visible('.today-tools .spotify-controls');await visible('.header-weather-main b');await visible('.performance-today-row');
+   await visible('.today-tools .spotify-controls');await visible('.header-weather-main b');await visible('.lines54');
    await wait('document.querySelector(".dashboard-sidebar-logo").naturalWidth>0');
    for(const [width,height,dpr=1] of widths){
     await resize(width,height,dpr);await delay(140);
@@ -137,10 +137,10 @@ async function run(){
      check(q('.dashboard-sidebar-logo').src.endsWith('dmp-symbol.svg')&&Math.abs((logo.left+logo.right)-(card.left+card.right))<3&&Math.abs((logo.top+logo.bottom)-(card.top+card.bottom))<3&&logo.height/card.height>.80&&logo.height/card.height<.90,'symbol');
      const tasks=rect('.desk-tasks'),left=rect('.todoist-widget-head'),right=rect('.todoist-panel-head');
      check(Math.abs(left.top-right.top)<2&&left.right<right.left&&left.width/tasks.width>.30&&left.width/tasks.width<.43,'tasks');
-     check(rect('.performance-today-card').height<72&&rect('.performance-today-card').bottom<=tasks.top,'training');
+     check(rect('[data-home-metric=workouts]').height<=84&&!q('.performance-today-card')&&rect('[data-home-metric=workouts]').bottom<=tasks.top,'training');
      check(all('.home-card-title-toggle').every(el=>getComputedStyle(el).whiteSpace==='nowrap'&&el.scrollWidth<=el.clientWidth+1),'titles');
-     check(all('[data-home-metric]').length===10&&all('[data-home-metric]').every(el=>el.scrollWidth<=el.clientWidth+1&&el.getAttribute('aria-expanded')==='false'),'metrics');
-     return {width:innerWidth,bar:top.height,agenda:rect('.agenda-rail-scroll').height,workout:rect('.performance-today-card').height,errors:[...errors,...window.errors]};
+     check(all('[data-home-metric]').length===11&&all('[data-home-metric]').every(el=>el.scrollWidth<=el.clientWidth+1&&el.getAttribute('aria-expanded')==='false'),'metrics');
+     return {width:innerWidth,bar:top.height,agenda:rect('.agenda-rail-scroll').height,workout:rect('[data-home-metric=workouts]').height,errors:[...errors,...window.errors]};
     });
     measurements.push({...result,height,dpr});
     A.deepEqual(result.errors,[],'Width '+width+' '+JSON.stringify(result));
@@ -202,7 +202,7 @@ async function run(){
    phase='controls';
    for(const i of [0,1,2,1])await click('.spotify-controls button',i);
    A.deepEqual(await runJS('window.playerActions'),['previous','play','next','pause']);
-   await click('.performance-today-row');await wait('document.body.innerText.includes("Pedalada matinal") && !document.querySelector(".today-heading")');
+   await click('[data-home-metric=workouts]');await click('.workouts54 button');await wait('document.body.innerText.includes("Pedalada matinal") && !document.querySelector(".today-heading")');
    await click('.dashboard-logo-card a');await visible('.today-heading');
    phase='summary';await menu('Performance');await visible('.desk-sports');
    const cards=()=>runJS('Array.from(document.querySelectorAll(".desk-sports article"),e=>e.innerText.replace(/\\s+/g," ").trim())');
@@ -220,8 +220,8 @@ async function run(){
    phase='states';await resize(1000,675);
    for(const mode of ['long','empty','denied','pending']){
     await start(mode);await visible('.header-weather');
-    if(mode==='long'){await click('[aria-controls="desk-compose"]');await visible('#desk-compose');A.equal(await runJS('document.querySelectorAll(".performance-today-row").length'),2);}
-    if(mode==='empty'){await visible('.spotify-connect');A.match(await body(),/Sem treino hoje/);}
+    if(mode==='long'){await click('[aria-controls="desk-compose"]');await visible('#desk-compose');A.equal(await runJS('document.querySelectorAll(".lines54>span").length'),2);}
+    if(mode==='empty'){await visible('.spotify-connect');A.match(await body(),/Nenhum treino/);}
     if(mode==='denied')A.match(await body(),/Permita a localização/);
     if(mode==='pending')A.match(await body(),/Carregando clima/);
     A.equal(await runJS('document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector(".header-weather").scrollHeight<=48&&window.errors.length===0'),true,mode);

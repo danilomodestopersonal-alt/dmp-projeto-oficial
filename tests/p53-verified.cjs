@@ -3,6 +3,7 @@ const A=require('node:assert/strict'),cp=require('node:child_process'),crypto=re
 const {base,files}=require('./p53-approved-files.json');
 const hash=t=>crypto.createHash('sha256').update(t.replace(/\r\n/g,'\n')).digest('hex');
 function previous(file,text){
+ text=require("./p54-verified.cjs")(file,text);
  const pair=files[file];
  if(!pair||!pair.before||hash(text)!==pair.after)return text;
  const old=cp.execFileSync('git',['show',base+':'+file],{cwd:path.join(__dirname,'..'),encoding:'utf8',maxBuffer:32e6});

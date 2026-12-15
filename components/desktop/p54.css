@@ -1,0 +1,88 @@
+/* Extend the existing desktop layer so legacy !important rules do not override this view. */
+@layer dmpDesktop52 {
+@media screen and (min-width:1000px){
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;align-items:center!important;justify-content:space-between!important;
+    gap:4px!important;padding:5px 2px!important;white-space:nowrap!important;min-height:0!important
+  }
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day>span{font-size:12px!important;font-weight:750;text-transform:uppercase}
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day>strong{
+    grid-column:3;grid-row:1;justify-self:end;width:auto!important;flex:none!important;margin:0!important;font-size:12px!important;text-transform:none!important;text-align:right
+  }
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day .agenda-rail-encaixe{
+    grid-column:2;grid-row:1;padding:4px 6px!important;font-size:12px!important;min-height:28px!important;line-height:1.2!important;width:auto!important
+  }
+
+  main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines{
+    grid-template-columns:repeat(4,minmax(0,1fr)) minmax(180px,1.55fr)!important;gap:5px!important
+  }
+  main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines>small{
+    box-sizing:border-box!important;height:80px!important;padding:4px!important;gap:3px!important;overflow:visible!important
+  }
+  main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines>small[data-home-metric=workouts]{
+    display:grid!important;grid-template-columns:1fr auto auto 1fr!important;grid-template-rows:22px auto!important;
+    align-content:center!important;gap:1px 6px!important;background:#eef5e1!important
+  }
+  main[data-desk=today] .home-main-content [data-home-metric=workouts] .home-metric-label{grid-area:1/3!important}
+  main[data-desk=today] .home-main-content [data-home-metric=workouts]::after{grid-area:1/4!important;color:#315733!important}
+  main[data-desk=today] .home-main-content [data-home-metric=workouts]::before{display:none!important}
+  main[data-desk=today] .today-summary-card .highlight-lines .lines54{
+    display:grid!important;order:2;grid-area:2/1/3/-1!important;min-width:0;gap:0;text-align:center;color:#275144;font-size:12px;line-height:15px
+  }
+  main[data-desk=today] .today-summary-card .highlight-lines .lines54>span{
+    display:block!important;font-size:12px!important;line-height:15px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%
+  }
+  main[data-desk=today] .workouts54{display:grid;gap:6px}
+  main[data-desk=today] .workouts54 button:not(.secondary){
+    display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.8fr) minmax(0,2fr) auto;
+    align-items:center;gap:10px;padding:12px;border-radius:10px;border:1px solid #dce8df;background:#f7faf7;
+    color:#17483b;text-align:left;overflow-wrap:anywhere;cursor:pointer
+  }
+  main[data-desk=today] .workouts54 button:not(.secondary):hover{background:#eef5e1}
+  main[data-desk=today] .workouts54 button strong{text-align:right}
+  main[data-desk=today] .workouts54 button.secondary{justify-self:start}
+
+  /* Turning off showLessonColors removes all data-lesson54 attributes and flags. */
+  main[data-desk=today] .home-main-content .calendar-preview-list article[data-lesson54]{
+    background:#fff!important;opacity:1!important
+  }
+  main[data-desk=today] .home-main-content .calendar-preview-list article[data-lesson54=ended]{
+    background:#edf2ed!important;border-color:#d2ded4!important
+  }
+  main[data-desk=today] .home-main-content .calendar-preview-list article[data-lesson54=next]{
+    border-color:#a7c65b!important;box-shadow:inset 0 0 0 1px #a7c65b!important
+  }
+  main[data-desk=today] .calendar-preview-list article:is([data-lesson54=ended],[data-lesson54=next]) :is(.lessonFlag54,.status-chip:not(.absent):not(.ok)):not(.calendar-slot-students *){
+    color:#365613!important;background:#eef7d7!important;font-size:12px!important;padding:4px 9px!important;border-radius:9px;font-weight:650
+  }
+  main[data-desk=today] .home-main-content .calendar-preview-list article[data-lesson54=ended] :is(.lessonFlag54,.status-chip:not(.absent):not(.ok)):not(.calendar-slot-students *){
+    color:#814605!important;background:#fff2d6!important
+  }
+
+  main .kid52 .printBar54{justify-content:space-between!important;gap:8px;margin:8px 0;color:#34584a;font-size:13px}
+  main .kid52 .printBar54 button{background:#17483b!important;color:white!important}
+  main .kid52 .printBar54 button:disabled{opacity:.55;cursor:default}
+  main .kid52 .pending54{max-height:clamp(240px,calc(100dvh - 360px),740px);overflow:auto;scrollbar-gutter:stable;border:1px solid #d8e5de;border-radius:10px}
+  main .kid52 .pending54 table{border-collapse:separate!important;border-spacing:0;table-layout:fixed;font-variant-numeric:tabular-nums}
+  main .kid52 .pending54 col:first-child{width:35%}
+  main .kid52 .pending54 col:nth-child(4){width:20%}
+  main .kid52 .pending54 th{position:sticky;top:0;z-index:1}
+  main .kid52 .pending54 tr>:is(th,td){padding:7px 5px!important;text-align:left!important}
+  main .kid52 .pending54 tr>:is(th,td):not(:first-child){text-align:center!important;border-left:1px solid #dce7e0!important}
+  main .kid52 .pending54 tbody tr{cursor:pointer}
+  main .kid52 .pending54 td:last-child b{display:inline-block;border-radius:8px;min-width:32px;background:#ebf4d9;color:#275320;padding:4px 7px;font-size:15px}
+  main[data-desk=agenda] .week52 .day52{background:#17483b;color:white;border-right-color:#467166}
+  main[data-desk=agenda] .week52 .day52 small{color:#def1e8}
+  main[data-desk=agenda] .week52 .day52[data-today=true],
+  main[data-desk=agenda] .week52 .day52[data-today=true] small{background:#b9d76b;color:#17483b}
+}
+@media screen and (min-width:1000px) and (max-width:1350px){
+  main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines{
+    gap:4px!important;grid-template-columns:repeat(4,minmax(0,1fr)) 175px!important
+  }
+  main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card .home-metric-label{font-size:12px!important;overflow-wrap:anywhere}
+  main .kid52 .pending54 col:first-child{width:32%}
+  main .kid52 .pending54 th{font-size:12px!important}
+  main .kid52 .pending54 .n52 i{display:none}
+}
+}

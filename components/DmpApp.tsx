@@ -13,6 +13,8 @@ import {emptyQuery,cutoffs,type Query} from "./desktop/desk52";
 import {lastConfirmedPresence} from "@/lib/home/last-presence";
 import "./desktop/p51.css";
 import "./mobile/mobile.css";
+import "./desktop/p54.css";
+import {dayWorkouts,lessonTones,railDate,showLessonColors} from "./desktop/day54";
 import {MobileWeek} from "./mobile/MobileWeek";
 import {Fragment} from "react";
 import {operationalSession,absenceLocalDate} from "@/lib/calendar/absence-policy";
@@ -96,7 +98,7 @@ import type {FinanceData} from "@/types/financeiro";
 import { financeSeedAugust2026 } from "@/lib/financeiro/agosto2026";
 import { fetchFinanceCloud, loadFinanceData, saveFinanceCloud } from "@/lib/financeiro/storage";
 import { financeSummary } from "@/lib/financeiro/calculos";
-import type { PerformanceActivity } from "@/types/performance";
+import type { PerformanceActivity, PerformanceGear } from "@/types/performance";
 
 type View = "today" | "students" | "workouts-overview" | "history-overview" | "assessments-overview" | "agenda" | "finance" | "reports" | "kids" | "performance" | "data" | "settings" | "weather" | "student" | "workout-editor" | "planned-session" | "historical-workout" | "free-session" | "attendance-session";
 type StudentTab = "summary" | "timeline" | "workouts" | "history" | "assessments" | "finance" | "files";
@@ -256,6 +258,18 @@ const [cloudWritable, setCloudWritable] = useState(false);
   function acceptHomeKidsData(data:KidsData){homeKidsReadSequence.current++;setHomeKidsCardData(data);}
   const [showMobileActions,setShowMobileActions]=useState(false);
   const [todayPerformanceActivities,setTodayPerformanceActivities]=useState<PerformanceActivity[]>([]);
+  const [homeGears,setHomeGears]=useState<PerformanceGear[]>([]);
+  const [boundary54,setBoundary54]=useState(0);
+  useEffect(()=>{
+    if(!wideWorkspace||view!=="today"||!showLessonColors)return;
+    const now=Date.now();
+    const boundary=[...calendarEvents,...homeKidsCalendarEvents].flatMap(e=>[Date.parse(e.start),Date.parse(e.end)])
+      .reduce((min,t)=>t>now?Math.min(t,min):min,Infinity);
+    const refresh=()=>setBoundary54(x=>x+1);
+    const timer=boundary-now<86400000?setTimeout(refresh,boundary-now+30):undefined;
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",refresh)};
+  },[wideWorkspace,view,calendarEvents,homeKidsCalendarEvents,boundary54]);
   const [homePerformanceActivities,setHomePerformanceActivities]=useState<PerformanceActivity[]>([]);
   const [spotifyState,setSpotifyState]=useState<{
     connected:boolean;
@@ -700,6 +714,7 @@ useEffect(()=>{
 
       if(!cancelled){
         setHomePerformanceActivities(activities);
+        setHomeGears(Array.isArray(result?.data?.gears)?result.data.gears:[]);
         setTodayPerformanceActivities(
           activities
             .filter(activity=>activity.date===today())
@@ -1665,8 +1680,8 @@ fetch("/api/google/status")
           {view === "today" ? <>
             <header className="dashboard-topbar"><div className="today-heading"><div><p className="dashboard-eyebrow">Sua central do dia</p>{wideWorkspace?<h1>{formatWeekday(todayKey).split("-")[0]} <span>{homeDate.getDate()} {homeDate.toLocaleDateString("pt-BR",{month:"short"}).replace(".","")} {homeDate.getFullYear()}</span></h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
             <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
-              <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
-              <div data-home-size-key="calendar">{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide mobileCorrections={!wideWorkspace} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
+              <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
+              <div data-home-size-key="calendar">{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
               <TaskGroup {...(wideWorkspace?{className:"desk-tasks"}:{})}>
               <div id="home-desktop-commitments"/>
@@ -2059,7 +2074,7 @@ function completedWorkoutStatusLabel(student:Student,session:Session|null|undefi
   return "Treino finalizado";
 }
 
-function CalendarTodayPanel({wide=false,mobileCorrections=false,onCorrected,kidsData,onKidsData,status,events,loading,sync,students,todaySessions,onOpenAgenda,onOpenStudent,onStartStudent,onAbsence,onOpenKids}:{wide?:boolean;mobileCorrections?:boolean;onCorrected:(students:Student[])=>void;kidsData:KidsData|null;onKidsData:(data:KidsData)=>void;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];todaySessions:{student:Student;session:Session}[];onOpenAgenda:()=>void;onOpenStudent:(id:string,tab?:StudentTab)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onAbsence:(student:Student,event:CalendarEvent)=>void;onOpenKids:(event:CalendarEvent)=>void}) {
+function CalendarTodayPanel({wide=false,desktopTone=false,mobileCorrections=false,onCorrected,kidsData,onKidsData,status,events,loading,sync,students,todaySessions,onOpenAgenda,onOpenStudent,onStartStudent,onAbsence,onOpenKids}:{wide?:boolean;desktopTone?:boolean;mobileCorrections?:boolean;onCorrected:(students:Student[])=>void;kidsData:KidsData|null;onKidsData:(data:KidsData)=>void;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];todaySessions:{student:Student;session:Session}[];onOpenAgenda:()=>void;onOpenStudent:(id:string,tab?:StudentTab)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onAbsence:(student:Student,event:CalendarEvent)=>void;onOpenKids:(event:CalendarEvent)=>void}) {
   todaySessions=todaySessions.filter(item=>operationalSession(item.session));
   const completedIds=new Set(todaySessions.filter(item=>item.session.source!=="ABSENCE").map(item=>item.student.id));
   const absentIds=new Set(todaySessions.filter(item=>item.session.source==="ABSENCE").map(item=>item.student.id));
@@ -2074,8 +2089,11 @@ function CalendarTodayPanel({wide=false,mobileCorrections=false,onCorrected,kids
     else displayEvents.push({...stored,matchedStudentId:student.id,matchedStudentIds:[student.id]});
   });
   displayEvents.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
+  const tones=desktopTone?lessonTones(displayEvents,Date.now(),e=>!e.cancelled&&!fixedById.has(e.id)&&
+    (!!kidsCalendarRequest(e)||getCalendarEventStudents(e,students).length>0)):undefined;
   return <section className="panel calendar-today-panel calendar-today-panel-clickable" onClick={event=>{const target=event.target as HTMLElement;if(target.closest("button,a,input,select,textarea,label"))return;onOpenAgenda();}}><div className="panel-head"><div><h2>{wide?<button type="button" className="agendaTitle52" onClick={onOpenAgenda}>Agenda de hoje</button>:"Agenda de hoje"}</h2>{status.connected?<p className="calendar-auto-sync">↻ Atualização automática ativa{sync.dailyAt?` · última ${formatSyncTime(sync.dailyAt)}`:""}</p>:null}</div>{!wide&&<button className="secondary" onClick={onOpenAgenda}>Abrir agenda</button>}</div>
-    {displayEvents.length ? <div className="calendar-preview-list">{displayEvents.map(event=>{const own=fixedById.get(event.id);if(own)return <FixedAppointmentRow key={own.id} occurrence={own} coincides={overlapsFixed(own,displayEvents.filter(e=>e.id!==own.id))} onOpen={onOpenAgenda}/>;const slotStudents=getCalendarEventStudents(event,students);const kids=kidsCalendarRequest(event);if(Boolean(kids))return <HomeKidsLessonCard key={event.id} event={event} request={kids!} data={kidsData} onData={onKidsData} onOpen={onOpenKids}/>;const localKids=event.id.startsWith("dmp-kids:");const allDone=slotStudents.length>0&&slotStudents.every(student=>todaySessions.some(item=>item.student.id===student.id&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id)));return <article data-current={calendarEventStatus(event)==="Agora"||undefined} key={event.id} className={`calendar-preview-row central-row calendar-multi-row ${allDone?"event-done":""}`}><span className="calendar-time">{formatCalendarTime(event)}</span><div className="calendar-slot-main"><button className="calendar-event-main" onClick={kids?()=>onOpenKids(event):onOpenAgenda}>{kids||!slotStudents.length?<strong>{event.summary}</strong>:null}<small>{kids?(localKids?event.description||"Aula Kids criada no DMP":"Aula Tênis Kids"):slotStudents.length?`${slotStudents.length} aluno${slotStudents.length===1?"":"s"} neste horário`:"Compromisso da agenda"}</small></button>{kids?<button className={`primary compact-action kids-action-${kids.category.toLowerCase()}`} onClick={()=>onOpenKids(event)}>🎾 Abrir turma e chamada</button>:slotStudents.length?<div className="calendar-slot-students">{slotStudents.map(student=>{const occurrenceSessions=todaySessions.filter(item=>item.student.id===student.id&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id));const done=occurrenceSessions.some(item=>item.session.source!=="ABSENCE");const absent=occurrenceSessions.some(item=>item.session.source==="ABSENCE");const latestAssessment=student.assessments.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];const assessmentAgeDays=latestAssessment?Math.floor((Date.now()-new Date(latestAssessment.date+"T12:00:00").getTime())/86400000):null;const assessmentExpired=assessmentAgeDays!==null&&assessmentAgeDays>60;const workoutEntries=getStudentWorkoutEntries(student);const completedSessions=occurrenceSessions.filter(item=>item.session.source!=="ABSENCE").map(item=>item.session);const completedSession=completedSessions.find(session=>(session.source||"PLANNED")==="PLANNED")||completedSessions[completedSessions.length-1]||null;return <div className="calendar-slot-student" key={student.id}><span className="calendar-student-contact">
+    {displayEvents.length ? <div className="calendar-preview-list">{displayEvents.map(event=>{const own=fixedById.get(event.id);if(own)return <FixedAppointmentRow key={own.id} occurrence={own} coincides={overlapsFixed(own,displayEvents.filter(e=>e.id!==own.id))} onOpen={onOpenAgenda}/>;const slotStudents=getCalendarEventStudents(event,students);const kids=kidsCalendarRequest(event);const tone=tones?.get(event.id);if(Boolean(kids))return <HomeKidsLessonCard tone={tone} key={event.id} event={event} request={kids!} data={kidsData} onData={onKidsData} onOpen={onOpenKids}/>;const localKids=event.id.startsWith("dmp-kids:");const allDone=slotStudents.length>0&&slotStudents.every(student=>todaySessions.some(item=>item.student.id===student.id&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id)));const label=tone==="next"?"Próxima aula":tone==="ended"?allDone?"":"Registro pendente":tone==="current"?"Agora":tone==="future"?"":calendarEventStatus(event);
+    return <article data-lesson54={tone} data-current={(tone?tone==="current":calendarEventStatus(event)==="Agora")||undefined} key={event.id} className={`calendar-preview-row central-row calendar-multi-row ${allDone?"event-done":""}`}><span className="calendar-time">{formatCalendarTime(event)}</span><div className="calendar-slot-main"><button className="calendar-event-main" onClick={kids?()=>onOpenKids(event):onOpenAgenda}>{kids||!slotStudents.length?<strong>{event.summary}</strong>:null}<small>{kids?(localKids?event.description||"Aula Kids criada no DMP":"Aula Tênis Kids"):slotStudents.length?`${slotStudents.length} aluno${slotStudents.length===1?"":"s"} neste horário`:"Compromisso da agenda"}</small></button>{kids?<button className={`primary compact-action kids-action-${kids.category.toLowerCase()}`} onClick={()=>onOpenKids(event)}>🎾 Abrir turma e chamada</button>:slotStudents.length?<div className="calendar-slot-students">{slotStudents.map(student=>{const occurrenceSessions=todaySessions.filter(item=>item.student.id===student.id&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id));const done=occurrenceSessions.some(item=>item.session.source!=="ABSENCE");const absent=occurrenceSessions.some(item=>item.session.source==="ABSENCE");const latestAssessment=student.assessments.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];const assessmentAgeDays=latestAssessment?Math.floor((Date.now()-new Date(latestAssessment.date+"T12:00:00").getTime())/86400000):null;const assessmentExpired=assessmentAgeDays!==null&&assessmentAgeDays>60;const workoutEntries=getStudentWorkoutEntries(student);const completedSessions=occurrenceSessions.filter(item=>item.session.source!=="ABSENCE").map(item=>item.session);const completedSession=completedSessions.find(session=>(session.source||"PLANNED")==="PLANNED")||completedSessions[completedSessions.length-1]||null;return <div className="calendar-slot-student" key={student.id}><span className="calendar-student-contact">
   {student.phone?<button
     type="button"
     className="calendar-whatsapp-button"
@@ -2088,7 +2106,7 @@ function CalendarTodayPanel({wide=false,mobileCorrections=false,onCorrected,kids
     }}
   ><svg viewBox="0 0 24 24" aria-hidden="true" className="calendar-whatsapp-icon"><path fill="currentColor" d="M12.04 2a9.84 9.84 0 0 0-8.39 14.98L2 22l5.18-1.62A9.96 9.96 0 1 0 12.04 2Zm0 17.93a8.02 8.02 0 0 1-4.09-1.12l-.29-.17-3.07.96 1-2.99-.19-.31a7.91 7.91 0 1 1 6.64 3.63Zm4.4-5.93c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19-.71-.63-1.19-1.42-1.33-1.66-.14-.24-.02-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.51.1.46-.07 1.43-.58 1.63-1.15.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg></button>:null}
   <button className="calendar-slot-student-name" onClick={()=>onOpenStudent(student.id)}>{student.name}</button>{wide?<span className="last52">Última presença {lastConfirmedPresence(student.sessions,localDay())?.slice(5).split("-").reverse().join("/")||"—"}</span>:<LastPresence sessions={student.sessions}/>}
-</span><span className={latestAssessment?(assessmentExpired?"home-assessment-badge expired":"home-assessment-badge ok"):"home-assessment-badge none"}>{wide?(latestAssessment?"Avaliação "+formatDate(latestAssessment.date):"Sem avaliação"):latestAssessment?`📏 ${formatDate(latestAssessment.date)}`:"📏 Sem avaliação"}</span>{done?<button type="button" className="status-chip ok home-completed-workout" onClick={()=>onOpenStudent(student.id,"history")} title="Abrir treino realizado">✓ {completedWorkoutStatusLabel(student,completedSession)}</button>:absent?(()=>{const absence=todaySessions.find(item=>item.student.id===student.id&&item.session.source==="ABSENCE"&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id))?.session;return absence?<AttendanceCorrection studentId={student.id} session={absence} onCorrected={onCorrected}/>:<span className="status-chip absent">Ausente</span>;})():null}<HomeStudentActions settled={done||absent} onHistory={()=>onOpenStudent(student.id,"history")} onRegister={()=>onStartStudent(student.id,"free")} onPresence={()=>onStartStudent(student.id,"attendance")} onAbsence={()=>void onAbsence(student,event)}/></div>})}</div>:null}</div><span data-past={wide&&calendarEventStatus(event)==="Horário passou"||undefined} className="status-chip">{calendarEventStatus(event)}</span></article>})}</div> : !status.configured ? <div className="calendar-empty"><strong>Integração pronta no aplicativo</strong><span>Falta apenas configurar as credenciais do Google para conectar sua agenda.</span></div> : !status.connected ? <div className="calendar-empty"><strong>Google Agenda ainda não conectado</strong><span>Abra a aba Agenda e toque em “Conectar Google”.</span></div> : loading ? <div className="calendar-empty"><span>Carregando compromissos...</span></div> : <div className="calendar-empty"><strong>Nenhum compromisso hoje</strong><span>Sua agenda Google está conectada.</span></div>}
+</span><span className={latestAssessment?(assessmentExpired?"home-assessment-badge expired":"home-assessment-badge ok"):"home-assessment-badge none"}>{wide?(latestAssessment?"Avaliação "+formatDate(latestAssessment.date):"Sem avaliação"):latestAssessment?`📏 ${formatDate(latestAssessment.date)}`:"📏 Sem avaliação"}</span>{done?<button type="button" className="status-chip ok home-completed-workout" onClick={()=>onOpenStudent(student.id,"history")} title="Abrir treino realizado">✓ {completedWorkoutStatusLabel(student,completedSession)}</button>:absent?(()=>{const absence=todaySessions.find(item=>item.student.id===student.id&&item.session.source==="ABSENCE"&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id))?.session;return absence?<AttendanceCorrection studentId={student.id} session={absence} onCorrected={onCorrected}/>:<span className="status-chip absent">Ausente</span>;})():null}<HomeStudentActions settled={done||absent} onHistory={()=>onOpenStudent(student.id,"history")} onRegister={()=>onStartStudent(student.id,"free")} onPresence={()=>onStartStudent(student.id,"attendance")} onAbsence={()=>void onAbsence(student,event)}/></div>})}</div>:null}</div>{label&&<span data-past={wide&&label==="Horário passou"||undefined} className="status-chip">{label}</span>}</article>})}</div> : !status.configured ? <div className="calendar-empty"><strong>Integração pronta no aplicativo</strong><span>Falta apenas configurar as credenciais do Google para conectar sua agenda.</span></div> : !status.connected ? <div className="calendar-empty"><strong>Google Agenda ainda não conectado</strong><span>Abra a aba Agenda e toque em “Conectar Google”.</span></div> : loading ? <div className="calendar-empty"><span>Carregando compromissos...</span></div> : <div className="calendar-empty"><strong>Nenhum compromisso hoje</strong><span>Sua agenda Google está conectada.</span></div>}
     {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
     {(!wide||mobileCorrections)&&<AbsenceDateCorrections students={students} onCorrected={onCorrected}/>}
   </section>;
@@ -2597,7 +2615,7 @@ function GlobalSearch({value,onChange,students,events,onStudent,onAgenda,onKidsS
   const eventHits=events.filter(event=>normalizeName(`${event.summary} ${event.description||""} ${event.location||""}`).includes(q)).slice(0,5);
   return <div className="global-search global-search-open"><span>⌕</span><input autoFocus value={value} onChange={e=>onChange(e.target.value)} placeholder="Buscar Personal, Kids, treino, avaliação, financeiro..."/><div className="global-search-results">{studentHits.map(hit=><button key={`${hit.student.id}-${hit.label}`} onClick={()=>{onChange("");onStudent(hit.student.id)}}><b>{hit.student.name}</b><small>{hit.label} · {hit.detail}</small></button>)}{kidsHits.map(student=><button key={`kids-${student.id}`} onClick={()=>{onChange("");onKidsStudent(student.id)}}><b>{student.name}</b><small>Kids · Abrir ficha da criança</small></button>)}{financeHits.map(item=>{const st=students.find(s=>normalizeName(s.name)===normalizeName(item.studentName));return <button key={`fin-${item.id}`} onClick={()=>{onChange("");if(st)onStudent(st.id)}}><b>{item.studentName}</b><small>Financeiro · {item.competence} · {formatStudentMoney(item.expectedAmount)}</small></button>})}{eventHits.map(event=><button key={`ev-${event.id}`} onClick={()=>{onChange("");onAgenda(calendarEventDate(event))}}><b>{event.summary}</b><small>Agenda · {formatDate(calendarEventDate(event))}</small></button>)}{!studentHits.length&&!kidsHits.length&&!financeHits.length&&!eventHits.length?<p>Nenhum resultado encontrado.</p>:null}</div></div>;
 }
-function TodayHighlights({wide=false,events,monthEvents,monthKidsCount,monthKidsRows,notes,students,sessions,performanceActivities,monthPerformanceActivities,onAgenda,onStudent,onKids,onKidsModule,onHistory,onAssessments,onPerformance,onOpenPerformanceActivity,onNotes,onOpenNote,onCompleteNote}:{wide?:boolean;events:CalendarEvent[];monthEvents:CalendarEvent[];monthKidsCount:number|null;monthKidsRows?:CalendarEvent[];notes:DmpNote[];students:Student[];sessions:{student:Student;session:Session}[];performanceActivities:PerformanceActivity[];monthPerformanceActivities:PerformanceActivity[];onAgenda:(date:string)=>void;onStudent:(id:string,tab?:StudentTab)=>void;onKids:(event:CalendarEvent)=>void;onKidsModule:()=>void;onHistory:()=>void;onAssessments:()=>void;onPerformance:()=>void;onOpenPerformanceActivity:(activity:PerformanceActivity)=>void;onNotes:()=>void;onOpenNote:(note:DmpNote)=>void;onCompleteNote:(note:DmpNote)=>void}){
+function TodayHighlights({wide=false,gears=[],events,monthEvents,monthKidsCount,monthKidsRows,notes,students,sessions,performanceActivities,monthPerformanceActivities,onAgenda,onStudent,onKids,onKidsModule,onHistory,onAssessments,onPerformance,onOpenPerformanceActivity,onNotes,onOpenNote,onCompleteNote}:{wide?:boolean;events:CalendarEvent[];monthEvents:CalendarEvent[];monthKidsCount:number|null;monthKidsRows?:CalendarEvent[];notes:DmpNote[];students:Student[];sessions:{student:Student;session:Session}[];performanceActivities:PerformanceActivity[];monthPerformanceActivities:PerformanceActivity[];gears?:PerformanceGear[];onAgenda:(date:string)=>void;onStudent:(id:string,tab?:StudentTab)=>void;onKids:(event:CalendarEvent)=>void;onKidsModule:()=>void;onHistory:()=>void;onAssessments:()=>void;onPerformance:()=>void;onOpenPerformanceActivity:(activity:PerformanceActivity)=>void;onNotes:()=>void;onOpenNote:(note:DmpNote)=>void;onCompleteNote:(note:DmpNote)=>void}){
   const [showSummary,setShowSummary]=useState(false);
   const [showMonthClosing,setShowMonthClosing]=useState(false);
   const [desktop,setDesktop]=useState(false);
@@ -2611,7 +2629,8 @@ function TodayHighlights({wide=false,events,monthEvents,monthKidsCount,monthKids
   useEffect(()=>{
     if(wide){setShowMonthClosing(false);setShowSummary(false);setSelectedMetric(null);}
   },[wide]);
-  const isDay=selectedMetric?["programmed","attended","absent","remaining"].includes(selectedMetric):showSummary;
+  const workouts=wide?dayWorkouts(performanceActivities,gears):[];
+  const isDay=selectedMetric?["programmed","attended","absent","remaining","workouts"].includes(selectedMetric):showSummary;
   const expanded=selectedMetric||showMonthClosing||showSummary;
   const closeDetails=()=>{
     if(wide)document.querySelector<HTMLElement>('.today-highlight-grid [aria-expanded="true"]')?.focus({preventScroll:true});
@@ -2633,7 +2652,7 @@ function TodayHighlights({wide=false,events,monthEvents,monthKidsCount,monthKids
     role:"button" as const,tabIndex:0,"data-home-metric":key,
     "aria-expanded":selectedMetric===key,
     "aria-controls":selectedMetric===key?"desk-home-details":undefined,
-    "aria-label":`${selectedMetric===key?"Fechar":"Abrir"} ${{programmed:"alunos programados",attended:"atendidos",absent:"ausências",remaining:"ainda faltam",sessions:"atendimentos",assessments:"avaliações",kids:"aulas Kids",cycling:"ciclismo",strength:"musculação",pilates:"pilates"}[key as "programmed"]}`,
+    "aria-label":`${selectedMetric===key?"Fechar":"Abrir"} ${{workouts:"meus treinos",programmed:"alunos programados",attended:"atendidos",absent:"ausências",remaining:"ainda faltam",sessions:"atendimentos",assessments:"avaliações",kids:"aulas Kids",cycling:"ciclismo",strength:"musculação",pilates:"pilates"}[key as "programmed"]}`,
     onClick:()=>openMetric(key),onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openMetric(key);}}
   });
 
@@ -2759,15 +2778,6 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
     return activity.title||"Atividade";
   };
 
-  const desktopTraining=(activity:PerformanceActivity)=>{
-    const minutes=activity.durationMinutes||activity.elapsedMinutes||0;
-    const distance=activity.type==="CYCLING"&&activity.distanceKm&&activity.distanceKm>0
-      ?activity.distanceKm.toLocaleString("pt-BR",{maximumFractionDigits:1})+" km":"";
-    const label=activityTodayLine(activity.type==="CYCLING"?{...activity,distanceKm:0}:activity).replace(/ — /g," · ");
-    const total=distance||(minutes>0?durationText(minutes):"");
-    return <><b>{total&&label.endsWith(" · "+total)?label.slice(0,-total.length-3):label}</b>{total?<strong>{total}</strong>:null}</>;
-  };
-
   const commitmentsCard=(<section
         className="today-highlight-card today-notes-card todoist-inbox-widget todoist-inbox-clickable"
         role="link"
@@ -2828,8 +2838,16 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
 
   const details=<>
     {selectedMetric?<section className="home-exact-detail panel" aria-live="polite">
-      <div className="panel-head"><h2>{({programmed:"Alunos programados",attended:"Atendidos",absent:"Ausências",remaining:"Ainda faltam",sessions:"Atendimentos",assessments:"Avaliações",kids:"Aulas Kids",cycling:"Ciclismo",strength:"Musculação",pilates:"Pilates"} as Record<string,string>)[selectedMetric]}</h2><button type="button" className="secondary" onClick={wide?closeDetails:()=>setSelectedMetric(null)}>{wide?"Fechar ×":"Fechar"}</button></div>
-      <p className="muted">{["programmed","attended","absent","remaining"].includes(selectedMetric)?`Dia ${formatDate(today())}`:`Mês ${new Date(`${monthKey}-01T12:00:00`).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}`}</p>
+      <div className="panel-head"><h2>{({workouts:"Meus treinos",programmed:"Alunos programados",attended:"Atendidos",absent:"Ausências",remaining:"Ainda faltam",sessions:"Atendimentos",assessments:"Avaliações",kids:"Aulas Kids",cycling:"Ciclismo",strength:"Musculação",pilates:"Pilates"} as Record<string,string>)[selectedMetric]}</h2><button type="button" className="secondary" onClick={wide?closeDetails:()=>setSelectedMetric(null)}>{wide?"Fechar ×":"Fechar"}</button></div>
+      <p className="muted">{["programmed","attended","absent","remaining","workouts"].includes(selectedMetric)?`Dia ${formatDate(today())}`:`Mês ${new Date(`${monthKey}-01T12:00:00`).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}`}</p>
+      {wide&&selectedMetric==="workouts"&&<div className="workouts54">
+        {workouts.length?workouts.map(({activity,name,details})=>
+          <button type="button" key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}>
+            <b>{name}</b><span>{activity.title}</span><strong>{details}</strong><span aria-hidden="true">›</span>
+          </button>
+        ):<p>Nenhum treino registrado hoje.</p>}
+        <button type="button" className="secondary" onClick={onPerformance}>Abrir Performance</button>
+      </div>}
       {selectedMetric==="programmed"?renderPeople("Alunos programados",[...programmedStudents.values()],"Nenhum aluno programado.","programmed"):null}
       {selectedMetric==="attended"?renderPeople("Atendidos",attended,"Nenhum atendimento concluído.","done"):null}
       {selectedMetric==="absent"?renderPeople("Ausências",absent,"Nenhuma ausência registrada.","absent"):null}
@@ -2923,6 +2941,14 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <small {...metricAction("attended")}><b>{attended.length}</b><span className="home-metric-label">atendidos</span></small>
             <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">ausências</span></small>
             <small {...metricAction("remaining")}><b>{remaining.length}</b><span className="home-metric-label">ainda faltam</span></small>
+            {wide&&<small {...metricAction("workouts")}>
+              <b>{workouts.length}</b><span className="home-metric-label">Meus treinos</span>
+              <span className="lines54">
+                {!workouts.length&&<span>Nenhum treino</span>}
+                {workouts.slice(0,2).map(({activity,summary})=><span key={activity.id} title={summary}>{summary}</span>)}
+                {workouts.length>2&&<span>+{workouts.length-2} {workouts.length===3?"treino":"treinos"}</span>}
+              </span>
+            </small>}
           </span>
 
           <i><b style={{width:`${progress}%`}}/></i>
@@ -2968,7 +2994,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
 
 
       {!isDay?inlineDetails:null}
-      <button
+      {!wide&&<button
         className={`today-highlight-card performance-today-card ${performanceActivities.length?"":"performance-today-empty"}`}
         onClick={onPerformance}
       >
@@ -2978,13 +3004,13 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <span className="performance-today-list">
               {performanceActivities.map(activity=>
                 <span className="performance-today-row" key={activity.id} role="button" tabIndex={0} onClick={event=>{event.stopPropagation();onOpenPerformanceActivity(activity);}} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();onOpenPerformanceActivity(activity);}}}>
-                  {wide?desktopTraining(activity):<b style={{fontWeight:400}}>{activityTodayLine(activity)}</b>}
+                  <b style={{fontWeight:400}}>{activityTodayLine(activity)}</b>
                 </span>
               )}
             </span>
-          :<span className="highlight-lines"><small>{wide?"Sem treino hoje.":"Nenhum treino pessoal registrado hoje."}</small></span>}
+          :<span className="highlight-lines"><small>Nenhum treino pessoal registrado hoje.</small></span>}
         </div>
-      </button>
+      </button>}
 
     </div>
 
@@ -3150,7 +3176,7 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
     <aside className={`desktop-agenda-rail ${agendaRail.rail}`} aria-label="Próximos horários">
       <span className="rail-resize-handle" onPointerDown={event=>beginPanelResize(event,"rail")}/>
       <div className={`agenda-rail-scroll ${agendaRail.scroll}`}>
-        {!hasToday?<div className="agenda-rail-day agenda-rail-day-empty"><span>Hoje</span><strong>{new Date(`${todayKey}T12:00:00`).toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})}</strong><button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button></div>:null}
+        {!hasToday?<div className="agenda-rail-day agenda-rail-day-empty"><span>Hoje</span><strong>{railDate(todayKey)}</strong><button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button></div>:null}
         {upcoming.length?upcoming.map(event=>{
           const fixed=ownById.get(event.id);
           const kids=fixed?null:kidsCalendarRequest(event);
@@ -3164,7 +3190,7 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
           const duration=event.allDay?"Dia inteiro":`${time}–${timeOf(event.end||event.start)}`;
           const open=()=>{if(fixed){setSelectedFixed(fixed);return;}if(kids){onOpenAgenda(date);return;}if(people.length){event.allDay?onOpenAgenda(date):setAddingEvent(event);return;}setAppointment(event);};
           return <section className={`agenda-rail-group ${agendaRail.group}`} key={event.id}>
-            {changed?<div className="agenda-rail-day"><span>{dayLabel}</span><strong>{new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})}</strong>{date===todayKey?<button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button>:null}</div>:null}
+            {changed?<div className="agenda-rail-day"><span>{dayLabel}</span><strong>{railDate(date)}</strong>{date===todayKey?<button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button>:null}</div>:null}
             <article className={agendaRail.card} data-kind={kind} data-category={kids?.category.toLowerCase()} data-event-id={event.id} onClick={open}>
               <button type="button" className={agendaRail.open} aria-label={`Abrir ${people.length?"aula de "+people.map(s=>s.name).join(", "):event.summary}, ${duration}`} onClick={e=>{e.stopPropagation();open();}}/>
               <time className={agendaRail.time} dateTime={event.start}>{time}</time>
