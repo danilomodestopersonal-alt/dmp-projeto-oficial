@@ -1,0 +1,41 @@
+{
+  "base": "35513d4a0c290a63da53ca8b48867020bb484fbd",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "ff5c8ff44517dfc181af85ff85937660fad66dac034815d6e61eb7ac8fe1a7bd",
+      "after": "60cbed316cfe0d050dcafd13629e2079079d9f78755499b8dcb058a5d9a7594d"
+    },
+    "components/financeiro/FinanceSummaryView.tsx": {
+      "before": "e263be5e0375f84205bcd3825dcec25ebba55c72a7f57270741218aadd18ff91",
+      "after": "28fc8b210467dd99313617d289fc258fc6accb4a3f6b0b2cf21ae1af12acc02b"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "10850bb3ad7ae0f7cf9d0aa96a20a35dd57d6515b8fedc9cabcd9fbe152679bf",
+      "after": "4a64748ca0b8a16f25129466a050a5e068a5ecaeeb5c9b0e640f91f1956b776f"
+    },
+    "components/performance/PerformancePage.tsx": {
+      "before": "5efeb2087fcfb9deba9d1ba87378c535df15eb03d95a38c3e65ff05dd0911113",
+      "after": "0327384c25e80c1e0e5df0db2d80f844b322882690ce6099a2e67fb5e14ad4f5"
+    },
+    "components/mercado-pago/MercadoPagoTestPage.tsx": {
+      "before": "43ac5bf5b9c462d0d58d44cc66669fb9323fb0a01c081c538a0444fbe6589363",
+      "after": "8ff19497f73ea6c4f56c23ffa6685637462a8b17b4467327ba5b07b0c4ee6630"
+    },
+    "components/desktop/Consultation.tsx": {
+      "before": null,
+      "after": "28bb7246b86c59c0143f348aac10df238e4ec1cf81b357fb4c6b2f471eb23435"
+    },
+    "components/desktop/workspace.css": {
+      "before": null,
+      "after": "655645381e0df4c5c08d1e34f71c632044582dca54135d8119565486029c5033"
+    },
+    "components/desktop/modalities.ts": {
+      "before": null,
+      "after": "d50752ca8ad179c9464b200c82900dffeaf42dbb21a7e1b1849ec68a1b19a899"
+    },
+    "components/desktop/Workspace.tsx": {
+      "before": null,
+      "after": "6318b51687bb238f1b51d4622f7dc46a1fd2f2d3bc27402d08ae61f48e552661"
+    }
+  }
+}

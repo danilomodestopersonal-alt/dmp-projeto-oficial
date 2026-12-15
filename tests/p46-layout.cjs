@@ -9,7 +9,7 @@ function documents(out){
  const original=H.components(true),current=H.components(),noop=()=>{};
  const source=H.read('components/DmpApp.tsx');const ast=ts.createSourceFile('app.tsx',source,99,true,4);let nav;
  function visit(n){if(ts.isJsxElement(n)&&n.openingElement.getText(ast).includes('className="student-profile-primary-tabs"'))nav=n.getText(ast);ts.forEachChild(n,visit)}visit(ast);A.ok(nav);
- const Tabs=H.compile('function Tabs(){return ('+nav+');}',{tab:'summary',setTab:noop,tabLabel:current.tabLabel},'Tabs');
+ const Tabs=H.compile('function Tabs(){return ('+nav+');}',{wideWorkspace:false,tab:'summary',setTab:noop,tabLabel:current.tabLabel},'Tabs');
  const load=H.loader(),theme=load('components/visual-modules/common.ts').commonCss('alunos')+load('components/visual-modules/alunos.ts').alunosCss;
  const image='data:image/jpeg;base64,'+fs.readFileSync(path.join(H.root,'public/logo-danilo.jpg')).toString('base64');
  const fontCss="@font-face{font-family:DMPHomeInter;src:url(data:font/woff2;base64,"+fs.readFileSync(path.join(H.root,'public/fonts/dmp-home-inter-latin.woff2')).toString('base64')+") format('woff2');font-weight:100 900;font-display:swap}";

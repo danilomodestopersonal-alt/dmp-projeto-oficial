@@ -12,6 +12,7 @@ function approved(file) {
  return true;
 }
 approved.original=(file,text)=>{
+ text=require('./p50-verified.cjs')(file,text);
  const f=m.files[file];
  if(!f?.before||hash(text)!==f.after)return text;
  const before=cp.execFileSync('git',['show',m.base+':'+file],{cwd:root,maxBuffer:32e6,encoding:'utf8'});

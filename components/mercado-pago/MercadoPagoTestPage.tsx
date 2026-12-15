@@ -109,7 +109,7 @@ function resolvedDestinationLabel(move:Move){
 
 import {MobileExplanation} from "./MobileExplanation";
 
-export default function MercadoPagoTestPage({financeData,financeBusy=false,financeRefreshKey=0,onFinanceChanged,onBalanceChanged}:Props){
+export default function MercadoPagoTestPage({wideWorkspace=false,financeData,financeBusy=false,financeRefreshKey=0,onFinanceChanged,onBalanceChanged}:Props&{wideWorkspace?:boolean}){
   const [data,setData]=useState<ApiData|null>(null);
   const [filter,setFilter]=useState<Filter>("ALL");
   const [q,setQ]=useState("");
@@ -443,6 +443,16 @@ export default function MercadoPagoTestPage({financeData,financeBusy=false,finan
   const setupReady=Boolean(data&&!data.needsSetup);
   const categories=data?.financeContext.categories?.length?data.financeContext.categories:["Alimentação","Mercado","Transporte","Saúde","Lazer","Compras","Filho","Caixa de reserva","Taxas bancárias","Outros"];
 
+  // Display only. Use the same predicate as the review filter, before the text search.
+  const pendingReview=moves.filter(x=>x.status==="REVIEW"||x.status==="AUTO_READY").length;
+  const synced=Date.parse(data?.lastSync||"");
+  const reportStates=[data?.reports?.settlement?.status,data?.reports?.release?.status];
+  const failed=reportStates.some(value=>/error|failed|cancel/i.test(value||""));
+  const ready=reportStates.every(value=>value?.toLowerCase()==="available"||reportStatus(value)==="Pronto");
+  const reportLabel=(value?:string)=>wideWorkspace&&value?.toLowerCase()==="available"?"Disponível":reportStatus(value);
+  const syncNotice=error||failed?"Falha na consulta":loading||autoChecking||busy?"Buscando movimentações…":
+    !connected||!setupReady?"Aguardando conexão":data?.pending?"Relatório em preparação":
+    !Number.isFinite(synced)||!ready||!Array.isArray(data?.movements)?"Aguardando sincronização":Date.now()-synced>REPORT_SEARCH_INTERVAL_MS||synced>Date.now()+60000||data?.balanceFallback?"Dados anteriores":"";
   return <section className={styles.page}>
     <section className={styles.moduleHead}>
       <div><div className={styles.kicker}><span>CONCILIAÇÃO FINANCEIRA</span><b>OFICIAL</b></div><h2>Mercado Pago</h2><p>O que é seguro entra sozinho. O que depende de contexto espera sua aprovação.</p></div>
@@ -458,6 +468,16 @@ export default function MercadoPagoTestPage({financeData,financeBusy=false,finan
       <div className={styles.balanceSync}><span>Última sincronização</span><strong>{dateTime(data?.lastSync||null)}</strong><div className={styles.syncButtons}><button className="secondary" disabled={loading||autoChecking||!connected} onClick={()=>void searchReports(true)}>{autoChecking&&!busy?"Buscando...":"Buscar relatórios agora"}</button><button className="secondary" disabled={loading||busy||Boolean(data?.pending)||!connected} onClick={()=>void generateReports(true)}>{busy||data?.pending?"Relatório em andamento":"Gerar novo relatório agora"}</button></div><em>Busca a cada 30 min · relatório automático a cada 12 h · geração manual com intervalo de 1 h</em></div>
     </section>
 
+    {wideWorkspace?<><section className="desk-sync" data-state={syncNotice||pendingReview?"attention":"ok"} aria-live="polite">
+      <div><strong>{syncNotice||(pendingReview?"Revisão necessária":"Nenhuma pendência no momento")}</strong>
+        <small>{data?`${pendingReview} para revisar · ${summary.automatic} automáticas · ${summary.processed} processadas · Histórico ${summary.historical}`:"Aguardando movimentações"}</small></div>
+      <button className="primary" disabled={!data||!pendingReview} onClick={()=>setFilter("REVIEW")}>Revisar{data?` · ${pendingReview}`:""}</button>
+    </section>
+    <div className="desk-shortcuts">{([
+      ["IN_DAY","Receitas do dia",summary.incomingDay],["OUT_DAY","Despesas do dia",summary.outgoingDay],
+      ["IN_MONTH","Receitas do mês",summary.incomingMonth],["OUT_MONTH","Despesas do mês",summary.outgoingMonth]
+    ] as const).map(([key,label,value])=><button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}
+      <strong className={key.startsWith("IN")?styles.green:styles.red}>{data?money.format(value):"—"}</strong></button>)}</div></>:<>
     <div className={styles.kpis}>
       <article><span>Receitas do dia</span><strong className={styles.green}>{money.format(summary.incomingDay)}</strong><small>Entradas operacionais de hoje</small></article>
       <article><span>Despesas do dia</span><strong className={styles.red}>{money.format(summary.outgoingDay)}</strong><small>Saídas operacionais de hoje</small></article>
@@ -468,12 +488,12 @@ export default function MercadoPagoTestPage({financeData,financeBusy=false,finan
     <section className={styles.attention}>
       <b>{summary.review?"!":"✓"}</b><span><small>PAINEL OPERACIONAL</small><strong>{summary.review?`${summary.review} movimentações aguardam sua decisão`:"Nenhuma pendência no momento"}</strong><em>Processadas automaticamente: {summary.automatic} · Histórico: {summary.historical} · Última sincronização: {dateTime(data?.lastSync||null)}</em></span>
       <button className="primary" disabled={!summary.review} onClick={()=>setFilter("REVIEW")}>{summary.review?"Revisar agora":"Sem pendências"}</button>
-    </section>
+    </section></>}
 
     <div className={styles.grid}>
       <section className={`panel ${styles.statement}`}>
-        <div className={styles.statementHead}><span><small>MOVIMENTAÇÕES REAIS</small><h2>Conciliação Mercado Pago</h2><em>Escolha o destino financeiro apenas quando o DMP não tiver certeza suficiente.</em></span><span className={styles.sync}><small>Status Mercado Pago</small><strong>{data?.pending?"Relatório em preparação":setupReady?"Pronto para uso":"Aguardando ativação"}</strong><em>{data?.reports?.settlement?.status?`Dinheiro em conta: ${reportStatus(data.reports.settlement.status)}`:""}</em></span></div>
-        <div className={styles.toolbar}><div>{([ ["ALL","Atuais"],["REVIEW",`Revisar · ${summary.review}`],["PROCESSED",`Processadas · ${summary.processed}`],["IN_DAY","Receitas do dia"],["OUT_DAY","Despesas do dia"],["IN_MONTH","Receitas do mês"],["OUT_MONTH","Despesas do mês"],["HISTORICAL",`Histórico · ${summary.historical}`],["TECHNICAL",`Técnicos · ${summary.technical}`] ] as [Filter,string][]).map(([k,l])=><button key={k} className={filter===k?styles.active:""} onClick={()=>setFilter(k)}>{l}</button>)}</div><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar movimentação..."/></div>
+        <div className={styles.statementHead}><span><small>MOVIMENTAÇÕES REAIS</small><h2>Conciliação Mercado Pago</h2><em>Escolha o destino financeiro apenas quando o DMP não tiver certeza suficiente.</em></span><span className={styles.sync}><small>Status Mercado Pago</small><strong>{wideWorkspace&&syncNotice?syncNotice:data?.pending?"Relatório em preparação":setupReady?"Pronto para uso":"Aguardando ativação"}</strong><em>{data?.reports?.settlement?.status?`Dinheiro em conta: ${reportStatus(data.reports.settlement.status)}`:""}</em></span></div>
+        <div className={styles.toolbar}><div>{([ ["ALL","Atuais"],["REVIEW",`Revisar · ${wideWorkspace?(data?pendingReview:"—"):summary.review}`],["PROCESSED",`Processadas · ${wideWorkspace&&!data?"—":summary.processed}`],["IN_DAY","Receitas do dia"],["OUT_DAY","Despesas do dia"],["IN_MONTH","Receitas do mês"],["OUT_MONTH","Despesas do mês"],["HISTORICAL",`Histórico · ${wideWorkspace&&!data?"—":summary.historical}`],["TECHNICAL",`Técnicos · ${wideWorkspace&&!data?"—":summary.technical}`] ] as [Filter,string][]).filter(([k])=>!wideWorkspace||!["IN_DAY","OUT_DAY","IN_MONTH","OUT_MONTH"].includes(k)).map(([k,l])=><button key={k} className={filter===k?styles.active:""} onClick={()=>setFilter(k)}>{l}</button>)}</div><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar movimentação..."/></div>
         <div>{visible.map(move=>{
           const choice=choiceFor(move);
           const resolved=move.status==="PROCESSED"||move.status==="IGNORED";
@@ -534,10 +554,11 @@ export default function MercadoPagoTestPage({financeData,financeBusy=false,finan
         })}{!loading&&!visible.length?<div className={styles.empty}><strong>{data?.pending?"O Mercado Pago está preparando a nova leitura.":"Nada encontrado neste filtro."}</strong><span>{filter==="ALL"&&summary.historical?"O histórico anterior ao corte fica separado para não poluir sua operação diária.":""}</span></div>:null}</div>
       </section>
 
+      <ReportDetails compact={wideWorkspace}>
       <aside className={styles.side}>
         <section className="panel"><small className={styles.cap}>CONEXÃO REAL</small><h3>Status dos relatórios</h3><p className="muted">O saldo e as movimentações são lidos diretamente da sua conta.</p>
-          <div className={styles.reportRow}><span><strong>Dinheiro em conta</strong><small>Movimentações</small></span><b className={data?.reports?.settlement?.status&&reportStatus(data.reports.settlement.status)==="Pronto"?styles.okTag:styles.waitTag}>{data?.reports?.settlement?.status?reportStatus(data.reports.settlement.status):data?.configured.settlement?"Configurado":"Pendente"}</b></div>
-          <div className={styles.reportRow}><span><strong>Liberações</strong><small>Saldo disponível</small></span><b className={data?.reports?.release?.status&&reportStatus(data.reports.release.status)==="Pronto"?styles.okTag:styles.waitTag}>{data?.reports?.release?.status?reportStatus(data.reports.release.status):data?.configured.release?"Configurado":"Pendente"}</b></div>
+          <div className={styles.reportRow}><span><strong>Dinheiro em conta</strong><small>Movimentações</small></span><b className={data?.reports?.settlement?.status&&reportStatus(data.reports.settlement.status)==="Pronto"?styles.okTag:styles.waitTag}>{data?.reports?.settlement?.status?reportLabel(data.reports.settlement.status):data?.configured.settlement?"Configurado":"Pendente"}</b></div>
+          <div className={styles.reportRow}><span><strong>Liberações</strong><small>Saldo disponível</small></span><b className={data?.reports?.release?.status&&reportStatus(data.reports.release.status)==="Pronto"?styles.okTag:styles.waitTag}>{data?.reports?.release?.status?reportLabel(data.reports.release.status):data?.configured.release?"Configurado":"Pendente"}</b></div>
           <div className={styles.reportRow}><span><strong>Busca de relatórios</strong><small>Consulta e importa os que já estiverem prontos</small></span><b className={styles.okTag}>30 min</b></div>
           <div className={styles.reportRow}><span><strong>Relatório automático</strong><small>Geração automática sem duplicidade</small></span><b className={styles.okTag}>12 h</b></div>
           <div className={styles.reportRow}><span><strong>Geração manual</strong><small>Novo relatório pelo botão quando necessário</small></span><b className={styles.okTag}>1 h</b></div>
@@ -553,7 +574,13 @@ export default function MercadoPagoTestPage({financeData,financeBusy=false,finan
         </section>
         <section className={styles.future}><small>INTEGRAÇÃO OFICIAL</small><strong>Mercado Pago → Financeiro DMP</strong><span>Gasto extra, Personal, DS e conta do plano passam a atualizar o Financeiro após regra segura ou sua confirmação. Cada transação só pode afetar o Financeiro uma vez.</span></section>
       </aside>
+      </ReportDetails>
     </div>
     <p className={styles.note}>Mercado Pago V6.12 · busca a cada 30 min · relatório automático a cada 12 h · proteção contra duplicidade.</p>
   </section>;
+}
+
+
+function ReportDetails({compact,children}:{compact:boolean;children:React.ReactNode}){
+  return compact?<details className="desk-technical"><summary>Relatórios, regras e dados técnicos</summary>{children}</details>:<>{children}</>;
 }

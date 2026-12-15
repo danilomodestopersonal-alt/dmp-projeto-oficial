@@ -142,7 +142,7 @@ function ensureCalendarCompetence(base: FinanceData, students: Student[] = []): 
     : base;
 }
 
-export default function FinanceiroPage({students=[],onStudentsChange}:{students?:Student[];onStudentsChange?:(next:Student[])=>void}) {
+export default function FinanceiroPage({wideWorkspace=false,students=[],onStudentsChange}:{wideWorkspace?:boolean;students?:Student[];onStudentsChange?:(next:Student[])=>void}) {
   const [storedData, setData] = useState<FinanceData>(financeSeedAugust2026);
   const [selectedCompetence, setSelectedCompetence] = useState<string | null>(null);
   const competence = selectedCompetence || storedData.currentCompetence;
@@ -643,7 +643,7 @@ export default function FinanceiroPage({students=[],onStudentsChange}:{students?
         </div>
       </header>
 
-      <section className={`dashboard-content ${styles.content}`}>
+      <section data-finance-tab={tab} className={`dashboard-content ${styles.content}`}>
         {undoDeletion ? <div className={styles.undoStrip}><span>Exclusão realizada.</span><button onClick={undoLastDeletion}>Desfazer</button></div> : null}
         <nav className={styles.tabs}>
           {([
@@ -678,13 +678,13 @@ export default function FinanceiroPage({students=[],onStudentsChange}:{students?
         {tab === "summary" && !futureView.unavailable ? (
           <>
             {cancellationMessage?<p role="status" className={cancellationStyles.success}>{cancellationMessage}</p>:null}
-            <FinanceSummaryView receiptEditing={{data:storedData,disabled:cancellationDisabled,onSaving:invoiceSaving,onSaved:acceptInvoiceCancellation}} summary={summary} mercadoPagoBalance={mercadoPagoBalance} onOpen={setTab} onFilter={(next,target)=>{setListFilter(next);setTab(target);}} />
+            <FinanceSummaryView wide={wideWorkspace} receiptEditing={{data:storedData,disabled:cancellationDisabled,onSaving:invoiceSaving,onSaved:acceptInvoiceCancellation}} summary={summary} mercadoPagoBalance={mercadoPagoBalance} onOpen={setTab} onFilter={(next,target)=>{setListFilter(next);setTab(target);}} />
 
 
 
             <section className="panel">
               <div className="panel-head"><div><h2>Movimentações recentes</h2><p className="muted">Seu extrato interno do Financeiro.</p></div></div>
-              <div className={styles.list}>{recent.length ? recent.map(item => <div className={`${styles.row} ${styles.staticRow}`} key={item.id}><span><strong>{item.label}</strong><PixPayerEditButton recordId={item.id}/><small>{formatDate(item.date)}</small></span><strong className={item.direction === "IN" ? styles.inValue : styles.outValue}>{item.direction === "IN" ? "+ " : "− "}{money.format(item.amount)}</strong></div>) : <Empty text="Nenhuma movimentação registrada nesta competência." />}</div>
+              <div data-recent="" className={styles.list}>{recent.length ? recent.map(item => <div className={`${styles.row} ${styles.staticRow}`} key={item.id}><span><strong>{item.label}</strong><PixPayerEditButton recordId={item.id}/><small>{formatDate(item.date)}</small></span><strong className={item.direction === "IN" ? styles.inValue : styles.outValue}>{item.direction === "IN" ? "+ " : "− "}{money.format(item.amount)}</strong></div>) : <Empty text="Nenhuma movimentação registrada nesta competência." />}</div>
             </section>
           </>
         ) : null}
@@ -696,10 +696,11 @@ export default function FinanceiroPage({students=[],onStudentsChange}:{students?
             <div className="panel-head"><div><h2>Personal · {competenceLabel(competence)}</h2><p className="muted">{money.format(summary.personalReceived)} recebidos de {money.format(summary.personalExpected)} previstos.{personalAudit?" · "+personalAudit.linked+" vinculados ao cadastro"+(personalAudit.ambiguous?" · "+personalAudit.ambiguous+" pendência(s) para conferência":"")+(personalAudit.unmatchedInvoices?" · "+personalAudit.unmatchedInvoices+" lançamento(s) sem aluno correspondente":""):""}</p></div><button className="primary" disabled={!editable} onClick={() => openAction({ type: "personal-create" })}>+ Mensalidade manual</button></div>
             {cancellationMessage?<p role="status" className={cancellationStyles.success}>{cancellationMessage}</p>:null}
             <FilterBar value={listFilter} onChange={setListFilter} />
+            {wideWorkspace?<div className="desk-grid-labels"><b>Aluno</b><span>Vencimento</span><span>Situação</span><span>Recebido</span><span>Mensalidade</span><span>Ações</span></div>:null}
             <div className={styles.list}>
               {summary.personal.filter(invoice => matchesFilter(invoiceStatus(invoice), listFilter)).sort(compareDueDay).map(invoice => {
                 const received = paid(invoice.payments); const missing = remaining(invoice.expectedAmount, invoice.payments); const status = invoiceStatus(invoice);
-                return <div className={styles.rowShell} key={invoice.id}><button className={`${styles.row} ${styles.rowMain}`} disabled={!editable} onClick={() => openAction({ type: "personal-payment", invoice })}><span><strong>{invoice.studentName}</strong><small>Vence dia {invoice.dueDay} · {statusLabel(status)}{invoice.payments.length ? ` · ${invoice.payments.length} recebimento${invoice.payments.length > 1 ? "s" : ""}` : ""}</small></span><span className={styles.right}><strong>{money.format(invoice.expectedAmount)}</strong><small className={missing ? styles.openText : styles.paidText}>{missing ? `${money.format(missing)} falta` : `✓ ${money.format(received)} recebido`}</small></span></button><div className={cancellationStyles.rowActions}><PersonalManageButton editable={editable} invoice={invoice} className={styles.manageButton} onManage={() => openAction({ type: invoice.profileManaged ? "personal-receipts" : "personal-edit", invoice })} /><InvoiceCancelButton invoice={invoice} disabled={cancellationDisabled} onCancel={()=>openInvoiceCancellation(invoice)}/></div></div>;
+                return <div className={styles.rowShell} key={invoice.id}><button className={`${styles.row} ${styles.rowMain}`} disabled={!editable} onClick={() => openAction({ type: "personal-payment", invoice })}>{wideWorkspace?<span className="desk-ledger"><strong>{invoice.studentName}<small>{invoice.payments.length} recebimento{invoice.payments.length===1?"":"s"}</small></strong><span>Dia {invoice.dueDay}</span><span className={missing?styles.openText:styles.paidText}>{statusLabel(status)}</span><span>{money.format(received)}<small>Recebido</small></span><span>{money.format(invoice.expectedAmount)}<small>{missing?`Falta ${money.format(missing)}`:"Previsto"}</small></span></span>:<><span><strong>{invoice.studentName}</strong><small>Vence dia {invoice.dueDay} · {statusLabel(status)}{invoice.payments.length ? ` · ${invoice.payments.length} recebimento${invoice.payments.length > 1 ? "s" : ""}` : ""}</small></span><span className={styles.right}><strong>{money.format(invoice.expectedAmount)}</strong><small className={missing ? styles.openText : styles.paidText}>{missing ? `${money.format(missing)} falta` : `✓ ${money.format(received)} recebido`}</small></span></>}</button><div className={cancellationStyles.rowActions}><PersonalManageButton editable={editable} invoice={invoice} className={styles.manageButton} onManage={() => openAction({ type: invoice.profileManaged ? "personal-receipts" : "personal-edit", invoice })} /><InvoiceCancelButton invoice={invoice} disabled={cancellationDisabled} onCancel={()=>openInvoiceCancellation(invoice)}/></div></div>;
               })}
             </div>
             <InvoiceCancellationHistory data={data} disabled={cancellationDisabled} onRestore={invoice=>openInvoiceCancellation(invoice,"RESTORE")}/>
@@ -730,7 +731,7 @@ export default function FinanceiroPage({students=[],onStudentsChange}:{students?
           </div>
         ) : null}
 
-        {tab === "expenses" && !futureView.unavailable ? <ExpenseList title="Despesas" items={summary.expenses} filter={listFilter} setFilter={setListFilter} editable={editable} onCreate={() => openAction({ type: "expense-create" })} onPay={expense => openAction({ type: "expense-payment", expense })} onEdit={expense => openAction({ type: "expense-edit", expense })} /> : null}
+        {tab === "expenses" && !futureView.unavailable ? <ExpenseList wideWorkspace={wideWorkspace} title="Despesas" items={summary.expenses} filter={listFilter} setFilter={setListFilter} editable={editable} onCreate={() => openAction({ type: "expense-create" })} onPay={expense => openAction({ type: "expense-payment", expense })} onEdit={expense => openAction({ type: "expense-edit", expense })} /> : null}
 
         {tab === "extras" && !futureView.unavailable ? (
           <div className={styles.twoColWide}>
@@ -805,7 +806,7 @@ export default function FinanceiroPage({students=[],onStudentsChange}:{students?
           </div>
         ) : null}
 
-        {tab === "mercado-pago" ? <MercadoPagoTestPage financeData={storedData} financeBusy={futureReadOnly||syncing||!cloudWritable||!payerMetadataReady} financeRefreshKey={financeCloudRevision} onFinanceChanged={refreshFinanceAfterMercadoPago} onBalanceChanged={setMercadoPagoBalance} /> : null}
+        {tab === "mercado-pago" ? <MercadoPagoTestPage wideWorkspace={wideWorkspace} financeData={storedData} financeBusy={futureReadOnly||syncing||!cloudWritable||!payerMetadataReady} financeRefreshKey={financeCloudRevision} onFinanceChanged={refreshFinanceAfterMercadoPago} onBalanceChanged={setMercadoPagoBalance} /> : null}
 
         {tab === "closing" && !futureReadOnly ? <ClosingTab data={data} competence={competence} summary={summary} pendencies={pendencies} editable={editable} onClose={closeCompetence} onReopen={reopenCompetence} onCreateNext={createNextCompetence} onSwitch={value => dispatch({ type: "SWITCH_COMPETENCE", competence: value })} /> : null}
 
@@ -1081,9 +1082,9 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
   </form></div>;
 }
 
-function ExpenseList({ title, items, filter, setFilter, editable, onCreate, onPay, onEdit }: { title: string; items: FinanceExpense[]; filter: Filter; setFilter: (value: Filter) => void; editable: boolean; onCreate: () => void; onPay: (expense: FinanceExpense) => void; onEdit: (expense: FinanceExpense) => void }) {
+function ExpenseList({ wideWorkspace=false,title, items, filter, setFilter, editable, onCreate, onPay, onEdit }: { wideWorkspace?:boolean;title: string; items: FinanceExpense[]; filter: Filter; setFilter: (value: Filter) => void; editable: boolean; onCreate: () => void; onPay: (expense: FinanceExpense) => void; onEdit: (expense: FinanceExpense) => void }) {
   const filtered = items.filter(item => matchesFilter(expenseStatus(item), filter)).sort(compareDueDay);
-  return <section className="panel"><div className="panel-head"><div><h2>{title}</h2><p className="muted">Contas recorrentes, parcelamentos e despesas do mês.</p></div><button className="primary" disabled={!editable} onClick={onCreate}>+ Nova conta</button></div><FilterBar value={filter} onChange={setFilter} /><div className={styles.list}>{filtered.length ? filtered.map(expense => { const missing = remaining(expense.expectedAmount, expense.payments); return <div className={styles.rowShell} key={expense.id}><button className={`${styles.row} ${styles.rowMain}`} disabled={!editable} onClick={() => onPay(expense)}><span><strong>{expense.name}</strong><small>{expense.installmentCurrent && expense.installmentTotal ? `${expense.installmentCurrent}/${expense.installmentTotal} · ` : ""}vence dia {expense.dueDay} · {expenseKindLabel(expense.kind)} · {statusLabel(expenseStatus(expense))}</small></span><span className={styles.right}><strong>{money.format(expense.expectedAmount)}</strong><small className={missing ? styles.openText : styles.paidText}>{missing ? `${money.format(missing)} falta` : "✓ Pago"}</small></span></button><button className={styles.manageButton} disabled={!editable} onClick={() => onEdit(expense)}>Editar</button></div>; }) : <Empty text="Nenhuma conta neste filtro." />}</div></section>;
+  return <section className="panel"><div className="panel-head"><div><h2>{title}</h2><p className="muted">Contas recorrentes, parcelamentos e despesas do mês.</p></div><button className="primary" disabled={!editable} onClick={onCreate}>+ Nova conta</button></div><FilterBar value={filter} onChange={setFilter} />{wideWorkspace?<div className="desk-grid-labels"><b>Conta e tipo</b><span>Vencimento</span><span>Situação</span><span>Valor</span><span>Pagamento</span><span>Ações</span></div>:null}<div className={styles.list}>{filtered.length ? filtered.map(expense => { const missing = remaining(expense.expectedAmount, expense.payments); return <div className={styles.rowShell} key={expense.id}><button className={`${styles.row} ${styles.rowMain}`} disabled={!editable} onClick={() => onPay(expense)}>{wideWorkspace?<span className="desk-ledger"><strong>{expense.name}<small>{expense.installmentCurrent&&expense.installmentTotal?`${expense.installmentCurrent}/${expense.installmentTotal} · `:""}{expenseKindLabel(expense.kind)}</small></strong><span>Dia {expense.dueDay}</span><span className={missing?styles.openText:styles.paidText}>{statusLabel(expenseStatus(expense))}</span><span>{money.format(expense.expectedAmount)}<small>{missing?`Falta ${money.format(missing)}`:"Pago"}</small></span><b>{missing?"Confirmar pagamento":"Consultar"}</b></span>:<><span><strong>{expense.name}</strong><small>{expense.installmentCurrent && expense.installmentTotal ? `${expense.installmentCurrent}/${expense.installmentTotal} · ` : ""}vence dia {expense.dueDay} · {expenseKindLabel(expense.kind)} · {statusLabel(expenseStatus(expense))}</small></span><span className={styles.right}><strong>{money.format(expense.expectedAmount)}</strong><small className={missing ? styles.openText : styles.paidText}>{missing ? `${money.format(missing)} falta` : "✓ Pago"}</small></span></>}</button><button className={styles.manageButton} disabled={!editable} onClick={() => onEdit(expense)}>Editar</button></div>; }) : <Empty text="Nenhuma conta neste filtro." />}</div></section>;
 }
 
 function ClosingTab({ data, competence, summary, pendencies, editable, onClose, onReopen, onCreateNext, onSwitch }: { data: FinanceData; competence: string; summary: ReturnType<typeof financeSummary>; pendencies: ReturnType<typeof financialPendencies>; editable: boolean; onClose: (createNext: boolean) => void; onReopen: () => void; onCreateNext: () => void; onSwitch: (value: string) => void }) {

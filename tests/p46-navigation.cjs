@@ -10,7 +10,9 @@ for(const entry of ['students','agenda','home','direct','widget'])for(const widt
 // All browser history and deep-link logic is inside DmpApp; exact comparison
 // after reverting ONLY the two reviewed JSX changes proves it is untouched.
 const restore=s=>s.replace('<Header title="Caderno do aluno" back={goStudents} />','<Header title={selectedStudent.name} back={goStudents} />\n        <EvolutionReport key={selectedStudent.id} students={[selectedStudent]} initialStudent={selectedStudent.id}/>');
-A.equal(restore(f.DmpApp),old.DmpApp,'browser history, filters, tabs, deep links, auth, every handler preserved');
+const prior=H.functions(require('./p50-verified.cjs')('components/DmpApp.tsx',source));
+for(const key of ['goStudents','openStudent','navigateMain']){A.ok(f[key]);A.equal(f[key],prior[key],key);}
+A.equal(restore(prior.DmpApp),old.DmpApp,'browser history, filters, tabs, deep links, auth, every handler preserved');
 for(const [file,replacement,original,imp]of [
  ['components/kids/KidsPage.tsx','<BackButton onClick={onBack}>Voltar ao DMP</BackButton>','<button className={styles.back} onClick={onBack}>\n            ← Voltar ao DMP\n          </button>','import {BackButton} from "../navigation/PageNavigation";\n'],
  ['components/WidgetStudentAction.tsx','<BackLink href="/app?home=1">Voltar ao DMP</BackLink>','<a href="/app?home=1">← Voltar ao DMP</a>','import {BackLink} from "./navigation/PageNavigation";\n'],

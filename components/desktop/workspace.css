@@ -1,0 +1,510 @@
+/* Desktop only. The markers are attached after hydration. High specificity
+   intentionally outranks the existing theme and saved appearance overrides. */
+.desk-only { display:none }
+@media screen and (min-width:1000px) {
+/* Shared rail */
+:is(#dmp-home-modern,main)[data-desk] { --ink:#173c32 !important; --accent:#185e48 !important; --paper:#f3f7f4 !important; --line:#dbe6de !important; --mint:#e9f5eb !important; --muted:#536c63 !important; --menu:76px !important }
+:is(#dmp-home-modern,main)[data-desk].dashboard-shell { --dmp-sidebar-width:var(--menu) !important; grid-template-columns:var(--menu) minmax(0,1fr) !important }
+:is(#dmp-home-modern,main)[data-desk] :focus-visible { outline:3px solid #719c25 !important; outline-offset:2px !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-sidebar { position:fixed !important; inset:0 auto 0 0 !important; display:flex !important; flex-flow:column nowrap !important; width:var(--menu) !important; height:100dvh !important; min-width:0 !important; padding:12px 8px !important; gap:10px !important; background:#183c33 !important; border:0 !important; z-index:100 !important; align-items:center !important; overflow:visible !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-logo-card,:is(#dmp-home-modern,main)[data-desk] .sidebar-kids-special { display:grid !important; place-items:center !important; padding:4px !important; width:60px !important; height:46px !important; min-height:0 !important; flex:none !important; margin:0 !important; border:0 !important; border-radius:10px !important; background:#fff !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-logo-card a { display:block !important; width:100% !important; padding:0 !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-logo-card img,:is(#dmp-home-modern,main)[data-desk] .sidebar-kids-special img { width:52px !important; height:35px !important; object-fit:contain !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-kids-special.active { background:#dcf693 !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-resize-handle { display:none !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav { display:flex !important; width:100% !important; padding:3px !important; gap:clamp(2px,1vh,10px) !important; flex:1 1 auto !important; min-height:0 !important; flex-direction:column !important; align-items:center !important; overflow-y:auto !important; overflow-x:visible !important; scrollbar-width:thin !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item { display:flex !important; position:relative !important; flex:0 0 44px !important; align-items:center !important; justify-content:center !important; width:48px !important; height:44px !important; min-height:44px !important; margin:0 !important; padding:0 !important; gap:0 !important; border-radius:12px !important; border:0 !important; background:transparent !important; color:#f3faf5 !important; box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item svg { width:23px !important; height:23px !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item b { font:600 24px/1 system-ui !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item:hover,:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item:focus-visible { background:#335c4e !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item.active { background:#daf58e !important; color:#163a31 !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item>span,:is(#dmp-home-modern,main)[data-desk] .sidebar-kids-special>span { position:fixed !important; left:69px !important; background:#12352e !important; color:white !important; padding:9px 15px !important; z-index:60 !important; font-size:14px !important; white-space:nowrap !important; box-shadow:0 4px 15px #18382a22 !important; pointer-events:none !important; opacity:0 !important; border-radius:8px !important; display:block !important }
+:is(#dmp-home-modern,main)[data-desk] .dashboard-nav-item:is(:hover,:focus-visible)>span,:is(#dmp-home-modern,main)[data-desk] .sidebar-kids-special:is(:hover,:focus-visible)>span { opacity:1 !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search { width:50px !important; position:relative !important; height:46px !important; flex:none !important; margin:0 !important; z-index:70 !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search-box { background:#2e5248 !important; height:44px !important; width:48px !important; padding:0 !important; border:1px solid #50766a !important; position:absolute !important; left:0 !important; display:flex !important; align-items:center !important; overflow:hidden !important; border-radius:12px !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search-box span { font-size:27px !important; color:white !important; pointer-events:none !important; position:absolute !important; left:14px !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search-box input { width:100% !important; padding:0 10px 0 44px !important; height:42px !important; color:white !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search:is(:hover,:focus-within) .sidebar-student-search-box { width:290px !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search-results { position:absolute !important; bottom:52px !important; left:0 !important; width:295px !important; max-height:60vh !important; overflow:auto !important }
+:is(#dmp-home-modern,main)[data-desk] .sidebar-student-search:not(:focus-within,:hover) .sidebar-student-search-results { display:none !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],[data-desk=notebook],:has([data-summary])) { background:var(--paper) !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],:has([data-summary])) .dashboard-main { background:var(--paper) !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],:has([data-summary])) .dashboard-topbar { display:flex !important; align-items:center !important; min-height:0 !important; height:auto !important; padding:14px 24px !important; margin:0 !important; gap:12px !important; background:var(--paper) !important; border:0 !important; box-shadow:none !important; justify-content:space-between !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],:has([data-summary])) .dashboard-topbar h1 { font:750 clamp(23px,2vw,32px)/1.2 system-ui !important; margin:0 !important; color:var(--ink) !important; letter-spacing:-.035em !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],:has([data-summary])) .dashboard-eyebrow,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-topbar p,:is(#dmp-home-modern,main)[data-desk] [data-summary].dashboard-topbar p { display:none !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=finance],[data-desk=students],:has([data-summary])) .dashboard-content { width:100% !important; max-width:1800px !important; margin:0 auto !important; padding:0 24px 28px !important; gap:12px !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],[data-desk=notebook],:has([data-summary])) :is(.panel,.stat-card) { border:1px solid var(--line) !important; border-radius:14px !important; box-shadow:none !important; padding:15px 18px !important }
+:is(#dmp-home-modern,main)[data-desk]:is([data-desk=today],[data-desk=finance],[data-desk=students],[data-desk=notebook],:has([data-summary])) .primary:not(:disabled) { background:#195e49 !important; color:white !important; border-radius:9px !important }
+/* Central schedule */
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] { --rail:clamp(264px,var(--dmp-agenda-rail-width,330px),min(27vw,440px)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .dashboard-topbar { width:calc(100% - var(--rail)) !important; max-width:none !important; position:relative !important; inset:auto !important; padding:12px 18px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-heading { width:100% !important; display:flex !important; gap:8px !important; align-items:center !important; justify-content:space-between !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-heading>div:first-child { display:flex !important; flex-wrap:wrap !important; align-items:baseline !important; gap:3px 14px !important; white-space:normal !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-heading>div:first-child>p:last-child { font-size:16px !important; margin:0 !important; color:var(--muted) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-tools { display:flex !important; width:auto !important; flex:0 1 auto !important; gap:6px !important; justify-content:flex-end !important; height:auto !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-tools>* { height:48px !important; min-height:0 !important; width:auto !important; flex:0 1 auto !important; padding:5px 12px !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-tools a { flex:none !important; min-width:44px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .header-weather { width:auto !important; max-width:245px !important; min-width:90px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .header-weather small { white-space:normal !important; line-height:1.12 !important; font-size:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .header-clock small,:is(#dmp-home-modern,main)[data-desk][data-desk=today] .drive-shortcut-copy small { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .header-clock strong { font-size:19px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-desktop-layout { display:block !important; margin:0 !important; padding:0 !important; width:calc(100% - var(--rail)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content { display:flex !important; flex-direction:column !important; gap:12px !important; margin:0 !important; padding:0 18px 24px !important; width:100% !important; max-width:none !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-size-key=highlights],:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-highlight-grid { display:contents !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-highlight-card { width:100% !important; height:auto !important; min-height:0 !important; max-height:none !important; overflow:visible !important; padding:10px 14px !important; border:1px solid var(--line) !important; background:white !important; border-radius:12px !important; box-shadow:none !important; align-items:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-summary-card>div,:is(#dmp-home-modern,main)[data-desk][data-desk=today] .month-closing-today-card>div { height:auto !important; width:100% !important; min-height:0 !important; display:flex !important; gap:10px !important; align-items:center !important; flex-direction:row !important; justify-content:space-between !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-summary-card>div>strong,:is(#dmp-home-modern,main)[data-desk][data-desk=today] .month-closing-today-card>div>strong { width:auto !important; max-width:95px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-card-title-toggle { font-size:14px !important; white-space:normal !important; height:auto !important; min-height:44px !important; line-height:1.18 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .highlight-lines { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; width:auto !important; flex:1 !important; gap:8px !important; height:auto !important; min-height:0 !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .month-closing-today-card .highlight-lines { grid-template-columns:repeat(5,minmax(0,1fr)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .highlight-lines>small { display:flex !important; flex-flow:column nowrap !important; align-items:center !important; justify-content:center !important; height:auto !important; min-height:53px !important; padding:6px !important; gap:2px !important; background:#f4f8f5 !important; border:0 !important; border-radius:9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .highlight-lines>small:hover { background:#e4f3e6 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .highlight-lines>small b { order:0 !important; font-size:23px !important; line-height:1.1 !important; color:#1a654d !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .highlight-lines>small:nth-child(3) b { color:#af4442 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .highlight-lines .home-metric-label { order:1 !important; white-space:normal !important; font-size:13px !important; line-height:1.1 !important; overflow:visible !important; text-align:center !important; color:var(--muted) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-kids-inline { flex:0 1 auto !important; max-width:140px !important; margin:0 !important; display:flex !important; flex-wrap:wrap !important; width:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-kids-inline:not(:empty):before { content:"Kids" !important; font-weight:700 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-summary-card { order:-4 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-size-key=calendar] { order:-3 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .month-closing-today-card { order:-2 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .performance-today-card { order:-1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .performance-today-card .highlight-lines { display:flex !important; flex-wrap:wrap !important; align-items:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .performance-today-card .highlight-lines>small { height:auto !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-today-panel { padding:13px !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-today-panel>.panel-head { display:flex !important; align-items:center !important; margin:0 2px 9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-today-panel>.panel-head>div:first-child { display:flex !important; align-items:center !important; flex-wrap:wrap !important; gap:5px 14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-today-panel h2 { font-size:22px !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-auto-sync { margin:0 !important; font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-preview-list { display:grid !important; gap:9px !important; max-height:none !important; overflow:visible !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-preview-row.central-row { display:grid !important; grid-template-columns:auto minmax(0,1fr) auto !important; gap:5px 12px !important; align-items:center !important; padding:7px 12px 9px !important; margin:0 !important; background:white !important; border:1px solid #d9e6df !important; border-left:4px solid #739687 !important; border-radius:11px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-preview-row.central-row[data-current] { border-color:#83b49c !important; border-left-color:#257955 !important; background:#f1faf3 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-preview-row.central-row:not(:has(.calendar-slot-student)) { border-left-color:#477eb3 !important; background:#f1f7fd !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-main { display:contents !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-time { font-size:19px !important; font-weight:760 !important; line-height:1.2 !important; width:auto !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-event-main { width:auto !important; margin:0 !important; padding:0 !important; min-height:30px !important; display:flex !important; align-items:center !important; gap:10px !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .central-row>.status-chip { grid-row:1 !important; grid-column:3 !important; justify-self:end !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-students { grid-column:1/-1 !important; display:grid !important; padding:0 !important; gap:0 !important; background:transparent !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student { display:flex !important; align-items:center !important; flex-wrap:wrap !important; gap:4px 8px !important; min-width:0 !important; padding:5px 0 !important; margin:0 !important; border:0 !important; border-top:1px solid #d9e8de !important; border-radius:0 !important; background:transparent !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-contact { flex:1 1 145px !important; display:grid !important; grid-template-columns:auto minmax(0,1fr) !important; gap:1px 10px !important; min-width:0 !important; max-width:none !important; align-items:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-whatsapp-button { grid-column:1 !important; grid-row:1/3 !important; width:40px !important; height:40px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student-name { grid-column:2 !important; grid-row:1 !important; white-space:normal !important; text-align:left !important; font-size:16px !important; line-height:1.22 !important; overflow-wrap:anywhere !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-contact>span { position:static !important; grid-column:2 !important; grid-row:2 !important; order:0 !important; font-size:13px !important; line-height:1.2 !important; white-space:normal !important; margin:0 !important; text-align:left !important; color:var(--muted) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-assessment-badge { font-size:13px !important; padding:7px !important; flex:none !important; order:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions { display:flex !important; align-items:center !important; gap:7px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student .compact-action { padding:7px clamp(9px,.85vw,18px) !important; font-size:14px !important; height:42px !important; min-height:42px !important; border-radius:8px !important; line-height:1.15 !important; white-space:normal !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions button:nth-child(2) { background:#e1f3e6 !important; color:#126346 !important; border:1px solid #c8e3d0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions .absence-action { background:#fff0ee !important; color:#a93234 !important; border:1px solid #efcfce !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-kids-card] { display:grid !important; grid-template-columns:minmax(180px,22%) 1fr !important; gap:12px !important; padding:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-kids-card] ul { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:5px 10px !important; max-height:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-kids-card] li { padding:7px !important; gap:6px !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-kids-card] li strong { overflow-wrap:anywhere !important; white-space:normal !important; line-height:1.25 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-right-rail { position:fixed !important; inset:0 0 0 auto !important; width:var(--rail) !important; height:100dvh !important; display:flex !important; flex-direction:column !important; padding:10px !important; gap:9px !important; background:#e9f0eb !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-shortcut { height:auto !important; min-height:0 !important; padding:8px 12px !important; flex:none !important; position:relative !important; width:100% !important; border-radius:12px !important; display:grid !important; grid-template-columns:minmax(0,1fr) auto !important; gap:5px !important; align-items:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-track { grid-row:1 !important; grid-column:1 !important; gap:7px !important; margin:0 !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-track img,:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-logo { width:36px !important; height:36px !important; flex-basis:36px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-controls { grid-column:2 !important; grid-row:1 !important; gap:4px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-progress-block { grid-column:1/-1 !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-right-rail .mini-month { width:100% !important; padding:9px 12px !important; height:auto !important; min-height:0 !important; border-radius:12px !important; display:grid !important; gap:4px !important; background:white !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .mini-month-actions { margin:0 !important; height:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .mini-month-days { gap:2px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .mini-month-days>* { height:25px !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .desktop-agenda-rail { position:relative !important; top:auto !important; flex:1 1 auto !important; min-height:128px !important; height:auto !important; width:100% !important; margin:0 !important; display:flex !important; flex-direction:column !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .rail-resize-handle { left:-14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .agenda-rail-scroll { overflow-y:auto !important; min-height:0 !important; flex:1 !important; padding:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_content__"]:has([class*="DesktopAgendaRail_student__"]) { display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:1px 6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_student__"] { font-size:13px !important; max-width:100% !important; white-space:normal !important; overflow-wrap:anywhere !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_open__"] { padding:6px 8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .agenda-rail-encaixe { font-size:13px !important; min-height:32px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .todoist-panel-head { justify-content:flex-start !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .todoist-panel-head>div { flex:1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] #desk-compose[hidden] { display:none !important }
+@media(max-width:1350px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content { padding:0 10px 20px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .dashboard-topbar { padding:9px 10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-tools>* { padding:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .drive-shortcut-copy { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-heading>div:first-child>p:last-child { font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [data-home-kids-card] { grid-template-columns:1fr !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="HomeKidsLessonCard_info__"] { display:flex !important; align-items:center !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student .compact-action { padding:5px 8px !important; font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions { gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student { gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .month-closing-today-card>div { flex-wrap:wrap !important }
+}
+@media(max-height:670px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-right-rail { overflow-y:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .dashboard-nav { gap:2px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .dashboard-sidebar { gap:4px !important; padding:5px !important }
+}
+:is(#dmp-home-modern,main)[data-desk].dashboard-shell .dashboard-main { grid-column:2 !important; margin:0 !important; width:100% !important; min-width:0 !important }
+/* Last confirmed presence and both rows of metrics */
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; flex:1 !important; width:auto !important; min-width:0 !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-summary-card>div>i { flex:0 0 48px !important; width:48px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .month-closing-today-card>div .highlight-lines { grid-template-columns:repeat(6,minmax(0,1fr)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .today-highlight-card .highlight-lines>small { width:100% !important; max-width:none !important; min-width:0 !important; display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .highlight-lines>small .home-metric-label { display:flex !important; align-items:center !important; justify-content:center !important; white-space:normal !important; height:auto !important; min-height:0 !important; flex-wrap:wrap !important; gap:1px 5px !important; font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .home-metric-distance b { font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .calendar-student-contact>span[data-mode] { transform:none !important; display:block !important; min-height:16px !important; height:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .calendar-student-contact [data-full] { visibility:visible !important; position:static !important; white-space:normal !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .calendar-student-contact [data-short] { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .calendar-slot-student:not(:has(.calendar-whatsapp-button)) .calendar-student-contact>* { grid-column:1/-1 !important }
+/* Directory */
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] { --actions:clamp(398px,29vw,475px) !important; --roster:38px minmax(0,1.55fr) minmax(90px,.88fr) minmax(110px,.88fr) minmax(82px,1fr) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats { display:grid !important; grid-template-columns:.75fr .75fr 1fr 1.7fr !important; gap:10px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats .stat-card { padding:10px 15px !important; min-width:0 !important; min-height:84px !important; align-items:center !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .stat-card-icon,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .stat-icon { font-size:22px !important; width:32px !important; min-width:20px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .stat-card strong { font-size:24px !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .stat-card .age-stat-list strong { font-size:17px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .age-stat-list { gap:8px !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-toolbar { display:flex !important; gap:12px !important; margin:12px 0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-filters { order:-1 !important; flex:none !important; display:flex !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-toolbar input { height:44px !important; width:min(52%,600px) !important; margin-left:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-filters button { border-radius:9px !important; padding:8px 18px !important; min-height:44px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .filter-active { background:var(--accent) !important; color:white !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-student-grid { gap:0 !important; display:flex !important; flex-direction:column !important; margin:0 !important; background:white !important; border:1px solid var(--line) !important; border-radius:0 0 12px 12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .desk-columns,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-student-card { display:grid !important; grid-template-columns:minmax(0,1fr) var(--actions) !important; gap:12px !important; align-items:center !important; padding:9px 14px !important; margin:0 !important; min-height:0 !important; border:none !important; border-radius:0 !important; border-bottom:1px solid var(--line) !important; background:white !important; box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .desk-columns { grid-template-columns:var(--roster) var(--actions) !important; font-size:13px !important; font-weight:650 !important; color:var(--muted) !important; background:#e5eee7 !important; border-radius:10px 10px 0 0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .desk-columns>span:first-child { grid-column:1/3 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .desk-columns>span:last-child { text-align:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-open { display:grid !important; grid-template-columns:var(--roster) !important; grid-auto-flow:row !important; gap:2px 12px !important; align-items:center !important; text-align:left !important; padding:0 !important; width:100% !important; min-height:44px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-avatar { grid-row:1 !important; grid-column:1 !important; border-radius:50% !important; background:#e6f1ea !important; color:var(--accent) !important; width:36px !important; height:36px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-main,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-headline,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-meta-line { display:contents !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-headline>strong { grid-row:1 !important; grid-column:2 !important; display:block !important; white-space:normal !important; overflow-wrap:anywhere !important; line-height:1.2 !important; font-size:16px !important; color:var(--ink) !important; overflow:visible !important; text-overflow:clip !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-meta-line>small { grid-row:1 !important; grid-column:3 !important; font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-row-care { grid-row:2 !important; grid-column:2 !important; width:fit-content !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-assessment-mini { grid-row:1 !important; grid-column:4 !important; font-size:13px !important; width:fit-content !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-workout-summary { grid-row:1 !important; grid-column:5 !important; flex-wrap:wrap !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-workout-chip span { font-size:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-open-arrow { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-card-actions { display:flex !important; width:100% !important; align-items:center !important; gap:5px !important; flex-wrap:nowrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-card-actions button { flex:1 1 auto !important; min-width:0 !important; white-space:nowrap !important; padding:7px !important; font-size:13px !important; min-height:42px !important; border-radius:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-student-card:hover { background:#f5faf6 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-student-card.workout-needs-renewal { border-left:4px solid #edac43 !important }
+/* Student notebook */
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] { padding-left:var(--menu) !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .topbar { height:auto !important; margin:0 !important; padding:6px 20px !important; background:transparent !important; border:0 !important; box-shadow:none !important; position:relative !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .header-left { width:100% !important; margin:0 !important; max-width:none !important; height:auto !important; padding:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .header-left>a { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page { width:100% !important; max-width:1800px !important; display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; padding:0 22px 28px !important; gap:12px !important; align-items:flex-start !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>* { grid-column:1/-1 !important; min-width:0 !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command { border:1px solid var(--line) !important; border-radius:14px !important; padding:13px 16px 0 !important; background:white !important; box-shadow:none !important; overflow:visible !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-main { gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-head { display:flex !important; align-items:center !important; flex-wrap:wrap !important; justify-content:space-between !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-identity { flex:1 1 485px !important; min-width:0 !important; display:flex !important; align-items:flex-start !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-kicker { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-identity h1 { margin:0 0 7px !important; font-size:25px !important; line-height:1.15 !important; overflow-wrap:anywhere !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-identity-meta { display:flex !important; flex-wrap:wrap !important; gap:5px 18px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-identity-meta>span { display:flex !important; flex-direction:column !important; gap:2px !important; min-height:0 !important; padding:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-identity-meta small { font-size:11px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-identity-meta strong { font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact { display:flex !important; flex-direction:row !important; flex-wrap:wrap !important; align-items:flex-start !important; width:auto !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact>:is(button,a),:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions>summary { display:flex !important; align-items:center !important; justify-content:center !important; border-radius:9px !important; min-height:42px !important; padding:7px 12px !important; font-size:14px !important; white-space:normal !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions { position:relative !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions>summary { border:1px solid #cfdfd4 !important; background:#eef5f0 !important; cursor:pointer !important; font-weight:650 !important; color:var(--ink) !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions>summary::after { content:"▾" !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions[open]>summary::after { content:"▴" !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions>div { display:grid !important; gap:6px !important; padding:8px 0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact .desk-actions>div,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-actions .desk-actions>div { position:absolute !important; z-index:30 !important; top:100% !important; right:0 !important; width:245px !important; background:#fff !important; box-shadow:0 10px 35px #102e2729 !important; border-radius:12px !important; border:1px solid var(--line) !important; padding:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-actions>div button { width:100% !important; min-height:42px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs { display:flex !important; flex-wrap:wrap !important; align-items:stretch !important; gap:6px !important; margin:0 !important; padding:7px 0 !important; border-top:1px solid var(--line) !important; background:white !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs button { flex:1 1 auto !important; gap:6px !important; justify-content:center !important; align-items:center !important; min-height:44px !important; padding:5px 10px !important; height:auto !important; border-radius:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-tab-icon { font-size:16px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-tab-text>small { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-tab-text strong { font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-complete,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-quick-grid,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-status-grid { display:contents !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-stage-head,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-status-card:not(:last-child) { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-care-bottom,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-quick-notes { order:-4 !important; grid-column:span 2 !important; padding:12px 15px !important; min-height:0 !important; height:100% !important; margin:0 !important; border-radius:12px !important; gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-quick-notes .student-section-title h3 { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-quick-notes .student-section-title { margin:0 !important; gap:6px !important; align-items:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-quick-notes p { margin:3px 0 !important; overflow-wrap:anywhere !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command { order:-5 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-quick-card,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-status-card { order:-3 !important; grid-column:span 1 !important; display:grid !important; justify-items:start !important; align-content:center !important; text-align:left !important; gap:4px !important; min-height:100px !important; height:100% !important; background:white !important; box-shadow:none !important; border-radius:12px !important; border:1px solid var(--line) !important; padding:12px 15px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-quick-card strong,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-status-card strong { font-size:20px !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .desk-only { display:block !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-analytics,:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-timeline-panel { grid-column:1/-1 !important; min-width:0 !important; margin:0 !important; border:1px solid var(--line) !important; box-shadow:none !important; border-radius:13px !important; padding:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>[class*="AssessmentInsights_insights__"] { padding:14px 16px !important; gap:9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>[class*="AssessmentInsights_insights__"] header small { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>[class*="AssessmentInsights_insights__"] [class*="AssessmentInsights_pointLinks__"] { display:flex !important; flex-direction:column !important; gap:4px !important; align-items:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>[class*="AssessmentInsights_insights__"] [class*="AssessmentInsights_pointLinks__"] button { text-align:left !important; width:100% !important; min-height:34px !important; padding:6px 10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-danger-zone { order:20 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .panel-head { align-items:center !important; min-height:0 !important; margin:0 0 12px !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .panel-head h2 { font-size:20px !important; margin:0 !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .panel-head p { font-size:13px !important; margin:5px 0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .timeline-list article { padding:9px 0 !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .timeline-list { margin-top:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .timeline-filters { display:flex !important; flex-wrap:wrap !important; gap:6px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-tabs-grid { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; grid-auto-flow:dense !important; gap:12px !important; align-items:flex-start !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-card { border-radius:12px !important; box-shadow:none !important; padding:13px !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-card.filled { order:-1 !important; grid-column:span 2 !important; grid-row:span 3 !important; overflow:visible !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-tabs-grid:has(.filled~.filled) .filled { grid-column:span 1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-tabs-grid:has(.filled~.filled~.filled)  { grid-template-columns:repeat(2,minmax(0,1fr)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-card.empty { display:flex !important; flex-wrap:wrap !important; justify-content:space-between !important; align-items:center !important; min-height:0 !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-empty { margin:0 !important; text-align:left !important; min-height:0 !important; display:block !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-empty strong { font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-empty span { font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-actions { display:flex !important; flex-wrap:wrap !important; gap:6px !important; overflow:visible !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-actions>button { width:auto !important; flex:1 !important; min-width:80px !important; white-space:normal !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-finance-month header { display:flex !important; align-items:center !important; padding:10px 14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-finance-month header div { display:flex !important; gap:12px !important; align-items:center !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-finance-month details summary { justify-content:flex-start !important; border:0 !important; min-height:36px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-file-list { gap:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-file-row { display:flex !important; flex-wrap:wrap !important; gap:14px !important; padding:10px !important; align-items:center !important; justify-content:space-between !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-file-row strong { overflow-wrap:anywhere !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-file-upload { padding:12px !important; border-radius:12px !important; gap:10px !important; background:var(--paper) !important }
+@media(max-width:1250px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] { --actions:355px !important; --roster:32px minmax(0,1.3fr) 89px 110px 80px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .stat-card-icon,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .stat-icon { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-card-actions button { font-size:12px !important; padding:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-headline>strong { font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-card-open,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .desk-columns,:is(#dmp-home-modern,main)[data-desk][data-desk=students] .compact-student-card { gap:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-assessment-mini { font-size:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-tabs-grid { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-card.filled { grid-column:span 1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact .desk-actions>div { left:auto !important; right:0 !important }
+}
+/* Finance */
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .dashboard-topbar { position:sticky !important; top:0 !important; z-index:15 !important; min-height:74px !important; padding:10px 24px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .dashboard-topbar>div:first-child { display:flex !important; gap:4px 20px !important; align-items:baseline !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .dashboard-topbar p { font-size:14px !important; margin:0 !important; line-height:1.2 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_topActions__"] { display:flex !important; min-width:0 !important; width:auto !important; align-items:center !important; gap:8px !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_competencePicker__"] { display:flex !important; gap:8px !important; align-items:center !important; width:auto !important; min-width:0 !important; margin:0 !important; padding:0 !important; background:transparent !important; border:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_competencePicker__"] :is(select,input) { height:42px !important; width:auto !important; font-size:14px !important; border:1px solid #cddcd2 !important; border-radius:9px !important; padding:6px 10px !important; background:white !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_tabs__"] { display:flex !important; flex-wrap:wrap !important; position:static !important; margin:0 !important; gap:4px !important; padding:4px !important; border:1px solid var(--line) !important; border-radius:12px !important; background:white !important; overflow:visible !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_tabs__"] button { flex:1 1 auto !important; height:auto !important; min-height:40px !important; border:0 !important; border-radius:9px !important; font-size:14px !important; padding:6px 10px !important; white-space:nowrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_tabs__"] [class*="FinanceiroPage_activeTab__"] { color:white !important; background:var(--accent) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .panel-head { display:flex !important; flex-wrap:wrap !important; align-items:center !important; min-height:0 !important; margin:0 0 12px !important; gap:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .panel-head h2,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income h2,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverview__"] h2,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_page__"] h2 { font-size:21px !important; color:var(--ink) !important; margin:0 !important; line-height:1.25 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .panel-head p { font-size:14px !important; margin:3px 0 0 !important; line-height:1.3 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_content__"] summary { font-size:14px !important; cursor:pointer !important; color:var(--accent) !important; font-weight:650 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_approvedSummary__"],:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"] { gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"]>[data-tone] { background:white !important; color:var(--ink) !important; padding:13px 18px !important; display:flex !important; align-items:center !important; justify-content:space-between !important; flex-wrap:wrap !important; gap:8px !important; min-height:82px !important; height:auto !important; border:1px solid var(--line) !important; border-radius:13px !important; box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"]>[data-tone] div { width:auto !important; display:flex !important; gap:10px !important; font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"]>[data-tone] div>span:last-child { color:var(--muted) !important; font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"]>[data-tone] strong { font-size:clamp(19px,1.45vw,27px) !important; color:var(--muted) !important; letter-spacing:-.02em !important; overflow-wrap:anywhere !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"]>[data-tone=in] strong { color:#197049 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryBalances__"]>[data-tone=out] strong { color:#b43635 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryIcon__"] { width:34px !important; height:34px !important; min-width:34px !important; background:#e9f5eb !important; color:#196047 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryIcon__"] svg { width:19px !important; height:19px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverview__"] { display:grid !important; grid-template-columns:1.45fr 1fr !important; gap:12px !important; align-items:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverviewCard__"] { display:grid !important; align-content:start !important; gap:0 !important; background:white !important; padding:15px 18px !important; border:1px solid var(--line) !important; border-radius:13px !important; box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income h2,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverviewCard__"]>header { margin:0 0 6px !important; min-height:30px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>button,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>div { display:grid !important; align-items:center !important; grid-template-columns:1.1fr repeat(3,1fr) !important; width:100% !important; padding:7px 6px !important; gap:7px !important; min-height:38px !important; font-size:14px !important; color:var(--ink) !important; text-align:right !important; background:white !important; border:0 !important; border-bottom:1px solid var(--line) !important; font-variant-numeric:tabular-nums !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>:is(button,div)>:first-child { text-align:left !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>div:first-of-type { font-size:12px !important; color:var(--muted) !important; min-height:24px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>div:last-of-type,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>button:hover { background:var(--paper) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>div button { text-align:right !important; color:var(--accent) !important; font-weight:750 !important; font-size:14px !important; border:0 !important; padding:5px 0 !important; background:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income details { margin-top:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverviewRows__"] button { height:auto !important; min-height:42px !important; font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverviewRows__"] button strong { font-size:16px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-expense-link { justify-self:end !important; min-height:36px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_list__"] { display:grid !important; gap:0 !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_rowShell__"],:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_row__"] { border:0 !important; border-bottom:1px solid var(--line) !important; border-radius:0 !important; display:flex !important; gap:10px !important; min-height:0 !important; align-items:center !important; background:white !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_row__"] { padding:7px 8px !important; min-width:0 !important; box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_row__"]:hover { background:#f4faf6 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_row__"] strong { font-size:15px !important; overflow-wrap:anywhere !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_rowShell__"] { justify-content:space-between !important; min-height:52px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_rowShell__"]>[class*="FinanceiroPage_row__"] { border:0 !important; flex:1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_filters__"] { display:flex !important; gap:5px !important; padding:4px !important; min-height:0 !important; flex-wrap:wrap !important; margin:0 0 8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_filters__"] button { padding:6px 14px !important; font-size:14px !important; min-height:38px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-recent] [class*="FinanceiroPage_row__"] { display:grid !important; grid-template-columns:112px minmax(0,1fr) auto minmax(135px,auto) !important; padding:7px 10px !important; min-height:43px !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-recent] [class*="FinanceiroPage_row__"]>span { display:contents !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-recent] [class*="FinanceiroPage_row__"]>span small { grid-column:1 !important; grid-row:1 !important; font-size:14px !important; color:var(--muted) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-recent] [class*="FinanceiroPage_row__"]>span strong { grid-column:2 !important; grid-row:1 !important; text-align:left !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-recent] [class*="FinanceiroPage_row__"]>strong { grid-column:4 !important; grid-row:1 !important; text-align:right !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-ledger { display:grid !important; grid-template-columns:minmax(120px,1.8fr) minmax(56px,.7fr) minmax(76px,.8fr) 1fr 1.1fr !important; align-items:center !important; gap:10px !important; flex:1 !important; min-width:0 !important; text-align:left !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-ledger>span { display:block !important; font-size:14px !important; overflow-wrap:anywhere !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-ledger>:nth-child(n+4) { text-align:right !important; font-weight:650 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-ledger small { display:block !important; font-size:12px !important; line-height:1.3 !important; font-weight:500 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-ledger b { font-size:13px !important; color:var(--accent) !important; background:#edf7ef !important; border:1px solid #c6e1cf !important; border-radius:9px !important; padding:8px !important; text-align:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=personal] [class*="InvoiceCancellation_rowActions"] { flex:0 0 275px !important; align-items:center !important; justify-content:flex-end !important; gap:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=personal] [class*="InvoiceCancellation_rowActions"] button,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_manageButton__"] { width:auto !important; min-width:0 !important; min-height:39px !important; padding:6px 11px !important; white-space:normal !important; font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_calc__"] { gap:3px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_calcRow__"] { font-size:15px !important; min-height:0 !important; padding:9px 8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_receipt__"] { padding:9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_receiptList__"] { gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel { display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; gap:8px 24px !important; align-items:flex-start !important; grid-auto-flow:row !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel>.panel-head { grid-column:1/-1 !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel>[class*="FinanceiroPage_calc__"] { grid-column:1 !important; grid-row:2/span 7 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel>:is([class*="FinanceiroPage_fullButton__"],[class*="FinanceiroPage_receiptList__"]) { grid-column:2 !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel>:not(.panel-head,[class*="FinanceiroPage_calc__"],[class*="FinanceiroPage_receiptList__"],[class*="FinanceiroPage_fullButton__"]) { grid-column:1/-1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_reportKind__"] { padding:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_closingActions__"] { gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_tableWrap__"] { border-radius:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_page__"] { display:grid !important; gap:9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_moduleHead__"] { padding:0 !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_kicker__"],:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_moduleHead__"]>div:first-child>p { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_connection__"] { width:auto !important; min-height:0 !important; padding:6px 12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_balanceHero__"] { padding:12px 18px !important; min-height:0 !important; gap:10px !important; border-radius:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_balanceMain__"] strong { font-size:26px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_balanceSync__"] { display:flex !important; align-items:center !important; flex-wrap:wrap !important; justify-content:flex-end !important; gap:4px 10px !important; max-width:55% !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_syncButtons__"] { margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_grid__"] { display:flex !important; flex-direction:column !important; gap:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-technical { background:white !important; padding:13px 18px !important; border-radius:12px !important; border:1px solid var(--line) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-technical [class*="MercadoPagoTestPage_side__"] { position:static !important; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; margin:12px 0 0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-sync { display:flex !important; gap:10px !important; align-items:center !important; justify-content:space-between !important; background:#e5f3e9 !important; color:#124d35 !important; border:1px solid #c5decf !important; padding:9px 16px !important; border-radius:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-sync[data-state=attention] { background:#fff5df !important; color:#70400b !important; border-color:#f0dcaa !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-sync small { display:block !important; font-size:13px !important; margin-top:3px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-shortcuts { display:grid !important; grid-template-columns:repeat(4,1fr) !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-shortcuts button { text-align:left !important; font-size:13px !important; background:white !important; border:1px solid var(--line) !important; border-radius:12px !important; padding:10px 15px !important; color:var(--muted) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-shortcuts strong { display:block !important; font-size:21px !important; line-height:1.25 !important; margin-top:2px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-shortcuts button:is(:hover,[aria-pressed=true]) { border-color:var(--accent) !important; background:#e5f4e9 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_statementHead__"] { margin:0 0 8px !important; padding:0 !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_statementHead__"] em { font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_toolbar__"] { margin:0 !important; min-height:0 !important; gap:8px !important; display:flex !important; flex-wrap:wrap !important; align-items:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_toolbar__"] button { padding:8px 10px !important; min-height:40px !important; font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_toolbar__"] input { height:42px !important; margin-left:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_move__"] { padding:10px 12px !important }
+@media(max-width:1200px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_competencePicker__"]>span { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverview__"] { grid-template-columns:1.45fr .9fr !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_tabs__"] button { font-size:13px !important; padding:6px 9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=personal] [class*="InvoiceCancellation_rowActions"] { flex-basis:180px !important; flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-ledger { gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>button,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>div,:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-income>div button { font-size:13px !important }
+}
+/* Monthly Performance summary */
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary].dashboard-topbar>div:first-child { display:flex !important; gap:18px !important; align-items:baseline !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-period { color:var(--muted) !important; font-size:16px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary].dashboard-content { display:grid !important; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) !important; gap:12px !important; align-items:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary].dashboard-content>*,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_stack__"]>*,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_stack__"]>* { grid-column:1/-1 !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_hero__"],:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_stack__"],:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_stack__"],:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_grid__"] { display:contents !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_heroCopy__"] { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_tabs__"] { grid-row:1 !important; display:flex !important; flex-wrap:wrap !important; gap:5px !important; padding:4px !important; position:static !important; border:1px solid var(--line) !important; background:white !important; border-radius:12px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_tabs__"] button { flex:1 1 auto !important; min-height:42px !important; height:auto !important; font-size:15px !important; padding:7px 14px !important; border-radius:9px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:12px !important; grid-row:2 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports article { display:grid !important; gap:4px !important; padding:14px 19px !important; border:1px solid var(--line) !important; border-radius:14px !important; background:white !important; color:var(--ink) !important; box-shadow:0 2px 4px #0e423308 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports article>span { display:flex !important; align-items:center !important; font-size:16px !important; font-weight:650 !important; gap:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports article strong { font-size:26px !important; line-height:1.3 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports article small { font-size:15px !important; color:var(--muted) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_activityCalendar__"] { grid-column:1 !important; grid-row:3/5 !important; width:100% !important; height:auto !important; max-width:none !important; display:grid !important; background:white !important; border:1px solid var(--line) !important; color:var(--ink) !important; padding:15px !important; border-radius:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_grid__"]:first-child>[class*="PerformanceSummaryInsights_panel__"]:nth-child(2) { grid-column:2 !important; grid-row:4 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_grid__"]:nth-child(3)>[class*="PerformanceSummaryInsights_panel__"]:first-child { grid-column:2 !important; grid-row:3 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_panel__"] { grid-column:1/-1 !important; box-shadow:none !important; padding:15px !important; gap:9px !important; border-radius:13px !important; border:1px solid var(--line) !important; align-content:start !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_panel__"] h2 { font-size:20px !important; line-height:1.2 !important; color:var(--ink) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_panel__"] header { gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_panel__"] p { font-size:14px !important; margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_totals__"] { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:7px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_totals__"]>div { padding:8px !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_totals__"]>div strong { font-size:17px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_grid__"]:nth-child(3)>[class*="PerformanceSummaryInsights_panel__"]:first-child [class*="PerformanceSummaryInsights_totals__"] { grid-template-columns:repeat(2,minmax(0,1fr)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_compactSummaryStats__"] { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:12px !important; margin:0 !important }
+@media(max-width:1200px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformanceSummaryInsights_totals__"] { grid-template-columns:repeat(2,minmax(0,1fr)) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports article { padding:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] .desk-sports article strong { font-size:22px !important }
+}
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-main { border:0 !important; box-shadow:none !important; background:none !important; padding:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact { flex-flow:row wrap !important; flex:0 1 auto !important; align-items:center !important; justify-content:flex-start !important; min-width:0 !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact>:is(button,a) { width:auto !important; flex:0 1 auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs { display:grid !important; grid-template-columns:repeat(7,minmax(0,1fr)) !important; border:0 !important; border-top:1px solid var(--line) !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs button { width:100% !important; min-width:0 !important; white-space:normal !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs button.active { background:var(--accent) !important; color:white !important; border-color:var(--accent) !important; box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-identity-meta>span { background:none !important; border:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-stage-one .student-quick-notes { display:flex !important; flex-direction:column !important; justify-content:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-quick-notes>small { margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-file-info { flex:1 !important; min-width:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>.assessment-history-panel { padding:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page>.panel .assessment-card { padding:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page .student-history-toolbar { display:flex !important; flex-wrap:wrap !important; gap:10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page .student-history-toolbar input { flex:1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page .timeline-filters button { height:42px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page .student-profile-secondary-actions { margin:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_hero__"]:after,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_hero__"]:before { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarHead__"] :is(button,strong,span),:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayNumber__"],:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarWeekdays__"] span,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarLegend__"]>span { color:var(--ink) !important; opacity:1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayNumber__"] { font-size:13px !important; height:auto !important; line-height:1.15 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarHead__"] button { background:#edf5ee !important; border:1px solid var(--line) !important; width:42px !important; height:42px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarHead__"] strong { font-size:20px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarHead__"] span { font-size:15px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDay__"] { background:#f6f9f7 !important; border:1px solid #e8eeea !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayActive__"] { background:#e5f1e7 !important; border-color:#c8dfce !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarToday__"] { border:2px solid var(--accent) !important; background:#f2facb !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarLegend__"],:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarLegend__"] span { font-size:13px !important; color:var(--muted) !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_tabs__"] button[aria-current] ,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_tabs__"] button:is([class*="PerformancePage_active__"],[class*="PerformancePage_activeTab__"]) { background:var(--accent) !important; color:white !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_activityCalendar__"] { box-shadow:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_grid__"]>* { width:100% !important; max-width:none !important; align-self:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_grid__"] { align-items:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_balanceSync__"] { width:auto !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_side__"] { width:100% !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_topActions__"] { flex:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverviewRows__"] button { border-bottom:1px solid #e8eee9 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel>:is([class*="FinanceiroPage_receiptList__"]) { grid-column:2 !important; width:100% !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_dsSettlementPanel__"]>.panel>[class*="FinanceiroPage_calc__"] { align-self:start !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="FinanceiroPage_summaryOverviewRows__"] button span { font-size:15px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-right-rail>*:not(.desktop-agenda-rail) { flex:none !important; max-height:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .mini-month-days { height:auto !important; min-height:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .mini-month-days button { font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-shortcut::before { display:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-card-title-toggle { text-align:left !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_student__"]+[class*="DesktopAgendaRail_student__"]:before { content:"· " !important; color:#668470 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .performance-today-empty>div { display:flex !important; gap:12px !important; align-items:center !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .performance-today-empty .highlight-lines { display:flex !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .performance-today-empty .highlight-lines>small { width:auto !important; background:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .month-closing-today-card .highlight-lines>small { flex-flow:column wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-heading>div:first-child { flex:1 !important }
+@media(max-width:1350px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats .stat-card { grid-column:auto !important; grid-row:auto !important; min-width:0 !important; display:flex !important; align-items:center !important; flex-wrap:wrap !important; gap:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats .stat-card>div { display:block !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats .age-card .age-stat-list { display:flex !important; flex-wrap:wrap !important; gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats .age-card .age-stat-list span { display:grid !important; gap:2px !important; min-width:37px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .dashboard-stats .age-card .age-stat-list b { font-size:11px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-toolbar { order:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .student-toolbar button { white-space:nowrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=students] .hero-actions { flex:0 0 auto !important; width:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div { display:grid !important; grid-template-columns:minmax(0,1fr) auto !important; gap:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div>strong { grid-column:1 !important; grid-row:1 !important; max-width:100% !important; text-align:left !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-summary-card .home-card-title-toggle { min-height:24px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-summary-card>div>i { grid-column:1 !important; grid-row:1 !important; justify-self:end !important; width:55% !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .today-kids-inline { grid-row:1 !important; grid-column:2 !important; max-width:none !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines { grid-column:1/-1 !important; grid-row:2 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .month-closing-today-card>div { display:block !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .today-highlight-grid .month-closing-today-card .highlight-lines { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:4px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-contact { flex:1 1 113px !important; gap:1px 5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-contact [data-full] { font-size:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student-name { font-size:14px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student .compact-action { min-width:0 !important; padding:5px 7px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions { flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-assessment-badge { padding:4px !important; font-size:12px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs button { flex-direction:column !important; gap:5px !important; padding:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-primary-tabs .student-profile-tab-text strong { font-size:13px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-head { padding:0 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-command-contact>:is(button,a) { padding:6px 10px !important }
+}
+@media(max-width:1140px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student { display:grid !important; grid-template-columns:1fr auto auto !important; gap:6px !important; align-items:center !important; padding:9px 2px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-contact { grid-column:1 !important; grid-row:1 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-assessment-badge { grid-column:2/-1 !important; grid-row:1 !important; justify-self:end !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-workouts-open { grid-column:1 !important; grid-row:2 !important; justify-self:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions { grid-column:2/-1 !important; grid-row:2 !important; display:flex !important; justify-content:flex-end !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions button { flex:1 !important; min-width:80px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student:has(.status-chip) .calendar-student-actions { grid-row:auto !important }
+}
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-expense-link { margin-left:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=personal] { --edit:275px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=expenses] { --edit:85px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-grid-labels { display:grid !important; grid-template-columns:minmax(120px,1.8fr) minmax(56px,.7fr) minmax(76px,.8fr) 1fr 1.1fr calc(var(--edit) + 10px) !important; gap:10px !important; align-items:center !important; padding:8px !important; color:#526a5f !important; font-size:13px !important; background:var(--paper) !important; border-radius:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-grid-labels>:nth-child(n+4) { text-align:right !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=expenses] [class*="FinanceiroPage_rowShell__"]>[class*="FinanceiroPage_manageButton__"] { width:var(--edit) !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-care-bottom { display:flex !important; flex-direction:column !important; justify-content:center !important; align-items:flex-start !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-profile-page .student-quick-notes>div:last-child { padding:9px 10px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-empty span { display:block !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-head { display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:5px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .workout-slot-head>small { order:2 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-dashboard-quick-card>span .desk-only { display:inline !important; margin-left:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-status-card>b { font-size:19px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-status-card strong { font-size:15px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=notebook] .student-finance-month header .desk-only { display:inline !important; margin-left:8px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayActivities__"] button,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayActivities__"] svg,:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarLegend__"] svg { color:var(--accent) !important; fill:currentColor !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayActivities__"] button { background:#fff !important; border-radius:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDayActivities__"] { flex-wrap:wrap !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_activityCalendar__"] { align-content:start !important; grid-template-rows:auto auto 1fr auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarGrid__"] { align-content:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarWeekRow__"] { align-items:stretch !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=performance] [data-summary] [class*="PerformancePage_calendarDay__"] { height:auto !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-student-actions { order:2 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] .calendar-slot-student button.home-workouts-open { order:1 !important }
+@media(max-width:1200px){
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [data-finance-tab=personal] { --edit:180px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] .desk-grid-labels { font-size:12px !important; gap:6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=finance] [class*="MercadoPagoTestPage_balanceSync__"] { flex:1 1 auto !important; max-width:58% !important }
+}
+}

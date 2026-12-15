@@ -1,3 +1,4 @@
+import {monthlyCards} from "../desktop/modalities";
 import {activityGearId,automaticCycling,gearDisplay} from '@/lib/performance-cycling';
 import type {PerformanceGear} from '@/types/performance';
 import RoutineManager from "@/components/routine/RoutineManager";
@@ -378,7 +379,7 @@ function emptyAssessment(): AssessmentForm {
   };
 }
 
-export default function PerformancePage({openActivityId}:{openActivityId?:string|null}) {
+export default function PerformancePage({wideWorkspace=false,openActivityId}:{wideWorkspace?:boolean;openActivityId?:string|null}) {
   const [data, setData] = useState<PerformanceData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -945,16 +946,20 @@ export default function PerformancePage({openActivityId}:{openActivityId?:string
   const selectedWeekCyclingTotals=summarize(selectedWeekCyclingActivities);
   const shortPerformanceDate=(dateKey:string)=>new Date(`${dateKey}T12:00:00`).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
 
+  const wideSummary=wideWorkspace&&tab==="summary";
+  const unavailable=wideSummary&&Boolean(error)&&!data.activities.length;
+  const monthView=wideSummary&&!unavailable?monthlyCards(monthActivities,data.gears):null;
   if (loading) {
     return <section className={styles.loading}>Carregando Performance...</section>;
   }
 
   return (
     <>
-      <header className={`dashboard-topbar ${styles.header}`}>
+      <header data-summary={wideSummary||undefined} className={`dashboard-topbar ${styles.header}`}>
         <div>
           <p className="dashboard-eyebrow">Seu centro de desempenho</p>
           <h1>Performance</h1>
+          {monthView?<strong className="desk-period">{MONTHS[calendarMonth-1]} de {calendarYear} · {monthView.count} atividade{monthView.count===1?"":"s"}</strong>:null}
           <p>Treinos, evolução, avaliações e recordes em um só lugar.</p>
         </div>
         <div className="hero-actions">
@@ -962,10 +967,10 @@ export default function PerformancePage({openActivityId}:{openActivityId?:string
         </div>
       </header>
 
-      <section className={`dashboard-content ${styles.page}`}>
-        {error ? <div className={styles.error}>{error}</div> : null}
+      <section data-summary={wideSummary||undefined} className={`dashboard-content ${styles.page}`}>
+        {error ? <div className={styles.error}>{error}{unavailable?<button className="secondary" onClick={()=>void loadData()}>Tentar novamente</button>:null}</div> : null}
 
-        {tab!=='routine'?<>
+        {tab!=='routine'&&!unavailable?<>
         <div className={styles.hero}>
           <div className={styles.heroCopy}>
             <span className={styles.heroBadge}>DMP PERFORMANCE</span>
@@ -1101,8 +1106,15 @@ export default function PerformancePage({openActivityId}:{openActivityId?:string
           ))}
         </nav>
 
+        {monthView?<section className="desk-sports" aria-label="Modalidades no mês selecionado">
+          {monthView.cards.map((card,i)=><article key={card.title}>
+            <span><DmpActivityIcon type={i===1?"STRENGTH":i===3?"TENNIS":"CYCLING"}/> {card.title}</span>
+            <strong>{card.count} treino{card.count===1?"":"s"}</strong>
+            <small>{card.detail}</small>
+          </article>)}
+        </section>:null}
         {tab === "routine" ? <RoutineManager/> : null}
-        {tab === "summary" ? (
+        {tab === "summary" && !unavailable ? (
           <div className={styles.stack}>
 
 
