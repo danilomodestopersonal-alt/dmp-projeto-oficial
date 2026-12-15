@@ -207,7 +207,7 @@ async function run(){
    await menu('Hoje');await visible('.last52');
    for(const [w,h] of [[320,680],[390,844],[768,1024],[999,675],[1000,675]]){
     await resize(w,h);await delay(180);
-    A.equal(await runJS('!!document.querySelector(".last52")'),w>=1000);await measure('limite');
+    A.equal(await runJS('!!document.querySelector(".last52")'),true);A.equal(await runJS('!!document.querySelector("main[data-m53]")'),w<1000);await measure('limite');
    }
    A.deepEqual(await runJS('window.attempts.filter(([p,m])=>m!=="GET"&&/google|attendance|invoices|payments/.test(p))'),[]);
    capture=true;

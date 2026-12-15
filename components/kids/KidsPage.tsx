@@ -1030,9 +1030,9 @@ const relatedGroup = lessonGroup(next);
                 const slots =
                   item.category === "RED" || item.category === "ORANGE" ? 6 : 4;
                 return (
+                  <div className="m53-group" key={item.id}>
                   <button
                     className={styles.classCard}
-                    key={item.id}
                     onClick={() => openClass(item.id)}
                   >
                     <CategoryDot category={item.category} />
@@ -1042,14 +1042,16 @@ const relatedGroup = lessonGroup(next);
                         {enrolled}/{slots} alunos ·{" "}
                         {Math.max(0, slots - enrolled)} vagas disponíveis
                       </small>
-                      <small className={styles.classCardStudents}>
-                        {activeStudents.length
-                          ? <><span>Alunos:</span> {activeStudents.map(student=>student.name).join(", ")}</>
-                          : "Nenhum aluno ativo"}
-                      </small>
                     </span>
                     <b>Abrir</b>
                   </button>
+                  <details><summary>Alunos da turma ({enrolled})</summary>
+                      <small className={styles.classCardStudents}>
+                        {activeStudents.length
+                          ? <>{activeStudents.map(student=>student.name).join(", ")}</>
+                          : "Nenhum aluno ativo"}
+                      </small>
+                  </details></div>
                 );
               })}
           </div>
@@ -1205,6 +1207,7 @@ const relatedGroup = lessonGroup(next);
       ) : null}
       {studentId ? (
         <StudentEditor
+          phone={!wide52}
           studentId={studentId}
           data={data}
           classes={classes}
@@ -2467,6 +2470,7 @@ function ClassEditor({
 }
 
 function StudentEditor({
+  phone,
   studentId,
   data,
   classes,
@@ -2477,6 +2481,7 @@ function StudentEditor({
   onOpenClass,
   onSave,
 }: {
+  phone?: boolean;
   studentId: string;
   data: KidsData;
   classes: KidsClass[];
@@ -2633,28 +2638,9 @@ function StudentEditor({
   function printStudentReport() {
     printReport(buildReport({ ...data, classes: draft }, "student", studentId));
   }
-  return (
-    <div className={styles.modalBackdrop}>
-      <section className={styles.modal}>
-        <div className={styles.modalHead}>
-          <div>
-            <span className={styles.categoryDots}>
-              {memberships.map((group) => (
-                <CategoryDot key={group.id} category={group.category} />
-              ))}
-            </span>
-            <h2>Dados da criança</h2>
-            <p>
-              {memberships.length} turma{memberships.length === 1 ? "" : "s"} ·{" "}
-              {present} presenças · {absent} faltas
-            </p>
-            <button onClick={printStudentReport}>
-              🖨️ Baixar relatório PDF
-            </button>
-          </div>
-          <button onClick={onClose}>×</button>
-        </div>
+  const fields=(<>
         <div className={styles.formGrid}>
+          {phone&&<h3>Identificação</h3>}
           <label>
             Nome da criança
             <input
@@ -2691,6 +2677,7 @@ function StudentEditor({
             </select>
             <small>Ao inativar, a criança sai de todas as turmas e chamadas futuras, sem apagar o histórico.</small>
           </label>
+          {phone&&<h3>Responsáveis</h3>}
           <label>
             Nome do pai
             <input
@@ -2761,6 +2748,7 @@ function StudentEditor({
               </span>
             );})() : null}
           </label>
+          {phone&&<h3>Mensalidade</h3>}
           <label>
             Valor mensal
             <input
@@ -2949,6 +2937,29 @@ function StudentEditor({
             </button>
           </div>
         ) : null}
+  </>);
+  return (
+    <div className={styles.modalBackdrop}>
+      <section className={styles.modal}>
+        <div className={styles.modalHead}>
+          <div>
+            <span className={styles.categoryDots}>
+              {memberships.map((group) => (
+                <CategoryDot key={group.id} category={group.category} />
+              ))}
+            </span>
+            <h2>Dados da criança</h2>
+            <p>
+              {memberships.length} turma{memberships.length === 1 ? "" : "s"} ·{" "}
+              {present} presenças · {absent} faltas
+            </p>
+            <button onClick={printStudentReport}>
+              🖨️ Baixar relatório PDF
+            </button>
+          </div>
+          <button onClick={onClose}>×</button>
+        </div>
+        {phone?<div className="m53-childbody">{fields}</div>:fields}
         <div className={styles.modalActions}>
           <button onClick={onClose}>Cancelar</button>
           <button className={styles.primary} onClick={save}>

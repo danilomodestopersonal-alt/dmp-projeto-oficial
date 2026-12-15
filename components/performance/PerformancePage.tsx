@@ -515,7 +515,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   const calendarYear = performanceCalendar.year;
   const calendarMonth = performanceCalendar.month;
   const calendarMonthKey = `${calendarYear}-${String(calendarMonth).padStart(2, "0")}`;
-  const wideSummary=wideWorkspace&&tab==="summary";
+  const wideSummary=tab==="summary";
   const sportLabels={...ACTIVITY_LABELS,SPINNING:"Spinning",UNRESOLVED:"Bike a confirmar"};
   const sportKeys=Object.keys(wideSummary?sportLabels:ACTIVITY_LABELS) as SummarySport[];
   const sportOf=(activity:PerformanceActivity)=>wideSummary?summarySport(activity,data.gears):activity.type;
@@ -558,8 +558,8 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   const monthActivities = calendarActivities;
 
   const yearActivities = useMemo(
-    () => summaryRows.filter(a => a.date.startsWith(`${wideSummary?calendarYear:currentYear}-`)),
-    [summaryRows, calendarYear, currentYear, wideSummary]
+    () => summaryRows.filter(a => a.date.startsWith(`${wideWorkspace&&wideSummary?calendarYear:currentYear}-`)),
+    [summaryRows, calendarYear, currentYear, wideSummary, wideWorkspace]
   );
 
   const monthTotals = useMemo(() => summarize(monthActivities), [monthActivities]);
@@ -1134,7 +1134,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
               <Metric label="Distância no mês" value={`${fmtNumber(monthTotals.distance, 1)} km`} detail={`${fmtNumber(yearTotals.distance, 1)} km no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="↗" />
               <Metric label="Tempo no mês" value={fmtHours(monthTotals.minutes)} detail={`${fmtHours(yearTotals.minutes)} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="◷" />
               <Metric label="Altimetria no mês" value={`${fmtNumber(monthTotals.elevation)} m`} detail={`${fmtNumber(yearTotals.elevation)} m no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="△" />
-              <Metric label={wideSummary?"Treinos no ano":"Treinos no mês"} value={String(wideSummary?yearTotals.count:monthTotals.count)} detail={wideSummary?"Em "+calendarYear:`${yearTotals.count} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="✓" />
+              <Metric label={wideWorkspace&&wideSummary?"Treinos no ano":"Treinos no mês"} value={String(wideWorkspace&&wideSummary?yearTotals.count:monthTotals.count)} detail={wideWorkspace&&wideSummary?"Em "+calendarYear:`${yearTotals.count} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="✓" />
             </div>
 
             <PerformanceSummaryInsights activities={data.activities} selectedMonth={calendarMonthKey} today={`${currentYear}-${String(currentMonth).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`} goals={activeGoals} onConfigureGoal={openNewGoal} onEditGoal={openEditGoal} onOpen={setDetailActivity}/>
@@ -1147,7 +1147,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                   <div><span className={styles.kicker}>ÚLTIMAS ATIVIDADES</span><h2>Histórico recente</h2></div>
                   <button className="secondary" onClick={() => setTab("activities")}>Ver histórico</button>
                 </div>
-                {data.activities.length ? data.activities.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(activity => <ActivityRow key={activity.id} activity={activity} compact onClick={() => setDetailActivity(activity)} />) : <Empty text="Nenhuma atividade registrada ainda." action="Registrar" onClick={openNewActivity} />}
+                {data.activities.length ? data.activities.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(activity => <ActivityRow sport={wideWorkspace?undefined:summarySport(activity,data.gears)} key={activity.id} activity={activity} compact onClick={() => setDetailActivity(activity)} />) : <Empty text="Nenhuma atividade registrada ainda." action="Registrar" onClick={openNewActivity} />}
               </section>
 
               <section className={styles.panel}>
@@ -1181,7 +1181,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
             <div className={styles.list}>
               {filteredActivities.length ? filteredActivities.map(activity => (
                 <div className={styles.editableRow} key={activity.id}>
-                  <ActivityRow activity={activity} onClick={() => setDetailActivity(activity)} />
+                  <ActivityRow sport={wideWorkspace?undefined:summarySport(activity,data.gears)} activity={activity} onClick={() => setDetailActivity(activity)} />
                   <div className={styles.rowActions}><button className="secondary" onClick={() => openEditActivity(activity)}>Editar</button><button className={styles.dangerButton} onClick={() => void deleteActivity(activity.id)}>Excluir</button></div>
                 </div>
               )) : <Empty text="Nenhuma atividade encontrada com estes filtros." action="Registrar atividade" onClick={openNewActivity} />}
@@ -1274,7 +1274,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
       {consultMonth?<ModalShell title={`Atividades de ${consultMonth.split("-").reverse().join("/")}`} eyebrow="ORIGEM DOS INDICADORES" onClose={()=>setConsultMonth(null)}>
         <p>As mesmas atividades usadas nos totais de distância, tempo, altimetria e treinos deste mês.</p>
-        {data.activities.filter(activity=>activity.date.startsWith(consultMonth)).sort((a,b)=>b.date.localeCompare(a.date)).map(activity=><ActivityRow key={activity.id} activity={activity} onClick={()=>{setConsultMonth(null);setDetailActivity(activity);}}/>)}
+        {data.activities.filter(activity=>activity.date.startsWith(consultMonth)).sort((a,b)=>b.date.localeCompare(a.date)).map(activity=><ActivityRow sport={wideWorkspace?undefined:summarySport(activity,data.gears)} key={activity.id} activity={activity} onClick={()=>{setConsultMonth(null);setDetailActivity(activity);}}/>)}
         {!data.activities.some(activity=>activity.date.startsWith(consultMonth))?<p>Nenhuma atividade registrada neste mês.</p>:null}
       </ModalShell>:null}
       {modal === "activity" ? (
@@ -1388,8 +1388,8 @@ function formatMetric(value:number,metric:PerformanceGoalMetric) {
   return `${fmtNumber(value)} treino${value === 1 ? "" : "s"}`;
 }
 
-function ActivityRow({activity,compact=false,onClick}:{activity:PerformanceActivity;compact?:boolean;onClick?:()=>void}) {
-  return <div className={`${styles.activityRow} ${compact ? styles.activityCompact : ""}`} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick} onKeyDown={event => { if (onClick && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onClick(); } }}><div className={styles.activityIcon}><DmpActivityIcon type={activity.type} /></div><div className={styles.activityMain}><strong>{activity.title}</strong><span>{fmtDate(activity.date)} · {ACTIVITY_LABELS[activity.type]}{activity.type === "CYCLING" ? " · " + cyclingKindLabel(activity.cyclingKind) : ""}{activity.type === "STRENGTH" && activity.strengthSystem ? " · " + strengthSystemLabel(activity.strengthSystem) : ""}{activity.source === "STRAVA" ? " · Strava" : ""}</span></div><div className={styles.activityMetrics}>{activity.type === "STRENGTH" && activity.strengthExercises?.length ? <span><strong>{activity.strengthExercises.length}</strong> exercício{activity.strengthExercises.length === 1 ? "" : "s"}</span> : null}{activity.type === "TENNIS" ? <span><strong>{activity.tennisKind === "MATCH" ? "Partida" : "Treino"}</strong>{activity.tennisOpponent ? `vs. ${activity.tennisOpponent}` : ""}</span> : null}{activity.distanceKm ? <span><strong>{fmtNumber(activity.distanceKm,1)}</strong> km</span> : null}{activity.durationMinutes ? <span><strong>{fmtHours(activity.durationMinutes)}</strong></span> : null}{activity.averageSpeedKmh ? <span><strong>{fmtNumber(activity.averageSpeedKmh,1)}</strong> km/h</span> : null}{activity.elevationMeters ? <span><strong>{fmtNumber(activity.elevationMeters)}</strong> m ↑</span> : null}</div></div>;
+function ActivityRow({activity,compact=false,onClick,sport}:{activity:PerformanceActivity;sport?:SummarySport;compact?:boolean;onClick?:()=>void}) {
+  return <div className={`${styles.activityRow} ${compact ? styles.activityCompact : ""}`} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick} onKeyDown={event => { if (onClick && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onClick(); } }}><div className={styles.activityIcon}><DmpActivityIcon type={sport??activity.type} /></div><div className={styles.activityMain}><strong>{activity.title}</strong><span>{fmtDate(activity.date)} · {sport==="SPINNING"?"Spinning":ACTIVITY_LABELS[activity.type]}{sport!=="SPINNING"&&activity.type === "CYCLING" ? " · " + cyclingKindLabel(activity.cyclingKind) : ""}{activity.type === "STRENGTH" && activity.strengthSystem ? " · " + strengthSystemLabel(activity.strengthSystem) : ""}{activity.source === "STRAVA" ? " · Strava" : ""}</span></div><div className={styles.activityMetrics}>{activity.type === "STRENGTH" && activity.strengthExercises?.length ? <span><strong>{activity.strengthExercises.length}</strong> exercício{activity.strengthExercises.length === 1 ? "" : "s"}</span> : null}{activity.type === "TENNIS" ? <span><strong>{activity.tennisKind === "MATCH" ? "Partida" : "Treino"}</strong>{activity.tennisOpponent ? `vs. ${activity.tennisOpponent}` : ""}</span> : null}{activity.distanceKm ? <span><strong>{fmtNumber(activity.distanceKm,1)}</strong> km</span> : null}{activity.durationMinutes ? <span><strong>{fmtHours(activity.durationMinutes)}</strong></span> : null}{activity.averageSpeedKmh ? <span><strong>{fmtNumber(activity.averageSpeedKmh,1)}</strong> km/h</span> : null}{activity.elevationMeters ? <span><strong>{fmtNumber(activity.elevationMeters)}</strong> m ↑</span> : null}</div></div>;
 }
 
 function AssessmentSummary({item}:{item:PerformanceAssessment}) {

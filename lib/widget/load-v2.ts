@@ -1,3 +1,4 @@
+import {withWorkoutCards} from "./workout-card";
 import {pool} from "@/lib/db";
 import {decryptGoogle} from "./devices";
 import {dailyGoogle} from "./google-source";
@@ -19,5 +20,8 @@ export async function loadWidgetV2(device:{google_cipher:string},now=new Date(),
  const projected=[],attendanceDiagnostics=[];for(let day=monthStart;day<=end;day=nextDay(day)){const part=widgetAgendaProjection(students,google,kids,day);projected.push(...part.items);attendanceDiagnostics.push(...part.diagnostics);}
  const tasks=widgetCommitments(notes.items.filter(n=>n.dueDate>=monthStart&&n.dueDate<=end)),items=mergeAgendaMirrors(projected,tasks,google).filter(e=>e.date>=date&&e.date<=dates[6]).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||"00:00").localeCompare(b.start||"00:00")||a.id.localeCompare(b.id));
  const eventDates=Array.from(new Set([...projected,...tasks].map(e=>e.date))).sort();
- return {today:{...widgetV2(students,google,kids,Array.isArray(activities)?activities:[],notes.items.filter(n=>n.dueDate===date),now),upcomingCommitments:widgetCommitments(notes.items).map(e=>({...e,time:e.start})),commitmentsStatus:notes.status,eventDates},agenda:{date,days:7,updatedAt:now.toISOString(),items,attendanceDiagnostics,commitmentsStatus:notes.status}};
+ const records=Array.isArray(activities)?activities:[];
+ const gears=q.rows.find(x=>x.id==="performance_v1")?.payload?.gears;
+ const snapshot=widgetV2(students,google,kids,records,notes.items.filter(n=>n.dueDate===date),now);
+ return {today:{...withWorkoutCards(snapshot,records,Array.isArray(gears)?gears:[]),upcomingCommitments:widgetCommitments(notes.items).map(e=>({...e,time:e.start})),commitmentsStatus:notes.status,eventDates},agenda:{date,days:7,updatedAt:now.toISOString(),items,attendanceDiagnostics,commitmentsStatus:notes.status}};
 }
