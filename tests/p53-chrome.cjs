@@ -38,19 +38,7 @@ async function run(){
  });
  async function shutdown(){
   closing=true;
-  if(!exited&&!launchError)try{await send('Browser.close',{},undefined,2500)}catch(e){log('Fechamento: '+e.message+'\n')}
-  const until=Date.now()+2500;while(!exited&&!launchError&&Date.now()<until)await delay(50);
-  if(!exited&&!launchError&&child.pid){
-   if(process.platform==='win32'){
-    const k=cp.spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',windowsHide:true});
-    await new Promise(resolve=>{const t=setTimeout(()=>{k.kill();resolve()},5000);const done=()=>{clearTimeout(t);resolve()};k.once('error',done);k.once('exit',done)});
-   }else child.kill('SIGTERM');
-   const stop=Date.now()+2000;while(!exited&&Date.now()<stop)await delay(50);
-   if(!exited){child.kill('SIGKILL');await delay(200)}
-  }
-  rejectPending(Error('Captura encerrada'));for(const pipe of child.stdio)pipe?.destroy?.();child.unref();
-  if(exited||launchError){try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:4,retryDelay:200})}catch{log('Perfil temporario preservado: '+profile+'\n')}}
-  else throw Error('Chrome temporario nao confirmou encerramento; perfil preservado: '+profile);
+  await require('./p55-close.cjs')({child,send,delay,log,profile,out,rejectPending,getError:()=>launchError,hasExited:()=>exited});
  }
  let capture;
  async function respond({requestId,request},session){
@@ -130,8 +118,18 @@ async function run(){
     const main=document.querySelector('main');
     const visible=[...main.querySelectorAll('*')].filter(e=>e instanceof HTMLElement&&e.offsetWidth&&e.offsetHeight&&!e.closest('[aria-hidden=true], details:not([open])>*:not(summary),option,svg,.mini-month,.sheet52 thead,[class*="FinanceiroPage_reportTable__"] thead'));
     const label=e=>e.localName+'.'+String(e.className).replace(/__\w{5}/g,'').slice(0,46)+' '+e.textContent.slice(0,17)+' '+e.clientWidth+'/'+e.scrollWidth;
-    const beyond=visible.filter(e=>e.getBoundingClientRect().right>d.clientWidth+1||e.getBoundingClientRect().left< -1).map(label);
-    const clip=visible.filter(e=>e.clientWidth>0&&e.scrollWidth>e.clientWidth+3&&e.tagName!=='INPUT'&&e.tagName!=='SELECT'&&e.tagName!=='TEXTAREA'&&!e.className.includes('srOnly')).map(label);
+    // Only the week's internal grid may pan. Validate all descendants against its scrollable bounds.
+    const week=main.querySelector('.week55 .m53-week');
+    if(week && (!['auto','scroll'].includes(getComputedStyle(week).overflowX)||week.scrollWidth<=week.clientWidth))throw Error('Semana sem rolagem');
+    const outside=e=>{
+      if(week && e!==week && week.contains(e)){
+        const r=e.getBoundingClientRect(),origin=week.getBoundingClientRect().left-week.scrollLeft;
+        return r.left<origin-1 || r.right>origin+week.scrollWidth+1;
+      }
+      return e.getBoundingClientRect().right>d.clientWidth+1||e.getBoundingClientRect().left< -1;
+    };
+    const beyond=visible.filter(outside).map(label);
+    const clip=visible.filter(e=>e!==week&&e.clientWidth>0&&e.scrollWidth>e.clientWidth+3&&e.tagName!=='INPUT'&&e.tagName!=='SELECT'&&e.tagName!=='TEXTAREA'&&!e.className.includes('srOnly')).map(label);
     const scroller=document.querySelector('.m53-childbody');
     const footer=scroller?.nextElementSibling;
     const safeFooter=!!scroller && scroller.clientHeight>0 && scroller.getBoundingClientRect().bottom<=footer.getBoundingClientRect().top+1 && footer.getBoundingClientRect().bottom<=innerHeight+1;

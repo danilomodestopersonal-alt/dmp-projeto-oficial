@@ -98,9 +98,10 @@ const ACTIVITY_ICONS: Record<PerformanceActivityType, string> = {
 
 function DmpActivityIcon({type}:{type:SummarySport}) {
   if(type==="UNRESOLVED")return <b aria-hidden="true">?</b>;
-  if(type==="SPINNING")return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#92521d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="16.5" cy="15" r="4.5"/><circle cx="8" cy="15" r="2"/>
-    <path d="M3 20h18M4 20l4-5 8-7M3 6h6M6 6l2 9m7-4 3-8h3M14 5h3M8 15l-2-2"/>
+  if(type==="SPINNING")return <svg className="spin55" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 21h20M4 21l4-6-2-9M3 6h6M7 10l9-3 1 4M16 7l-1-4h3l3-1"/>
+    <circle cx="17" cy="15" r="4.5"/>
+    <path d="M13 15H8l-2-2H4m4 2 2 3h1M19 19l1 2"/>
   </svg>;
   if(type === "STRENGTH") {
     return <svg className={styles.dmpDumbbellIcon} viewBox="0 0 36 24" aria-hidden="true" focusable="false">

@@ -38,19 +38,7 @@ async function run(){
  });
  async function shutdown(){
   closing=true;
-  if(!exited&&!launchError)try{await send('Browser.close',{},undefined,2500)}catch(e){log('Fechamento: '+e.message+'\n')}
-  const until=Date.now()+2500;while(!exited&&!launchError&&Date.now()<until)await delay(50);
-  if(!exited&&!launchError&&child.pid){
-   if(process.platform==='win32'){
-    const k=cp.spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',windowsHide:true});
-    await new Promise(resolve=>{const t=setTimeout(()=>{k.kill();resolve()},5000);const done=()=>{clearTimeout(t);resolve()};k.once('error',done);k.once('exit',done)});
-   }else child.kill('SIGTERM');
-   const stop=Date.now()+2000;while(!exited&&Date.now()<stop)await delay(50);
-   if(!exited){child.kill('SIGKILL');await delay(200)}
-  }
-  rejectPending(Error('Captura encerrada'));for(const pipe of child.stdio)pipe?.destroy?.();child.unref();
-  if(exited||launchError){try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:4,retryDelay:200})}catch{log('Perfil temporario preservado: '+profile+'\n')}}
-  else throw Error('Chrome temporario nao confirmou encerramento; perfil preservado: '+profile);
+  await require('./p55-close.cjs')({child,send,delay,log,profile,out,rejectPending,getError:()=>launchError,hasExited:()=>exited});
  }
  let capture;
  async function respond({requestId,request},session){
