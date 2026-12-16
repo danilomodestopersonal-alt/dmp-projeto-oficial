@@ -1,0 +1,152 @@
+/* Match the existing desktop layer. No changes to touch layouts, calendar cells or rail entries. */
+@layer dmpDesktop52 {
+@media screen and (min-width:1000px) {
+  main[data-desk=today] .today-heading>div:first-child:has(.date58) {flex:0 0 auto!important}
+  main[data-desk=today] .today-heading h1.date58 {
+    display:flex!important;align-items:center!important;gap:9px;color:#103e33!important;
+    font-size:clamp(16px,1.22vw,20px)!important;letter-spacing:-.025em!important
+  }
+  .date58 strong {font-weight:800!important;line-height:1.15!important}
+  .date58 small {display:block;margin-top:3px;color:#5a736a;font-size:.83em;font-weight:550;letter-spacing:0}
+  main[data-desk=today] .today-heading h1 .stamp58,main[data-desk=today] .home-card-title-toggle .stamp58 {
+    --deep58:#104539;
+    display:grid!important;grid-template-rows:16px 1fr!important;
+    overflow:hidden!important;flex:none!important;align-items:stretch!important;
+    background:white!important;border-radius:9px!important;box-shadow:inset 0 0 0 1px #9db5ac;
+    width:43px!important;height:45px!important;text-align:center!important;margin:0!important;padding:0!important
+  }
+  main[data-desk=today] .stamp58 :is(b,em) {
+    display:grid!important;place-items:center!important;
+    letter-spacing:0!important;line-height:1!important;font-weight:800!important;font-style:normal!important
+  }
+  main[data-desk=today] .stamp58 b {color:white!important;background:var(--deep58)!important;font-size:11px!important}
+  main[data-desk=today] .stamp58 em {color:var(--deep58)!important;font-size:21px!important}
+  main[data-desk=today] .home-card-title-toggle .stamp58.period58 {
+    width:40px!important;height:40px!important;box-shadow:none;background:#eafaC1!important;
+    grid-template-rows:18px 1fr!important
+  }
+  main[data-desk=today] .period58 em {font-size:13px!important}
+  @container topline (max-width:820px) {
+    main[data-desk=today] .today-heading h1.date58 {gap:5px;font-size:14px!important}
+    main[data-desk=today] .today-heading h1.date58 .stamp58 {width:36px!important;height:40px!important}
+  }
+  @container topline (max-width:700px) or ((min-width:785.01px) and (max-width:828px)) {
+    main[data-desk=today] .today-heading h1.date58 {
+      max-width:clamp(100px,calc(100cqi - 524px),114px)!important;white-space:normal!important;gap:4px!important
+    }
+    main[data-desk=today] .today-heading h1.date58 strong {
+      white-space:normal!important;overflow-wrap:normal!important;line-height:1.04!important;font-size:13px!important;text-align:left
+    }
+    .date58 small {margin-top:2px}
+  }
+  /* Preserve the original 25px title row when the cards are stacked. */
+  main[data-desk=today] :is(.agendaTitle52,.home-card-title-toggle) {
+    display:inline-flex!important;align-items:center!important;gap:8px!important;color:#123f34!important
+  }
+  main[data-desk=today] .glyph58,main[data-desk=today] .title58 svg {
+    display:grid!important;place-items:center!important;flex:none!important;
+    background:#effbd7!important;border-radius:8px;color:#115641!important;width:31px!important;height:31px!important
+  }
+  main[data-desk=today] .glyph58 svg {width:20px!important;height:20px!important}
+  @container centre (max-width:1070px) {
+    main[data-desk=today] .home-card-title-toggle .glyph58 {width:25px!important;height:25px!important;border-radius:7px}
+    main[data-desk=today] .home-card-title-toggle .glyph58 svg {width:17px!important;height:17px!important}
+    main[data-desk=today] .home-card-title-toggle .stamp58.period58 {
+      height:32px!important;width:36px!important;grid-template-rows:15px 1fr!important;
+      margin-block:-4px!important;border-radius:7px!important
+    }
+    main[data-desk=today] .period58 b {font-size:10px!important}
+    main[data-desk=today] .period58 em {font-size:12px!important}
+  }
+  main[data-desk=today] .calendar-today-panel>.panel-head>div:has(.agendaTitle52) {
+    width:100%!important;min-height:33px!important;display:flex!important;align-items:center!important;justify-content:space-between!important
+  }
+  main[data-desk=today] .calendar-today-panel>.panel-head h2:has(.agendaTitle52) {margin:0!important;display:flex!important;align-items:center!important}
+  main[data-desk=today] .calendar-auto-sync.updated58 {
+    display:flex!important;align-items:center!important;gap:6px!important;
+    font-weight:500!important;color:#48665d!important;white-space:nowrap!important
+  }
+  .updated58 svg {width:15px;height:15px}
+  /* The inline version remains the fallback for 4+ classes or a narrow centre pane. */
+  .title58,.group58 {display:none!important}
+  @container centre (min-width:860px) {
+    main[data-desk=today] .today-summary-card .today-kids-inline[data-list58] {
+      display:grid!important;grid-template-columns:auto auto!important;grid-auto-flow:row!important;
+      align-items:center!important;justify-content:center!important;align-content:center!important;
+      gap:4px 10px!important;white-space:nowrap!important;
+      flex:0 0 auto!important;max-width:none!important;max-height:none!important;
+      margin:0!important;padding:0!important;border:0!important;overflow:visible!important
+    }
+    main[data-desk=today] .today-kids-inline[data-list58]::before {content:none!important}
+    main[data-desk=today] .today-kids-inline[data-list58="3"] {grid-template-rows:repeat(3,22px)!important}
+    main[data-desk=today] .today-kids-inline[data-list58="2"] {grid-template-rows:repeat(2,22px)!important}
+    main[data-desk=today] .today-kids-inline[data-list58] .title58 {
+      display:grid!important;place-items:center!important;grid-column:1;grid-row:1/-1;
+      gap:4px;min-height:66px;align-content:center;height:100%;
+      font-weight:750!important;line-height:1.06!important;font-size:14px!important;text-align:center;
+      color:#123d32!important;padding-right:10px!important;border-right:1px solid #cbded2
+    }
+    main[data-desk=today] .title58 svg {width:25px!important;height:25px!important;padding:3px;background:#e8fac2!important}
+    main[data-desk=today] .today-kids-inline[data-list58] .today-kids-inline-row {
+      grid-column:2;display:flex!important;gap:6px!important;line-height:1!important;
+      font-size:13px!important;white-space:nowrap!important;min-height:22px!important;align-items:center!important
+    }
+    main[data-desk=today] .today-kids-inline[data-list58] .today-kids-inline-row b {
+      order:-1!important;font-variant-numeric:tabular-nums;background:#ecf5df!important;
+      color:#133f33!important;font-size:13px!important;line-height:21px!important;
+      min-width:51px;text-align:center;border-radius:6px
+    }
+    main[data-desk=today] [data-list58] .group58 {
+      display:inline!important;font-size:13px!important;font-weight:600!important;color:#193d32!important
+    }
+    main[data-desk=today] [data-list58] .kids-category-dot {width:9px!important;height:9px!important;flex:none!important}
+  }
+  @container centre (min-width:860px) and (max-width:1070px) {
+    main[data-desk=today] .today-summary-card .today-kids-inline[data-list58] {grid-row:1/3!important}
+    main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div:has([data-list58]) .highlight-lines {
+      grid-column:1/3!important
+    }
+    @media (min-width:1351px) {
+      main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div:has([data-list58]) .highlight-lines {
+        grid-template-columns:repeat(4,minmax(0,1fr)) max(180px,calc((100cqi - 50px)*1.55/5.55))!important
+      }
+    }
+  }
+  /* Keep the P54 workout track at its previous size. Its width depends on
+     the pane, the title, gaps and the space used by the original Kids chips. */
+  @container centre (min-width:1070.01px) and (max-width:1160px) {
+    main[data-desk=today] .home-main-content .today-highlight-grid .month-closing-today-card:has(.period58) .highlight-lines {
+      grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,minmax(145px,1fr))!important
+    }
+  }
+  @container centre (min-width:1070.01px) {
+    main[data-desk=today] .today-summary-card>div:has(.today-kids-inline) .highlight-lines {--prior58:152px}
+    main[data-desk=today] .today-summary-card>div:has([data-list58="1"]) .highlight-lines {--prior58:76px}
+    main[data-desk=today] .today-summary-card>div:has([data-list58="2"]) .highlight-lines {--prior58:120px}
+    main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card:has(.glyph58)>div .highlight-lines {
+      grid-template-columns:repeat(4,minmax(0,1fr)) max(180px,calc((100cqi - 229px - var(--prior58,0px))*1.55/5.55))!important
+    }
+  }
+  @container centre (max-width:949px) or ((min-width:1071px) and (max-width:1190px)) {
+    main[data-desk=today] .group58>span {display:none!important}
+  }
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day:has(>.agenda-rail-encaixe) {
+    background:#17483b!important;border-radius:8px!important;padding-inline:4px!important;color:white!important;
+    grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr)!important
+  }
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day:has(>.agenda-rail-encaixe)>:is(span,strong) {
+    color:white!important;display:inline-flex!important;align-items:center!important;gap:5px!important;line-height:1.1!important
+  }
+  main[data-desk=today] .agenda-rail-day>span svg {display:block!important;width:17px;height:17px;color:#d5f779;flex:none}
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day .agenda-rail-encaixe {
+    color:#103b30!important;background:#d4f577!important;border-radius:18px!important;padding-inline:7px!important
+  }
+  main[data-desk=today] .desktop-agenda-rail .agenda-rail-day .agenda-rail-encaixe:hover {background:#e4ff98!important}
+  main[data-desk=today] .mini-month-nav strong.caption58 {
+    color:#113f33!important;font-weight:800!important;white-space:nowrap!important;
+    text-transform:none!important;font-size:15px!important;line-height:16px!important
+  }
+  main[data-desk=today] .caption58 span {color:#719520!important;font-weight:800!important}
+  main[data-desk=today] .caption58 em {color:#5b7369!important;font-weight:500!important;font-style:normal!important}
+}
+}
