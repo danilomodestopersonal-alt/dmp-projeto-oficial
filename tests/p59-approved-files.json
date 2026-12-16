@@ -1,0 +1,33 @@
+{
+  "base": "14501a3f8ccc0a483abf398feb1cddcb25642685",
+  "files": {
+    "app/app/widget/page.tsx": {
+      "before": "eda9a33048e077aabfaeec1daf612fa33f649510e3f7ae4745b0dbe2a4fe96cb",
+      "after": "8015a4bef5e1de07478165b7bf565c8bd0a04f0dcd1cf63dfa19b48d2bd1a781"
+    },
+    "components/kids/KidsImage59.module.css": {
+      "before": null,
+      "after": "a2b8876f6c90f55253384167b40e90cb99f888fd9a70565c351a59282fde6524"
+    },
+    "components/kids/KidsImage59.tsx": {
+      "before": null,
+      "after": "5c3d0080881740936b828c6797394f1cc2b697b314136075da6ac147d913b475"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "3c8950e1a640e62286ce29bf8ca986d554f75f6d7d51e38ceafa70c658534f96",
+      "after": "93698df75a9be296483b057798e27343f13f609bdf330a27be6ef5f201389d89"
+    },
+    "lib/kids/png59.ts": {
+      "before": null,
+      "after": "27de8dc127d0b028bced20bb9ba731f7c0ea38390f7c5a6f6ac23561215aae83"
+    },
+    "lib/widget/load-v2.ts": {
+      "before": "4df343817bd9ad9b433489e1873c6c9afda537650e878e50499cf775b0680089",
+      "after": "cb85de17f9e10390f9443c1b72cb9a46c196699610a8d6a806bec47b5886a7e2"
+    },
+    "lib/widget/review59.ts": {
+      "before": null,
+      "after": "10afb35ef82d95bbbe090f84f89c5a18782ce44410b1c96bfe73a95610486b59"
+    }
+  }
+}

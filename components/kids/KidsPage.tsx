@@ -1,4 +1,6 @@
 "use client";
+import KidsImage59 from "./KidsImage59";
+import png59 from "./KidsImage59.module.css";
 import Kids52,{KidsPreview52} from "../desktop/Kids52";
 import {useWideWorkspace} from "../desktop/Workspace";
 import {BackButton} from "../navigation/PageNavigation";
@@ -3007,6 +3009,10 @@ function Reports({
   const report = kind==="financial"
     ? buildKidsFinancialReport(data,financeData)
     : buildReport(data,kind,selected);
+  const individual=kind==="student"&&report.layout==="kids-student"&&options.some(([id])=>id===selected);
+  const contacts=individual?data.classes.flatMap(g=>g.students.filter(s=>s.id===selected&&s.active).flatMap(s=>[
+    {label:s.motherName||"Mãe",phone:s.motherPhone},{label:s.fatherName||"Pai",phone:s.fatherPhone}
+  ].filter((c,i)=>c.phone||(i?s.fatherName:s.motherName)))).filter((c,i,a)=>i===a.findIndex(x=>x.label===c.label&&x.phone===c.phone)):[];
   function print() {
     printReport(report);
   }
@@ -3023,7 +3029,7 @@ function Reports({
           <p>Relatórios profissionais com a identidade CT DS Tennis.</p>
         </div>
       </div>
-      <div className={styles.reportToolbar}>
+      <div className={individual?styles.reportToolbar+" "+png59.actions:styles.reportToolbar}>
         <select
           value={kind}
           onChange={(event) => {
@@ -3049,6 +3055,7 @@ function Reports({
         <button className={styles.primary} onClick={() => void share()}>
           Compartilhar
         </button>
+        {individual?<KidsImage59 key={JSON.stringify([selected,report.subtitle,report.title,report.body,contacts])} title={report.title} period={report.subtitle} contacts={contacts} html={kidsStudentReportDocument(report,typeof window==="undefined"?"":location.origin)}/>:null}
       </div>
       {desktop?<div className="ksplit52 print"><article className={styles.report}><h2>{report.title}</h2><p>{report.subtitle}</p><div dangerouslySetInnerHTML={{__html:report.body}}/></article><KidsPreview52 html={reportHtml(report)}/></div>:<article className={styles.report}>
         <img src="/logo-ctds.png" alt="CT DS Tennis" />

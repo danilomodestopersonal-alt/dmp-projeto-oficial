@@ -1,3 +1,4 @@
+import {reviewDay} from "./review59";
 import {withWorkoutCards} from "./workout-card";
 import {pool} from "@/lib/db";
 import {decryptGoogle} from "./devices";
@@ -23,5 +24,8 @@ export async function loadWidgetV2(device:{google_cipher:string},now=new Date(),
  const records=Array.isArray(activities)?activities:[];
  const gears=q.rows.find(x=>x.id==="performance_v1")?.payload?.gears;
  const snapshot=widgetV2(students,google,kids,records,notes.items.filter(n=>n.dueDate===date),now);
- return {today:{...withWorkoutCards(snapshot,records,Array.isArray(gears)?gears:[]),upcomingCommitments:widgetCommitments(notes.items).map(e=>({...e,time:e.start})),commitmentsStatus:notes.status,eventDates},agenda:{date,days:7,updatedAt:now.toISOString(),items,attendanceDiagnostics,commitmentsStatus:notes.status}};
+ // Only timestamps leave this projection. Never include extra names or session data.
+ const review=reviewDay(students,google,date);
+ const reviewAfter=review.lists.remaining.length===snapshot.remaining?[...review.ends.values()]:[];
+ return {today:{reviewAfter,...withWorkoutCards(snapshot,records,Array.isArray(gears)?gears:[]),upcomingCommitments:widgetCommitments(notes.items).map(e=>({...e,time:e.start})),commitmentsStatus:notes.status,eventDates},agenda:{date,days:7,updatedAt:now.toISOString(),items,attendanceDiagnostics,commitmentsStatus:notes.status}};
 }
