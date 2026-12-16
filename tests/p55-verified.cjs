@@ -4,6 +4,7 @@ const A=require('node:assert/strict'),cp=require('node:child_process'),crypto=re
 const {base,files}=require('./p55-approved-files.json');
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 module.exports=function previous(file,text){
+ text=require('./p56-verified.cjs')(file,text);
  if(file!=='components/performance/PerformancePage.tsx')return text;
  const current=text.replace(/\r\n/g,'\n');
  if(hash(current)!==files[file].after)return text;

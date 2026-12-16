@@ -8,4 +8,24 @@ export function rosterIds(event:CalendarEvent,legacy:string[]):string[]{const r=
 export function projectRoster(event:CalendarEvent,legacy:string[],students:Student[]):CalendarEvent{const ids=rosterIds(event,legacy).filter(id=>students.some(s=>s.id===id));return {...event,...((event.calendarRoster?.single||JSON.stringify(ids)!==JSON.stringify(legacy))?{summary:rosterSummary(event.summary,legacy,ids,students)}:{}),matchedStudentId:ids[0]||null,matchedStudentIds:ids};}
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 export function rosterSummary(title:string,old:string[],ids:string[],students:Student[]):string{const tokens=new Set(students.filter(s=>old.includes(s.id)||ids.includes(s.id)).flatMap(s=>s.name.split(/\s+/).map(norm)).filter(s=>s.length>1));const context=title.split(/\s+/).filter(t=>{const n=norm(t);return n&&!tokens.has(n)&&!Array.from(tokens).some(v=>n.length>=3&&v.startsWith(n))&&!/^(e|aula)$/.test(n)&&!(/^[a-z]$/.test(n));}).join(" ");return [context||"Aula",...students.filter(s=>ids.includes(s.id)).map(s=>{const p=s.name.trim().split(/\s+/);return p.length>1?p[0]+" "+p.at(-1):p[0];})].join(" · ");}
-export async function attachCalendarRosters(items:any[],read:(id:string)=>Promise<any>){const ids=[...new Set<string>(items.map(e=>e.recurringEventId).filter(Boolean))],parents=new Map<string,any>();for(let i=0;i<ids.length;i+=4)await Promise.all(ids.slice(i,i+4).map(async id=>{const p=await read(id);if(p.id!==id)throw Error("Série inválida");parents.set(id,p);}));return items.map(e=>({...e,calendarRoster:calendarRoster(e.extendedProperties?.private,parents.get(e.recurringEventId)?.extendedProperties?.private)}));}
+export async function attachCalendarRosters(items:any[],read:(id:string)=>Promise<any>){
+  const ids=[...new Set<string>(items.map(e=>e.recurringEventId).filter(Boolean))];
+  const parents=new Map<string,any>();
+  // One queue per read, never shared across requests. Keep the existing ceiling of four.
+  let next=0,failed=false;
+  async function worker(){
+    while(!failed&&next<ids.length){
+      const id=ids[next++];
+      try{
+        const parent=await read(id);
+        if(parent.id!==id)throw Error("Série inválida");
+        parents.set(id,parent);
+      }catch(error){
+        failed=true;
+        throw error;
+      }
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(ids.length,4)},worker));
+  return items.map(e=>({...e,calendarRoster:calendarRoster(e.extendedProperties?.private,parents.get(e.recurringEventId)?.extendedProperties?.private)}));
+}

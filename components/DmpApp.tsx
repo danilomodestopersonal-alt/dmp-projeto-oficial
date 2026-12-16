@@ -1,5 +1,6 @@
 // DMP_HOME_TREINO_CLICAVEL_V2
 "use client";
+import {parallelRead} from "@/lib/calendar/parallel-read";
 import DesktopConsultation from "./desktop/Consultation";
 import {Bike,CompactActions,useWideWorkspace} from "./desktop/Workspace";
 import "./desktop/p52.css";
@@ -70,7 +71,7 @@ import WidgetEventEditor from "./WidgetEventEditor";
 import {widgetTarget} from "@/lib/widget/links";
 import {createPortal} from "react-dom";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { restoredNavigation, moveDraftExercise, draftExercisesForReuse } from "../lib/navigation";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Assessment, CalendarEvent, Exercise, Measurements, Session, Student, TennisCategory, Workout, WorkoutProtocol, WorkoutSlot } from "@/types/models";
@@ -223,6 +224,22 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const [calendarAnchor,setCalendarAnchor]=useState(today());
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarLoaded, setCalendarLoaded] = useState(false);
+  const [calendarFailure,setCalendarFailure]=useState("");
+  const [coverage,setCoverage]=useState<{date:string;days:number}|null>(null);
+  const currentStudents=useRef(students);
+  const readingCalendar=useRef(false);
+  const currentRead=useRef(refreshCalendarDay);
+  const agendaInterval=view==="agenda"?agendaRequestRange(calendarAnchor,calendarRange,!wideWorkspace):null;
+  const agendaKey=agendaInterval?agendaInterval.date+"/"+agendaInterval.days:"";
+  useLayoutEffect(()=>{
+    currentStudents.current=students;
+    currentRead.current=refreshCalendarDay;
+  });
+  // Discard both success and failure from the previous screen or interval.
+  useLayoutEffect(()=>()=>{
+    calendarLoadSequence.current++;
+    readingCalendar.current=false;
+  },[view,calendarStatus.connected,agendaKey]);
   const [calendarSync, setCalendarSync] = useState<{dailyAt:string;weeklyAt:string;weeklyCount:number}>({dailyAt:"",weeklyAt:"",weeklyCount:0});
   const [historySearch, setHistorySearch] = useState("");
   const [historySource, setHistorySource] = useState<"ALL"|"PLANNED"|"FREE"|"ATTENDANCE"|"IMPORTED">("ALL");
@@ -988,34 +1005,44 @@ fetch("/api/google/status")
     const last=readLocalStorage("dmp_calendar_daily_sync");
     if (!force && calendarLoaded && last && Date.now()-new Date(last).getTime()<CALENDAR_AUTO_REFRESH_MS) return;
     const loadSequence=++calendarLoadSequence.current;
+    readingCalendar.current=true;
+    setCalendarFailure("");
     setCalendarLoading(true);
     try {
       const monthStart=`${today().slice(0,7)}-01`; const range=view==="agenda"?agendaRequestRange(calendarAnchor,calendarRange,!wideWorkspace):{date:monthStart,days:45}; const response=await fetch(`/api/google/calendar?date=${range.date}&days=${range.days}`,{cache:"no-store"});
       if (!response.ok) {
         const errorData=await response.json().catch(()=>({}));
-        if(response.status===401||errorData?.error==="reauth_required"){setCalendarStatus(current=>({...current,connected:false}));setCalendarLoaded(false);return;}
+        if(loadSequence!==calendarLoadSequence.current)return;
+        if(response.status===401||errorData?.error==="reauth_required"){
+          setCalendarStatus(current=>({...current,connected:false}));
+          setCalendarLoaded(false);
+          setCalendarEvents([]);
+          setCoverage(null);
+          setCalendarFailure("Conexão da agenda expirada. Confira sua sessão e a conexão com o Google.");
+          return;
+        }
         throw new Error("calendar_day_failed");
       }
       const data=await response.json();
       if(loadSequence!==calendarLoadSequence.current)return;
-      setCalendarEvents(matchCalendarEvents(data.events||[],students).filter(event=>!(event.calendarRoster?.single?.op.startsWith("absence-")&&event.matchedStudentIds?.length===0&&event.summary==="Aula · sem participantes")));
+      if(!Array.isArray(data.events))throw Error("calendar_invalid_response");
+      setCalendarEvents(matchCalendarEvents(data.events,currentStudents.current).filter(event=>!(event.calendarRoster?.single?.op.startsWith("absence-")&&event.matchedStudentIds?.length===0&&event.summary==="Aula · sem participantes")));
+      setCoverage(range);
       setCalendarLoaded(true);
       const now=new Date().toISOString();
       writeLocalStorage("dmp_calendar_daily_sync",now);
       setCalendarSync(current=>({...current,dailyAt:now}));
     } catch (error) {
-      console.error(
-        "Agenda: falha ao atualizar eventos do Google.",
-        error
-      );
-
-      if(force){
-        alert(
-          "Não foi possível atualizar a Agenda agora. Os compromissos já carregados foram mantidos."
-        );
-      }
+      if(loadSequence!==calendarLoadSequence.current)return;
+      setCoverage(null);
+      setCalendarLoaded(false);
+      setCalendarFailure("Não foi possível atualizar a Agenda. Os dados podem estar desatualizados.");
+      console.error("Agenda: falha ao atualizar eventos do Google.",error);
     } finally {
-      setCalendarLoading(false);
+      if(loadSequence===calendarLoadSequence.current){
+        readingCalendar.current=false;
+        setCalendarLoading(false);
+      }
     }
   }
 
@@ -1042,45 +1069,64 @@ fetch("/api/google/status")
   }
 
   async function refreshCalendarAutomatic(forceDay=false) {
-    await refreshCalendarDay(forceDay);
+    // A confirmation can arrive after navigation. Always read the visible interval.
+    await currentRead.current(forceDay);
     await refreshCalendarWeek(false);
   }
 
   useEffect(() => {
-    if (!(view === "today" || view === "agenda" || view === "reports" || view === "workouts-overview") || !calendarStatus.connected) return;
+    if(!calendarStatus.connected){
+      setCalendarLoading(false);
+      setCalendarEvents([]);
+      setCalendarLoaded(false);
+      setCoverage(null);
+      return;
+    }
+    if(view==="agenda"){
+      void refreshCalendarAutomatic(true);
+      return;
+    }
+    if(view!=="today"&&view!=="reports"&&view!=="workouts-overview"){
+      setCalendarLoading(false);
+      return;
+    }
     void refreshCalendarAutomatic(view==="today");
-  }, [view, calendarStatus.connected, calendarLoaded]);
+  }, [view, calendarStatus.connected, agendaKey]);
 
   useEffect(() => {
-    if (!calendarLoaded) return;
-    setCalendarEvents(current=>matchCalendarEvents(current,students));
-  }, [students,calendarLoaded]);
+    // Student changes need only a local rematch. Pending GETs use the latest list.
+    setCalendarEvents(current=>current.length?matchCalendarEvents(current,students):current);
+  }, [students]);
 
   // A ausência registrada no DMP é a fonte de verdade.
   // A sincronização do Google nunca deve apagar automaticamente uma falta já confirmada.
-
   useEffect(() => {
-    if (!calendarStatus.connected) return;
+    if (!calendarStatus.connected||!(view==="today"||view==="agenda"||view==="reports"||view==="workouts-overview")) return;
     const syncWhenActive=()=>{
-      if (document.visibilityState!=="visible") return;
-      if (view==="today"||view==="agenda"||view==="reports"||view==="workouts-overview") void refreshCalendarAutomatic(false);
+      if(document.visibilityState==="visible"&&!readingCalendar.current)void refreshCalendarAutomatic(true);
     };
     window.addEventListener("focus",syncWhenActive);
     document.addEventListener("visibilitychange",syncWhenActive);
-    const timer=window.setInterval(syncWhenActive,CALENDAR_AUTO_REFRESH_MS);
+    const timer=window.setInterval(()=>{
+      if(document.visibilityState==="visible"&&!readingCalendar.current)void refreshCalendarAutomatic(false);
+    },CALENDAR_AUTO_REFRESH_MS);
     return()=>{
       window.removeEventListener("focus",syncWhenActive);
       document.removeEventListener("visibilitychange",syncWhenActive);
       window.clearInterval(timer);
     };
-  }, [calendarStatus.connected,view,students,calendarLoaded]);
+  }, [calendarStatus.connected,view]);
+
+  const canPreviewWeek=!!(view==="agenda"&&calendarRange==="week"&&agendaInterval&&coverage&&
+    coverage.date<=agendaInterval.date&&dateOffset(coverage.date,coverage.days)>=dateOffset(agendaInterval.date,agendaInterval.days));
+  const calendarWarning=calendarFailure?<p role="alert">{calendarFailure} {calendarStatus.connected&&<button type="button" onClick={()=>void refreshCalendarAutomatic(true)}>Tentar novamente</button>}</p>:null;
 
   useEffect(()=>{
     if(view!=="today"&&view!=="agenda")return;
     let cancelled=false;
     const refresh=()=>{
     const sequence=++homeKidsReadSequence.current;
-    fetch("/api/kids",{cache:"no-store"})
+    parallelRead("/api/kids")
       .then(response=>response.ok?response.json():Promise.reject())
       .then(payload=>{
         if(cancelled||sequence!==homeKidsReadSequence.current)return;
@@ -1456,26 +1502,6 @@ fetch("/api/google/status")
   }
 
 
-  useEffect(()=>{
-    if(view!=="agenda"||!calendarStatus.connected)return;
-    const request=agendaRequestRange(calendarAnchor,calendarRange,!wideWorkspace);
-    let cancelled=false;
-    const loadSequence=++calendarLoadSequence.current;
-    setCalendarLoading(true);
-    fetch(`/api/google/calendar?date=${request.date}&days=${request.days}`,{cache:"no-store"}).then(response=>{
-      if(!response.ok)throw new Error("calendar_range_failed");
-      return response.json();
-    }).then(data=>{
-      if(!cancelled&&loadSequence===calendarLoadSequence.current)setCalendarEvents(matchCalendarEvents(data.events||[],students).filter(event=>!(event.calendarRoster?.single?.op.startsWith("absence-")&&event.matchedStudentIds?.length===0&&event.summary==="Aula · sem participantes")));
-    }).catch(error=>{
-      console.error(
-        "Agenda: falha ao carregar a faixa selecionada.",
-        error
-      );
-    }).finally(()=>{if(!cancelled)setCalendarLoading(false);});
-    return()=>{cancelled=true;};
-  },[view,calendarStatus.connected,calendarAnchor,calendarRange,students,wideWorkspace]);
-
   function saveAssessment(assessment: Assessment) {
     if (!selectedStudent) return;
     updateStudentRecord({...selectedStudent, assessments:[assessment, ...selectedStudent.assessments]});
@@ -1681,7 +1707,7 @@ fetch("/api/google/status")
             <header className="dashboard-topbar"><div className="today-heading"><div><p className="dashboard-eyebrow">Sua central do dia</p>{wideWorkspace?<h1>{formatWeekday(todayKey).split("-")[0]} <span>{homeDate.getDate()} {homeDate.toLocaleDateString("pt-BR",{month:"short"}).replace(".","")} {homeDate.getFullYear()}</span></h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
             <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
               <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
-              <div data-home-size-key="calendar">{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
+              <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
               <TaskGroup {...(wideWorkspace?{className:"desk-tasks"}:{})}>
               <div id="home-desktop-commitments"/>
@@ -1932,7 +1958,7 @@ fetch("/api/google/status")
     open={id=>student52(id)} history={id=>student52(id,"assessments")} create={id=>{student52(id,"assessments");setShowAssessmentForm(true);}}/>;
 })() : null}
 
-          {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/><CalendarAgenda phoneLayout={!wideWorkspace} correctMobile={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} desktop={wideWorkspace?{scroll:weekScroll,compact:compactWeek,toggle:()=>setCompactWeek(v=>!v),correct:next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}}:undefined} widgetOccurrence={widgetAgendaOccurrence} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={wideWorkspace?id=>student52(id):openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
+          {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/>{calendarWarning}<CalendarAgenda previewWeek={canPreviewWeek} phoneLayout={!wideWorkspace} correctMobile={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} desktop={wideWorkspace?{scroll:weekScroll,compact:compactWeek,toggle:()=>setCompactWeek(v=>!v),correct:next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}}:undefined} widgetOccurrence={widgetAgendaOccurrence} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={wideWorkspace?id=>student52(id):openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
           {view === "finance" ? <FinanceiroPage wideWorkspace={wideWorkspace} students={students} onStudentsChange={setStudents} /> : null}
           {view === "reports" ? <>{!wideWorkspace&&<EvolutionReport students={students}/>}<PersonalReportsPage desktop={wideWorkspace?{month:reportMonth,choose:setReportMonth,query:ranking,set:setRanking}:undefined} students={students} calendarEvents={calendarEvents} onStudent={wideWorkspace?id=>student52(id):openStudent} /></> : null}
           {view === "kids" ? <KidsPage key={kidsEntryKey} openRequest={kidsLessonRequest} openStudentId={kidsStudentRequest} onBack={()=>{setKidsLessonRequest(null);setKidsStudentRequest(null);setView("today");}} /> : null}
@@ -2112,7 +2138,7 @@ function CalendarTodayPanel({wide=false,desktopTone=false,mobileCorrections=fals
   </section>;
 }
 
-function CalendarAgenda({desktop,phoneLayout,correctMobile,widgetOccurrence,onWidgetAbsence,status,events,loading,sync,students,range,anchor,onRange,onAnchor,onOpenStudent,onStartStudent,onOpenKids,onStatusChange,onRefresh,onNewEvent}:{phoneLayout?:boolean;correctMobile?:(next:Student[])=>void;desktop?:{scroll:{current:{key:string;y:number}};compact:boolean;toggle:()=>void;correct:(s:Student[])=>void};widgetOccurrence?:WidgetOccurrence|null;onWidgetAbsence?:(student:Student,event:CalendarEvent)=>Promise<void>;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];range:AgendaRange;anchor:string;onRange:(value:AgendaRange)=>void;onAnchor:(value:string)=>void;onOpenStudent:(id:string)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onOpenKids:(event:CalendarEvent)=>void;onStatusChange:(value:{configured:boolean;connected:boolean})=>void;onRefresh:()=>void;onNewEvent:()=>void}) {
+function CalendarAgenda({desktop,previewWeek,phoneLayout,correctMobile,widgetOccurrence,onWidgetAbsence,status,events,loading,sync,students,range,anchor,onRange,onAnchor,onOpenStudent,onStartStudent,onOpenKids,onStatusChange,onRefresh,onNewEvent}:{previewWeek?:boolean;phoneLayout?:boolean;correctMobile?:(next:Student[])=>void;desktop?:{scroll:{current:{key:string;y:number}};compact:boolean;toggle:()=>void;correct:(s:Student[])=>void};widgetOccurrence?:WidgetOccurrence|null;onWidgetAbsence?:(student:Student,event:CalendarEvent)=>Promise<void>;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];range:AgendaRange;anchor:string;onRange:(value:AgendaRange)=>void;onAnchor:(value:string)=>void;onOpenStudent:(id:string)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onOpenKids:(event:CalendarEvent)=>void;onStatusChange:(value:{configured:boolean;connected:boolean})=>void;onRefresh:()=>void;onNewEvent:()=>void}) {
   const fixedState=useFixedAppointments();
   const [selectedFixed,setSelectedFixed]=useState<FixedOccurrence|null>(null);
   const mobileWeek=phoneLayout&&!desktop&&range==="week";
@@ -2172,7 +2198,7 @@ function CalendarAgenda({desktop,phoneLayout,correctMobile,widgetOccurrence,onWi
     {!status.configured?<section className="panel setup-panel"><h2>Uma configuração única</h2><p>Para ativar, crie as credenciais OAuth no Google Cloud e configure <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code> e <code>APP_URL</code>. Depois o mesmo login funciona no computador e no celular.</p></section>:null}
     {desktopWeek&&desktop?<>{loading&&<p role="status">Atualizando agenda…</p>}<Week52 days={days} events={weekEvents} today={localDay()} scroll={desktop.scroll}
        compact={desktop.compact} connected={status.connected&&!loading} fit={setSlot} student={onOpenStudent} open={openEvent}
-       info={event=>{const ball=kidsCalendarRequest(event)?.category,own=fixedById.has(event.id);return {fixed:own,ball,people:ball||own?[]:getCalendarEventStudents(event,students),absent:s=>agendaStudentAbsent(s,event)}}}/></>:status.connected||fixed.length?<section className="panel agenda-period-panel" data-phone-week={mobileWeek||undefined}><div className="panel-head"><div><h2>{agendaRangeTitle(range)}</h2><p className="muted">{agendaPeriodLabel(anchor,range)}</p></div><span className="status-chip ok">{visible.length} evento{visible.length===1?"":"s"}</span></div>{loading&&status.connected&&!fixed.length?<div className="calendar-empty">Carregando agenda...</div>:mobileWeek?<MobileWeek days={seven} events={visible} today={localDay()} pick={d=>{onAnchor(d);onRange("day");}}
+       info={event=>{const ball=kidsCalendarRequest(event)?.category,own=fixedById.has(event.id);return {fixed:own,ball,people:ball||own?[]:getCalendarEventStudents(event,students),absent:s=>agendaStudentAbsent(s,event)}}}/></>:status.connected||fixed.length?<section className="panel agenda-period-panel" data-phone-week={mobileWeek||undefined}><div className="panel-head"><div><h2>{agendaRangeTitle(range)}</h2><p className="muted">{agendaPeriodLabel(anchor,range)}</p></div><span className="status-chip ok">{visible.length} evento{visible.length===1?"":"s"}</span></div>{loading&&status.connected&&mobileWeek&&previewWeek&&<span role="status">Atualizando agenda…</span>}{loading&&status.connected&&!fixed.length&&!(mobileWeek&&previewWeek)?<div className="calendar-empty">Carregando agenda...</div>:mobileWeek?<MobileWeek days={seven} events={visible} today={localDay()} pick={d=>{onAnchor(d);onRange("day");}}
       open={openEvent} dayOf={calendarEventDate} timeOf={formatCalendarTime}
       info={event=>{const ball=kidsCalendarRequest(event)?.category,own=fixedById.has(event.id);return {ball,fixed:own,people:ball||own?[]:getCalendarEventStudents(event,students),absent:s=>agendaStudentAbsent(s,event)}}}/>:<AgendaRangeContent range={range} anchor={anchor} events={visible} fixed={fixed} students={students} onOpenEvent={openEvent} onOpenStudent={onOpenStudent} onStartStudent={onStartStudent} onOpenKids={onOpenKids} onAddStudent={setAddingEvent} onRemoveEvent={removeEvent} onSelectDate={date=>{onAnchor(date);onRange("day");}} onSelectMonth={date=>{onAnchor(date);onRange("month");}}/>}</section>:null}
     {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
@@ -2367,7 +2393,7 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
   useEffect(()=>{
     if(mobile){setKidsSearchStudents([]);return;}
     let cancelled=false;
-    fetch("/api/kids",{cache:"no-store"})
+    parallelRead("/api/kids")
       .then(response=>response.ok?response.json():null)
       .then(payload=>{
         if(cancelled)return;
@@ -3032,7 +3058,7 @@ function MiniMonthCalendar({onSelect,notes}:{onSelect:(date:string)=>void;notes:
 
   useEffect(()=>{
     let cancelled=false;
-    fetch("/api/kids",{cache:"no-store"})
+    parallelRead("/api/kids")
       .then(response=>response.ok?response.json():Promise.reject())
       .then(raw=>{
         if(cancelled)return;

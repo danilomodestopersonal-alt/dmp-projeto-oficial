@@ -1,5 +1,6 @@
 'use client';
 import {useState,useEffect,useRef,type ReactNode} from 'react';
+import {parallelRead} from "@/lib/calendar/parallel-read";
 import {createPortal} from 'react-dom';
 import {emptyFixedStore,localDay,fixedOccurrences,overlapsFixed,type FixedStore,type FixedSchedule,type FixedCommand,type FixedOccurrence} from '@/lib/appointments/fixed';
 import styles from './FixedAppointments.module.css';
@@ -8,7 +9,7 @@ const days=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 export function useFixedAppointments(enabled=true){
  const [data,setData]=useState<FixedStore>(emptyFixedStore),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  const sequence=useRef(0),mounted=useRef(false);
- async function refresh(){const id=++sequence.current;try{const r=await fetch('/api/appointments',{cache:'no-store'}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.message||'Não foi possível carregar os compromissos fixos.');if(mounted.current&&id===sequence.current){setData(d.data);setError('');}}catch(e){if(mounted.current&&id===sequence.current)setError(e instanceof Error?e.message:'Compromissos fixos indisponíveis.');}finally{if(mounted.current&&id===sequence.current)setLoading(false);}}
+ async function refresh(){const id=++sequence.current;try{const r=await parallelRead("/api/appointments"),d=await r.json();if(!r.ok||!d.ok)throw Error(d.message||'Não foi possível carregar os compromissos fixos.');if(mounted.current&&id===sequence.current){setData(d.data);setError('');}}catch(e){if(mounted.current&&id===sequence.current)setError(e instanceof Error?e.message:'Compromissos fixos indisponíveis.');}finally{if(mounted.current&&id===sequence.current)setLoading(false);}}
  useEffect(()=>{if(!enabled){setLoading(false);return;}mounted.current=true;void refresh();const reload=()=>{if(!document.hidden)void refresh();};window.addEventListener(changeEvent,reload);window.addEventListener('focus',reload);document.addEventListener('visibilitychange',reload);const timer=setInterval(reload,60000);return()=>{mounted.current=false;sequence.current++;clearInterval(timer);window.removeEventListener(changeEvent,reload);window.removeEventListener('focus',reload);document.removeEventListener('visibilitychange',reload);};},[enabled]);
  function accept(next:FixedStore){sequence.current++;setData(next);setError('');window.dispatchEvent(new Event(changeEvent));}
  return {data,error,loading,refresh,accept};
