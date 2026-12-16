@@ -6,7 +6,7 @@ const {outputText}=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:fil
   module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022
 }});
 const mod={};
-new Function('exports','require',outputText)(mod,x=>x.endsWith('.css')?{}:require(x));
+new Function('exports','require',outputText)(mod,x=>x.endsWith('.css')?{}:x==='../weekScroll57'?{useWeekHeader(){}}:require(x));
 const days=['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'];
 const names=['Amanda Reis','Leonardo de Oliveira da Silva Fonseca','Guilherme Costa','Renata Luz','Bia Dias'];
 const people=names.map((name,i)=>Object.freeze({name,id:String(i)}));
@@ -25,12 +25,12 @@ const text=render(h(mod.MobileWeek,props));
 A.equal(text,render(h(mod.MobileWeek,props)));
 A.equal((text.match(/aria-label="Abrir /g)||[]).length,7);
 A.equal((text.match(/class="m53-event"/g)||[]).length,5);
-A.equal((text.match(/class="m53-slot"/g)||[]).length,3);
+A.equal((text.match(/class="day57"/g)||[]).length,7);
 A.equal((text.match(/class="name55"/g)||[]).length,7);
 A.equal((text.match(/<em>Ausente/g)||[]).length,2);
 for(const name of names)A.ok(text.includes('title="'+name+'"'));
 A.match(text,/aria-current="date" aria-label="Abrir 03\/01\/2027"/);
-A.match(text,/Dia inteiro.*Feriado.*05:00.*07:30/s);
+A.match(text,/05:00.*Dia inteiro.*Feriado.*07:30/s);
 A.match(text,/data-kind="kids" data-ball="RED"/);
 A.match(text,/Médico &amp; dentista.*Fixo/);
 A.doesNotMatch(text,/Antes da semana|Semana seguinte/);

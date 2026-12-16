@@ -3,6 +3,9 @@
 import {parallelRead} from "@/lib/calendar/parallel-read";
 import DesktopConsultation from "./desktop/Consultation";
 import {Bike,CompactActions,useWideWorkspace} from "./desktop/Workspace";
+import {monthlyCards,summarySport,uniqueSessions} from "./desktop/modalities";
+import {Velocity57} from "./Velocity57";
+import "./p57.css";
 import "./desktop/p52.css";
 import "./desktop/workspace.css";
 import {AgendaHead52,Week52} from "./desktop/AgendaWeek52";
@@ -11,6 +14,7 @@ import {hhmm,type Slot} from "./desktop/week52";
 import {Overview52} from "./desktop/Overview52";
 import {Reports52} from "./desktop/Reports52";
 import {emptyQuery,cutoffs,type Query} from "./desktop/desk52";
+import LastPresence from "@/components/home/LastPresence";
 import {lastConfirmedPresence} from "@/lib/home/last-presence";
 import "./desktop/p51.css";
 import "./mobile/mobile.css";
@@ -42,7 +46,7 @@ import CalendarTimeEditor from "@/components/calendar/CalendarTimeEditor";
 import CalendarAppointmentDetails from "./calendar/CalendarAppointmentDetails";
 import CalendarRosterEditor from "@/components/calendar/CalendarRosterEditor";
 import AbsenceSyncPanel from "@/components/calendar/AbsenceSyncPanel";
-import LastPresence from "@/components/home/LastPresence";
+
 import {useAbsenceRemoval} from "@/components/calendar/useAbsenceRemoval";
 import {projectRoster} from "@/lib/calendar/roster";
 
@@ -730,16 +734,17 @@ useEffect(()=>{
       const activities:PerformanceActivity[]=result?.data?.activities||[];
 
       if(!cancelled){
-        setHomePerformanceActivities(activities);
+        const sessions57=uniqueSessions(activities);
+        setHomePerformanceActivities(sessions57);
         setHomeGears(Array.isArray(result?.data?.gears)?result.data.gears:[]);
         setTodayPerformanceActivities(
-          activities
+          sessions57
             .filter(activity=>activity.date===today())
             .sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))
         );
       }
     }catch{
-      if(!cancelled){setTodayPerformanceActivities([]);setHomePerformanceActivities([]);}
+      if(!cancelled){setTodayPerformanceActivities([]);setHomePerformanceActivities([]);setHomeGears([]);}
     }
   };
 
@@ -1708,6 +1713,7 @@ fetch("/api/google/status")
             <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
               <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
               <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
+              {!wideWorkspace&&<div id="month-home57" className="today-highlight-grid todoist-home-grid"/>}
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
               <TaskGroup {...(wideWorkspace?{className:"desk-tasks"}:{})}>
               <div id="home-desktop-commitments"/>
@@ -2199,10 +2205,14 @@ function CalendarAgenda({desktop,previewWeek,phoneLayout,correctMobile,widgetOcc
     {desktopWeek&&desktop?<>{loading&&<p role="status">Atualizando agenda…</p>}<Week52 days={days} events={weekEvents} today={localDay()} scroll={desktop.scroll}
        compact={desktop.compact} connected={status.connected&&!loading} fit={setSlot} student={onOpenStudent} open={openEvent}
        info={event=>{const ball=kidsCalendarRequest(event)?.category,own=fixedById.has(event.id);return {fixed:own,ball,people:ball||own?[]:getCalendarEventStudents(event,students),absent:s=>agendaStudentAbsent(s,event)}}}/></>:status.connected||fixed.length?<section className="panel agenda-period-panel" data-phone-week={mobileWeek||undefined}><div className="panel-head"><div><h2>{agendaRangeTitle(range)}</h2><p className="muted">{agendaPeriodLabel(anchor,range)}</p></div><span className="status-chip ok">{visible.length} evento{visible.length===1?"":"s"}</span></div>{loading&&status.connected&&mobileWeek&&previewWeek&&<span role="status">Atualizando agenda…</span>}{loading&&status.connected&&!fixed.length&&!(mobileWeek&&previewWeek)?<div className="calendar-empty">Carregando agenda...</div>:mobileWeek?<MobileWeek days={seven} events={visible} today={localDay()} pick={d=>{onAnchor(d);onRange("day");}}
+      connected={status.connected&&!loading} fit={date=>setSlot({date,start:480})}
       open={openEvent} dayOf={calendarEventDate} timeOf={formatCalendarTime}
       info={event=>{const ball=kidsCalendarRequest(event)?.category,own=fixedById.has(event.id);return {ball,fixed:own,people:ball||own?[]:getCalendarEventStudents(event,students),absent:s=>agendaStudentAbsent(s,event)}}}/>:<AgendaRangeContent range={range} anchor={anchor} events={visible} fixed={fixed} students={students} onOpenEvent={openEvent} onOpenStudent={onOpenStudent} onStartStudent={onStartStudent} onOpenKids={onOpenKids} onAddStudent={setAddingEvent} onRemoveEvent={removeEvent} onSelectDate={date=>{onAnchor(date);onRange("day");}} onSelectMonth={date=>{onAnchor(date);onRange("month");}}/>}</section>:null}
     {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
     {!desktop&&<details className="panel agenda-connect agenda-connect-bottom m53-google" open={!status.connected}><summary>Google Calendar · {status.connected?"Conectado":"Ver conexão"}</summary><div className="agenda-icon">📅</div><div className="agenda-connect-main"><h2>Google Calendar</h2><p>O Google continua sendo a agenda oficial. O DMP mantém os nomes e horários como estão na sua agenda e abre os treinos dos alunos daquele horário.</p><div className="agenda-roadmap"><span>✓ Atualiza ao abrir/voltar ao DMP</span><span>✓ Revisa o dia a cada 5 min em uso</span><span>✓ Domingo: pré-carrega 7 dias</span><span>✓ Vários alunos no mesmo horário</span><span>✓ Criar/excluir compromisso pelo DMP</span></div>{status.connected?<div className="agenda-sync-summary"><strong>Sincronização automática ativa</strong><span>Hoje{sync.dailyAt?` atualizado às ${formatSyncTime(sync.dailyAt)}`:" aguardando primeira atualização"}.</span><span>{sync.weeklyAt?`Última revisão semanal: ${formatSyncDateTime(sync.weeklyAt)} · ${sync.weeklyCount} compromissos.`:"A revisão dos próximos 7 dias acontece automaticamente no primeiro uso de domingo."}</span></div>:null}</div><div className="agenda-actions">{!status.configured?<span className="status-chip">Configuração pendente</span>:status.connected?<><span className="status-chip ok">Conectado</span><button className="primary" onClick={onNewEvent}>+ Compromisso</button><button className="secondary" onClick={onRefresh}>Atualizar</button><button className="secondary" onClick={disconnect}>Desconectar</button></>:<a className="primary button-link" href="/api/google/auth">Conectar Google</a>}</div></details>}
+    {mobileWeek&&slot?<GoogleEventForm slot={slot} students={students}
+      dayFit={{events:visible,edit:event=>{setSlot(null);openEvent(event)}}}
+      onClose={()=>setSlot(null)} onSaved={()=>{setSlot(null);onRefresh()}}/>:null}
     {desktop&&slot?<GoogleEventForm slot={slot} students={students} onClose={()=>setSlot(null)} onSaved={()=>{setSlot(null);onRefresh();}}/>:null}
     {widgetEditingEvent?<WidgetEventEditor event={widgetEditingEvent} students={getCalendarEventStudents(widgetEditingEvent,students)} onClose={()=>setWidgetEditingEvent(null)} onSaved={()=>{setWidgetEditingEvent(null);onRefresh();}} onStudents={()=>{setAddingEvent(widgetEditingEvent);setWidgetEditingEvent(null);}} onStudent={id=>{setWidgetEditingEvent(null);onOpenStudent(id);}} onPresence={id=>{setWidgetEditingEvent(null);onStartStudent(id,"attendance");}} onAbsence={student=>onWidgetAbsence?onWidgetAbsence(student,widgetEditingEvent):Promise.resolve()}/>:null}
     {showMobileEncaixe?<GoogleEventForm students={students} onClose={()=>setShowMobileEncaixe(false)} onSaved={()=>{setShowMobileEncaixe(false);onRefresh();}}/>:null}
@@ -2246,12 +2256,13 @@ function AgendaYearView({anchor,events,onSelectMonth}:{anchor:string;events:Cale
   return <div className="agenda-year-grid">{Array.from({length:12},(_,month)=>{const monthKey=`${year}-${String(month+1).padStart(2,"0")}`;const count=events.filter(event=>calendarEventDate(event).startsWith(monthKey)).length;return <button key={month} onClick={()=>onSelectMonth(`${monthKey}-01`)}><span>{new Date(year,month,1).toLocaleDateString("pt-BR",{month:"long"})}</span><strong>{count}</strong><small>compromisso{count===1?"":"s"}</small></button>})}</div>;
 }
 
-function GoogleEventForm({slot,students,onClose,onSaved}:{slot?:Slot;students:Student[];onClose:()=>void;onSaved:()=>void}) {
+function GoogleEventForm({slot,dayFit,students,onClose,onSaved}:{dayFit?:{events:CalendarEvent[];edit:(event:CalendarEvent)=>void};slot?:Slot;students:Student[];onClose:()=>void;onSaved:()=>void}) {
   const [studentIds,setStudentIds]=useState<string[]>([]);
   const [summary,setSummary]=useState("");
   const [description,setDescription]=useState("");
   const [location,setLocation]=useState("");
   const [date,setDate]=useState(slot?.date||today());
+  const [lookup,setLookup]=useState("");
   const [startTime,setStartTime]=useState(slot?hhmm(slot.start):"08:00");
   const [endTime,setEndTime]=useState(slot?hhmm(Math.min(1439,slot.start+60)):"09:00");
   const lock=useRef(false);
@@ -2259,11 +2270,13 @@ function GoogleEventForm({slot,students,onClose,onSaved}:{slot?:Slot;students:St
   const [uncertain,setUncertain]=useState(false);
   const [saving,setSaving]=useState(false);
   const [repeatWeekly,setRepeatWeekly]=useState(false);const [repeatUntil,setRepeatUntil]=useState("");
-  function chooseStudent(id:string){if(!id)return;setStudentIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);const next=studentIds.includes(id)?studentIds.filter(v=>v!==id):[...studentIds,id];const names=students.filter(item=>(slot?next:[...studentIds,id]).includes(item.id)).map(item=>calendarStudentDisplayName(item));if(slot&&!names.length)setSummary("");else if(names.length)setSummary("Aula · "+names.join(" · "));}
+  const atTime=dayFit?.events.filter(e=>!e.allDay&&!e.cancelled&&calendarEventDate(e)===date&&formatCalendarTime(e)===startTime)??[];
+  const existing=atTime.length===1&&getCalendarEventStudents(atTime[0],students).length&&!kidsCalendarRequest(atTime[0])?atTime[0]:null;
+  function chooseStudent(id:string){if(!id)return;setLookup("");setStudentIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);const next=studentIds.includes(id)?studentIds.filter(v=>v!==id):[...studentIds,id];const names=students.filter(item=>(slot?next:[...studentIds,id]).includes(item.id)).map(item=>calendarStudentDisplayName(item));if(slot&&!names.length)setSummary("");else if(names.length)setSummary("Aula · "+names.join(" · "));}
   async function save(event:FormEvent){
     event.preventDefault();
 
-    if(!summary.trim()||lock.current||uncertain)return;
+    if(!summary.trim()||lock.current||uncertain||(dayFit&&atTime.length))return;
     lock.current=true;
     setSaving(true);
     if(slot){
@@ -2330,7 +2343,18 @@ function GoogleEventForm({slot,students,onClose,onSaved}:{slot?:Slot;students:St
       lock.current=false;setSaving(false);
     }
   }
-  return <div className="modal-backdrop"><section className="modal"><div className="modal-head"><div><h2>{slot?"Encaixe":"Novo compromisso"}</h2><p className="muted">Cria diretamente no Google Calendar.</p></div><button className="text-button" disabled={!!slot&&saving} onClick={onClose}>Fechar</button></div>{warning&&<p role="alert">{warning}</p>}<form className="form-grid" onSubmit={save} inert={!!slot&&(saving||uncertain)}><label className="full">Adicionar alunos<select value="" onChange={e=>chooseStudent(e.target.value)}><option value="">Selecione um ou mais alunos</option>{students.filter(s=>s.status==="ACTIVE"&&!studentIds.includes(s.id)).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{studentIds.length?<div className="full selected-students">{studentIds.map(id=>{const student=students.find(item=>item.id===id);return student?<button type="button" key={id} onClick={()=>chooseStudent(id)}>{student.name} ×</button>:null;})}</div>:null}<label className="full">Título<input value={summary} onChange={e=>setSummary(e.target.value)} required/></label><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Local<input value={location} onChange={e=>setLocation(e.target.value)} placeholder="Academia, DS Tennis..."/></label><label>Início<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label><label>Fim<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label><label className="full repeat-option"><input type="checkbox" checked={repeatWeekly} onChange={e=>setRepeatWeekly(e.target.checked)}/> Repetir semanalmente</label>{repeatWeekly?<label className="full">Repetir até<input type="date" value={repeatUntil} min={date} onChange={e=>setRepeatUntil(e.target.value)}/></label>:null}<label className="full">Observação<textarea rows={3} value={description} onChange={e=>setDescription(e.target.value)}/></label><button className="primary full" disabled={saving||uncertain}>{saving?"Salvando...":"Salvar no Google Calendar"}</button></form></section></div>;
+  return <div className="modal-backdrop"><section className="modal"><div className="modal-head"><div><h2>{slot?"Encaixe":"Novo compromisso"}</h2><p className="muted">Cria diretamente no Google Calendar.</p></div><button className="text-button" disabled={!!slot&&saving} onClick={onClose}>Fechar</button></div>{warning&&<p role="alert">{warning}</p>}<form className="form-grid" onSubmit={save} inert={!!slot&&(saving||uncertain)}>
+    {dayFit&&<>
+      <label className="full">Data<input type="text" readOnly value={date.split("-").reverse().join("/")}/></label>
+      <label>Início<input type="time" required value={startTime} onChange={e=>{
+        const t=e.target.value;setStartTime(t);
+        if(t)setEndTime(hhmm(Math.min(1439,Number(t.slice(0,2))*60+Number(t.slice(3))+60)));
+      }}/></label>
+      <label>Fim<input type="time" required value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
+      {atTime.length?<div role="status" className="full">Horário ocupado. {existing?<button type="button" className="secondary" onClick={()=>dayFit.edit(existing)}>Editar alunos da aula das {startTime}</button>:"Confira a agenda ou escolha outro horário."}</div>:
+        <label className="full">Buscar aluno<input type="search" value={lookup} onChange={e=>setLookup(e.target.value)} placeholder="Nome do aluno"/></label>}
+    </>}
+    <label className="full">Adicionar alunos<select disabled={!!dayFit&&!!atTime.length} value="" onChange={e=>chooseStudent(e.target.value)}><option value="">Selecione um ou mais alunos</option>{students.filter(s=>s.status==="ACTIVE"&&!studentIds.includes(s.id)&&(!dayFit||!lookup.trim()||normalizeName(s.name).includes(normalizeName(lookup)))).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{studentIds.length?<div className="full selected-students">{studentIds.map(id=>{const student=students.find(item=>item.id===id);return student?<button type="button" key={id} onClick={()=>chooseStudent(id)}>{student.name} ×</button>:null;})}</div>:null}<label className="full">Título<input value={summary} onChange={e=>setSummary(e.target.value)} required/></label>{!dayFit&&<><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label></>}<label>Local<input value={location} onChange={e=>setLocation(e.target.value)} placeholder="Academia, DS Tennis..."/></label>{!dayFit&&<><label>Início<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label><label>Fim<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label></>}<label className="full repeat-option"><input type="checkbox" checked={repeatWeekly} onChange={e=>setRepeatWeekly(e.target.checked)}/> Repetir semanalmente</label>{repeatWeekly?<label className="full">Repetir até<input type="date" value={repeatUntil} min={date} onChange={e=>setRepeatUntil(e.target.value)}/></label>:null}<label className="full">Observação<textarea rows={3} value={description} onChange={e=>setDescription(e.target.value)}/></label><button className="primary full" disabled={saving||uncertain||!!dayFit&&!!atTime.length}>{saving?"Salvando...":"Salvar no Google Calendar"}</button></form></section></div>;
 }
 
 function DataCenter({students,onReplace}:{students:Student[];onReplace:(students:Student[])=>void}) {
@@ -2385,8 +2409,7 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
   const wideScreen=useWideWorkspace();
   const wideMenu=wideScreen&&!mobile;
   const compactNav=!wideScreen && !["data","settings","weather"].includes(current);
-  const [more,setMore]=useState(false);
-  useEffect(()=>setMore(false),[current,compactNav]);
+
   const [studentSearch,setStudentSearch]=useState("");
   const [kidsSearchStudents,setKidsSearchStudents]=useState<KidsStudent[]>([]);
   useEffect(() => { setMobile(isPhoneDevice());for(const panel of ["sidebar","rail"]){const saved=localStorage.getItem(`dmp_${panel}_width`);if(saved)document.documentElement.style.setProperty(panel==="sidebar"?"--dmp-sidebar-width":"--dmp-agenda-rail-width",`${saved}px`);}}, []);
@@ -2423,17 +2446,15 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
       </div>
       {(compactNav||mobile)&&current==="today"?<div className="sidebar-mobile-actions"><button className="mobile-quick-launch" onClick={onMobileQuick} aria-label="Abrir ações rápidas">＋</button><button className="mobile-voice-launch" onClick={onMobileVoice} aria-label="Falar lançamento financeiro">🎤</button></div>:null}
       {!compactNav&&!mobile?<button className={`sidebar-kids-special ${current==="kids"?"active":""}`} onClick={()=>onNavigate("kids")}><img src="/logo-ctds.png" alt="CT DS Tennis"/><span><strong>Aulas Kids</strong></span></button>:null}
-      <NavigationStrip enabled={refined} current={current}>
+      <NavigationStrip enabled={refined||compactNav} current={current}>
         {compactNav?<>{orderedItems.map((item,i)=>
-          <button type="button" key={item.view} aria-label={item.label} hidden={i>=5&&!more}
+          <button type="button" key={item.view} aria-label={item.label}
             className={"dashboard-nav-item"+(current===item.view?" active":"")}
-            aria-current={item.view===current?"page":undefined} onClick={()=>{setMore(false);onNavigate(item.view)}}>
+            aria-current={item.view===current?"page":undefined} onClick={()=>onNavigate(item.view)}>
             {item.view==="finance"?<b aria-hidden>$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>}
             <span>{(["Hoje","Finanças","Atividade","Agenda","Kids"] as string[])[i]||item.label}</span>
           </button>)}
-          <button type="button" className={"m53-more"+(priority.indexOf(current)>=5?" active":"")} aria-expanded={more} onClick={()=>setMore(!more)}>
-            <b aria-hidden>{more?"×":"•••"}</b>{more?"Fechar":"Mais"}
-          </button></>:orderedItems.filter(item=>mobile||item.view!=="kids").map(item=><button key={item.view} aria-label={wideMenu?item.label:undefined} className={`dashboard-nav-item ${current===item.view?"active":""}`} aria-current={current===item.view?"page":undefined} onClick={()=>onNavigate(item.view)}>{wideMenu?(item.view==="finance"?<b aria-hidden="true">$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>):modern?<HomeIcon name={item.view}/>:item.icon} {wideMenu?<span>{item.label}</span>:item.label}</button>)}
+          </>:orderedItems.filter(item=>mobile||item.view!=="kids").map(item=><button key={item.view} aria-label={wideMenu?item.label:undefined} className={`dashboard-nav-item ${current===item.view?"active":""}`} aria-current={current===item.view?"page":undefined} onClick={()=>onNavigate(item.view)}>{wideMenu?(item.view==="finance"?<b aria-hidden="true">$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>):modern?<HomeIcon name={item.view}/>:item.icon} {wideMenu?<span>{item.label}</span>:item.label}</button>)}
       </NavigationStrip>
       {!compactNav&&!mobile?<div className="sidebar-student-search"><div className="sidebar-student-search-box"><span>⌕</span><input aria-label="Buscar aluno" id="sidebar-student-search" value={studentSearch} onChange={event=>setStudentSearch(event.target.value)} placeholder="Buscar aluno..." autoComplete="off"/></div>{quickStudents.length||quickKids.length?<div className="sidebar-student-search-results">{quickStudents.map(student=><button key={`personal-${student.id}`} onClick={()=>{setStudentSearch("");onStudent(student.id);}}><strong>{student.name}</strong><small>Personal · Abrir Dashboard</small></button>)}{quickKids.map(student=><button key={`kids-${student.id}`} onClick={()=>{setStudentSearch("");onKidsStudent(student.id);}}><strong>{student.name}</strong><small>Kids · Abrir ficha</small></button>)}</div>:studentSearch.trim()?<div className="sidebar-student-search-empty">Nenhum aluno encontrado.</div>:null}</div>:null}
       {!mobile?<span className="sidebar-resize-handle" onPointerDown={event=>beginPanelResize(event,"sidebar")}/>:null}
@@ -2678,7 +2699,7 @@ function TodayHighlights({wide=false,gears=[],events,monthEvents,monthKidsCount,
     role:"button" as const,tabIndex:0,"data-home-metric":key,
     "aria-expanded":selectedMetric===key,
     "aria-controls":selectedMetric===key?"desk-home-details":undefined,
-    "aria-label":`${selectedMetric===key?"Fechar":"Abrir"} ${{workouts:"meus treinos",programmed:"alunos programados",attended:"atendidos",absent:"ausências",remaining:"ainda faltam",sessions:"atendimentos",assessments:"avaliações",kids:"aulas Kids",cycling:"ciclismo",strength:"musculação",pilates:"pilates"}[key as "programmed"]}`,
+    "aria-label":`${selectedMetric===key?"Fechar":"Abrir"} ${{workouts:"meus treinos",programmed:"alunos programados",attended:"atendidos",absent:"ausências",remaining:"ainda faltam",sessions:"atendimentos",assessments:"avaliações",kids:"aulas Kids",cycling:"ciclismo",strength:"musculação",spinning:"spinning"}[key as "programmed"]}`,
     onClick:()=>openMetric(key),onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openMetric(key);}}
   });
 
@@ -2742,10 +2763,14 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
   const monthAssessments=monthAssessmentRows.length;
   const monthPerformance=monthPerformanceActivities.filter(item=>item.date.slice(0,7)===monthKey);
   const monthKids=monthKidsCount??monthEvents.filter(event=>Boolean(kidsCalendarRequest(event))).length;
-  const monthCycling=monthPerformance.filter(item=>item.type==="CYCLING");
-  const monthCyclingDistance=monthCycling.reduce((sum,item)=>sum+(item.distanceKm||0),0);
-  const monthStrength=monthPerformance.filter(item=>item.type==="STRENGTH");
-  const monthPilates=monthPerformance.filter(item=>item.type==="PILATES");
+  const rows=monthPerformance;
+  const {cards:[outdoor,,indoor]}=monthlyCards(rows,gears);
+  const monthCycling=rows.filter(item=>summarySport(item,gears)==="CYCLING");
+
+  const monthStrength=rows.filter(item=>item.type==="STRENGTH");
+  const monthSpinning=rows.filter(item=>summarySport(item,gears)==="SPINNING");
+  const workoutLabel=(a:PerformanceActivity,text:string)=>summarySport(a,gears)==="SPINNING"?
+    <><Velocity57/> {text.replace(/^🚴\s*/,"")}</>:text;
 
   const renderPeople=(title:string,list:Student[],empty:string,statusClass:string)=>
     <section className="today-summary-group">
@@ -2787,6 +2812,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
       const generic=/^(muscula[cç][aã]o|for[cç]a|strength|treino de for[cç]a)$/i.test(focus);
       return `🏋️ Musculação${focus&&!generic?` — ${focus}`:""}`;
     }
+    if(summarySport(activity,gears)==="SPINNING")return dayWorkouts([activity],gears)[0]?.summary||"Spinning";
     if(activity.type==="CYCLING"){
       const distance=activity.distanceKm&&activity.distanceKm>0
         ?` — ${activity.distanceKm.toLocaleString("pt-BR",{maximumFractionDigits:1})} km`
@@ -2864,12 +2890,12 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
 
   const details=<>
     {selectedMetric?<section className="home-exact-detail panel" aria-live="polite">
-      <div className="panel-head"><h2>{({workouts:"Meus treinos",programmed:"Alunos programados",attended:"Atendidos",absent:"Ausências",remaining:"Ainda faltam",sessions:"Atendimentos",assessments:"Avaliações",kids:"Aulas Kids",cycling:"Ciclismo",strength:"Musculação",pilates:"Pilates"} as Record<string,string>)[selectedMetric]}</h2><button type="button" className="secondary" onClick={wide?closeDetails:()=>setSelectedMetric(null)}>{wide?"Fechar ×":"Fechar"}</button></div>
+      <div className="panel-head"><h2>{({workouts:"Meus treinos",programmed:"Alunos programados",attended:"Atendidos",absent:"Ausências",remaining:"Ainda faltam",sessions:"Atendimentos",assessments:"Avaliações",kids:"Aulas Kids",cycling:"Ciclismo",strength:"Musculação",spinning:"Spinning"} as Record<string,string>)[selectedMetric]}</h2><button type="button" className="secondary" onClick={wide?closeDetails:()=>setSelectedMetric(null)}>{wide?"Fechar ×":"Fechar"}</button></div>
       <p className="muted">{["programmed","attended","absent","remaining","workouts"].includes(selectedMetric)?`Dia ${formatDate(today())}`:`Mês ${new Date(`${monthKey}-01T12:00:00`).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}`}</p>
       {wide&&selectedMetric==="workouts"&&<div className="workouts54">
         {workouts.length?workouts.map(({activity,name,details})=>
           <button type="button" key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}>
-            <b>{name}</b><span>{activity.title}</span><strong>{details}</strong><span aria-hidden="true">›</span>
+            <b>{workoutLabel(activity,name)}</b><span>{activity.title}</span><strong>{details}</strong><span aria-hidden="true">›</span>
           </button>
         ):<p>Nenhum treino registrado hoje.</p>}
         <button type="button" className="secondary" onClick={onPerformance}>Abrir Performance</button>
@@ -2881,7 +2907,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
       {selectedMetric==="sessions"?<div className="month-closing-detail-list">{monthSessionRows.map(({student,session})=><button key={student.id+session.id} onClick={()=>onStudent(student.id)}><span>{formatDate(session.date)} · {session.workoutName||"Atendimento"}</span><strong>{student.name}</strong></button>)}{!monthSessionRows.length?<p>Nenhum atendimento neste mês.</p>:null}</div>:null}
       {selectedMetric==="assessments"?<div className="month-closing-detail-list">{monthAssessmentRows.map(({student,assessment})=><button key={student.id+assessment.id} onClick={()=>onStudent(student.id,"assessments")}><span>{formatDate(assessment.date)}</span><strong>{student.name}</strong></button>)}{!monthAssessmentRows.length?<p>Nenhuma avaliação neste mês.</p>:null}</div>:null}
       {selectedMetric==="kids"?<div className="month-closing-detail-list">{(monthKidsRows??monthEvents.filter(event=>Boolean(kidsCalendarRequest(event)))).map(event=><button key={event.id} onClick={()=>kidsCalendarRequest(event)?onKids(event):onKidsModule()}><span>{formatDate(event.start.slice(0,10))} · {formatCalendarTime(event)}</span><strong>{event.summary}</strong></button>)}{monthKids===0?<p>Nenhuma aula Kids neste mês.</p>:null}</div>:null}
-      {["cycling","strength","pilates"].includes(selectedMetric)?<div className="month-closing-detail-list">{(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthPilates).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}{activity.type==="CYCLING"?` · ${(activity.distanceKm||0).toLocaleString("pt-BR",{maximumFractionDigits:1})} km`:""}</span><strong>{activity.title||activityTodayLine(activity)}</strong></button>)}{!(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthPilates).length?<p>Nenhum registro neste mês.</p>:null}{selectedMetric==="cycling"?<p>Total: {monthCyclingDistance.toLocaleString("pt-BR",{maximumFractionDigits:1})} km</p>:null}</div>:null}
+      {["cycling","strength","spinning"].includes(selectedMetric)?<div className="month-closing-detail-list">{(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthSpinning).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}{selectedMetric==="cycling"?` · ${(activity.distanceKm||0).toLocaleString("pt-BR",{maximumFractionDigits:1})} km`:""}</span><strong>{workoutLabel(activity,activity.title||activityTodayLine(activity))}</strong></button>)}{!(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthSpinning).length?<p>Nenhum registro neste mês.</p>:null}{selectedMetric==="cycling"?<p>Total: {outdoor.detail}</p>:selectedMetric==="spinning"?<p>{indoor.detail}</p>:null}</div>:null}
     </section>:null}
 
     {showMonthClosing?
@@ -2911,7 +2937,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
           </article>
           <article>
             <header><strong>Ciclismo</strong><b>{monthCycling.length}</b></header>
-            <p className="muted">{monthCyclingDistance.toLocaleString("pt-BR",{maximumFractionDigits:1})} km registrados no mês.</p>
+            <p className="muted">{outdoor.detail}</p>
             <div className="month-closing-detail-list">{monthCycling.slice(0,5).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}</span><strong>{activity.title}</strong></button>)}</div>
             <button className="secondary compact-action" onClick={onPerformance}>Abrir Performance</button>
           </article>
@@ -2921,8 +2947,9 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <button className="secondary compact-action" onClick={onPerformance}>Abrir Performance</button>
           </article>
           <article>
-            <header><strong>Pilates</strong><b>{monthPilates.length}</b></header>
-            <div className="month-closing-detail-list">{monthPilates.slice(0,5).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}</span><strong>{activity.title}</strong></button>)}</div>
+            <header><strong><Velocity57/> Spinning</strong><b>{monthSpinning.length}</b></header>
+            <p className="muted">{indoor.detail}</p>
+            <div className="month-closing-detail-list">{monthSpinning.slice(0,5).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}</span><strong>{activity.title}</strong></button>)}</div>
             <button className="secondary compact-action" onClick={onPerformance}>Abrir Performance</button>
           </article>
         </div>
@@ -2949,6 +2976,31 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
     :null}
   </>;
   const inlineDetails=expanded?<div key={selectedMetric||String(showSummary)} className={wide?"desk-details":"m53-details"} id="desk-home-details" data-period={isDay?"day":"month"}>{details}</div>:null;
+  const [monthTarget,setMonthTarget]=useState<HTMLElement|null>(null);
+  useLayoutEffect(()=>{setMonthTarget(wide?null:document.getElementById("month-home57"))},[wide]);
+  const closing=<>
+      <section
+        className="today-highlight-card month-closing-today-card"
+      >
+        <div>
+          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showMonthClosing} aria-controls={wide&&showMonthClosing?"desk-home-details":undefined} onClick={()=>{setShowSummary(false);setSelectedMetric(null);setShowMonthClosing(value=>!value);}}>Fechamento do mês</button></strong>
+          <span className="highlight-lines">
+            <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
+            <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
+            <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
+            <small {...metricAction("strength")}><b>{monthStrength.length}</b><span className="home-metric-label">musculação</span></small>
+            {([["cycling",outdoor],["spinning",indoor]] as const).map(([id,card])=>
+              <small key={id} {...metricAction(id)} data-sport57={id}>
+                <b>{card.count}</b><span className="home-metric-label">{id==="spinning"?<Velocity57/>:"🚴"} {card.title}
+                <span className="home-metric-distance"><b>{card.detail.replace(" no total","")}</b></span></span>
+              </small>)}
+          </span>
+        </div>
+      </section>
+
+
+      {!isDay?inlineDetails:null}
+  </>;
   return <>
     <div className="today-highlight-grid todoist-home-grid">
 
@@ -2971,7 +3023,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
               <b>{workouts.length}</b><span className="home-metric-label">Meus treinos</span>
               <span className="lines54">
                 {!workouts.length&&<span>Nenhum treino</span>}
-                {workouts.slice(0,2).map(({activity,summary})=><span key={activity.id} title={summary}>{summary}</span>)}
+                {workouts.slice(0,2).map(({activity,summary})=><span key={activity.id} title={summary}>{workoutLabel(activity,summary)}</span>)}
                 {workouts.length>2&&<span>+{workouts.length-2} {workouts.length===3?"treino":"treinos"}</span>}
               </span>
             </small>}
@@ -3002,24 +3054,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
 
 
       {isDay?inlineDetails:null}
-      <section
-        className="today-highlight-card month-closing-today-card"
-      >
-        <div>
-          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showMonthClosing} aria-controls={wide&&showMonthClosing?"desk-home-details":undefined} onClick={()=>{setShowSummary(false);setSelectedMetric(null);setShowMonthClosing(value=>!value);}}>Fechamento do mês</button></strong>
-          <span className="highlight-lines">
-            <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
-            <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
-            <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
-            <small {...metricAction("cycling")}><b>{monthCycling.length}</b><span className="home-metric-label">ciclismo<span className="home-metric-distance"><b>{monthCyclingDistance.toLocaleString("pt-BR",{maximumFractionDigits:1})} km</b></span></span></small>
-            <small {...metricAction("strength")}><b>{monthStrength.length}</b><span className="home-metric-label">musculação</span></small>
-            <small {...metricAction("pilates")}><b>{monthPilates.length}</b><span className="home-metric-label">pilates</span></small>
-          </span>
-        </div>
-      </section>
-
-
-      {!isDay?inlineDetails:null}
+      {wide?closing:monthTarget?createPortal(closing,monthTarget):null}
       {!wide&&<button
         className={`today-highlight-card performance-today-card ${performanceActivities.length?"":"performance-today-empty"}`}
         onClick={onPerformance}
@@ -3030,7 +3065,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <span className="performance-today-list">
               {performanceActivities.map(activity=>
                 <span className="performance-today-row" key={activity.id} role="button" tabIndex={0} onClick={event=>{event.stopPropagation();onOpenPerformanceActivity(activity);}} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();onOpenPerformanceActivity(activity);}}}>
-                  <b style={{fontWeight:400}}>{activityTodayLine(activity)}</b>
+                  <b style={{fontWeight:400}}>{workoutLabel(activity,activityTodayLine(activity))}</b>
                 </span>
               )}
             </span>

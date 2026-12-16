@@ -1,5 +1,6 @@
 "use client";
 import {useState,useEffect,useRef} from "react";
+import {useWeekHeader} from "../weekScroll57";
 import type {Student,CalendarEvent} from "@/types/models";
 import {conflict,hhmm,midnight,weekLayout,type Slot} from "./week52";
 type Info={people:Student[];ball?:string;fixed?:boolean;absent:(s:Student)=>boolean};
@@ -12,14 +13,13 @@ export function Week52({events,days,info,compact,today,open,student,fit,connecte
  useEffect(()=>{const id=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(id)},[]);
  const key=days[0]+String(compact);
  const rail=useRef<HTMLDivElement>(null);
+ useWeekHeader(rail);
  useEffect(()=>{
-  if(!rail.current)return;
-  const n=slots.findIndex(t=>t>=300);
-  rail.current.scrollTop=scroll.current.key===key?scroll.current.y:compact?0:Math.max(0,n*42);
+  if(rail.current)rail.current.scrollLeft=scroll.current.key===key?scroll.current.y:0;
  },[key,scroll]);
  const next=events.filter(e=>!e.allDay&&Date.parse(e.start)>=now&&(info(e).ball||info(e).people.length)).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))[0];
  const multi=columns.map(c=>Math.max(1,...c.map(b=>b.lanes)));
- return <div className="week52" tabIndex={0} aria-label="Grade semanal de segunda a sábado" ref={rail} onScroll={e=>{scroll.current={key,y:e.currentTarget.scrollTop}}}>
+ return <div className="week52" tabIndex={0} aria-label="Grade semanal de segunda a sábado" ref={rail} onScroll={e=>{scroll.current={key,y:e.currentTarget.scrollLeft}}}>
  <div className="grid52" style={{gridTemplateRows:"auto "+track,gridTemplateColumns:"64px "+multi.map(k=>"minmax("+k*130+"px,"+k+"fr)").join(" ")}}>
  <b className="day52 corner52">Hora</b>
  {slots.map(t=><time className="hour52" style={{gridRow:place(t,t+30),gridColumn:1}} key={t}>{hhmm(t)}</time>)}

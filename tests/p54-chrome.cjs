@@ -194,7 +194,7 @@ async function run(){
       const root=document.querySelector('.week52'),q=s=>root.querySelector(s),box=e=>e.getBoundingClientRect();
       const cells=[...root.querySelectorAll('.day52')],bg=e=>getComputedStyle(e).backgroundColor;
       const y=cells.map(e=>box(e).y);root.scrollTop=root.scrollHeight;root.scrollLeft=root.scrollWidth;
-      return {frozen:root.scrollTop>100&&cells.every((e,i)=>Math.abs(box(e).y-y[i])<1),
+      return {frozen:root.scrollHeight===root.clientHeight&&root.scrollTop===0&&cells.every((e,i)=>Math.abs(box(e).y-y[i])<1),
         aligned:cells.slice(1).every(e=>{const col=[...e.parentElement.querySelectorAll('.slot52')][0];return Math.abs(box(e).x-box(col).x)<1&&Math.abs(box(e).width-box(col).width)<1}),
         colors:cells.map(bg),counts:cells.slice(1).every(e=>/eventos/.test(e.innerText)),today:q('.day52[data-today=true]').innerText};
      });

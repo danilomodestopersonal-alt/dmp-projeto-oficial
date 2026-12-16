@@ -1,3 +1,4 @@
+import {Velocity57} from "../Velocity57";
 import {monthlyCards,summarySport,uniqueSessions,type SummarySport} from "../desktop/modalities";
 import {activityGearId,automaticCycling,gearDisplay} from '@/lib/performance-cycling';
 import type {PerformanceGear} from '@/types/performance';
@@ -98,11 +99,7 @@ const ACTIVITY_ICONS: Record<PerformanceActivityType, string> = {
 
 function DmpActivityIcon({type}:{type:SummarySport}) {
   if(type==="UNRESOLVED")return <b aria-hidden="true">?</b>;
-  if(type==="SPINNING")return <svg className="spin55" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 21h20M4 21l4-6-2-9M3 6h6M7 10l9-3 1 4M16 7l-1-4h3l3-1"/>
-    <circle cx="17" cy="15" r="4.5"/>
-    <path d="M13 15H8l-2-2H4m4 2 2 3h1M19 19l1 2"/>
-  </svg>;
+  if(type==="SPINNING")return <Velocity57/>;
   if(type === "STRENGTH") {
     return <svg className={styles.dmpDumbbellIcon} viewBox="0 0 36 24" aria-hidden="true" focusable="false">
       <rect x="2" y="7" width="4" height="10" rx="1.4"/>
@@ -1148,7 +1145,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                   <div><span className={styles.kicker}>ÚLTIMAS ATIVIDADES</span><h2>Histórico recente</h2></div>
                   <button className="secondary" onClick={() => setTab("activities")}>Ver histórico</button>
                 </div>
-                {data.activities.length ? data.activities.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(activity => <ActivityRow sport={wideWorkspace?undefined:summarySport(activity,data.gears)} key={activity.id} activity={activity} compact onClick={() => setDetailActivity(activity)} />) : <Empty text="Nenhuma atividade registrada ainda." action="Registrar" onClick={openNewActivity} />}
+                {data.activities.length ? data.activities.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(activity => <ActivityRow sport={summarySport(activity,data.gears)} key={activity.id} activity={activity} compact onClick={() => setDetailActivity(activity)} />) : <Empty text="Nenhuma atividade registrada ainda." action="Registrar" onClick={openNewActivity} />}
               </section>
 
               <section className={styles.panel}>
@@ -1182,7 +1179,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
             <div className={styles.list}>
               {filteredActivities.length ? filteredActivities.map(activity => (
                 <div className={styles.editableRow} key={activity.id}>
-                  <ActivityRow sport={wideWorkspace?undefined:summarySport(activity,data.gears)} activity={activity} onClick={() => setDetailActivity(activity)} />
+                  <ActivityRow sport={summarySport(activity,data.gears)} activity={activity} onClick={() => setDetailActivity(activity)} />
                   <div className={styles.rowActions}><button className="secondary" onClick={() => openEditActivity(activity)}>Editar</button><button className={styles.dangerButton} onClick={() => void deleteActivity(activity.id)}>Excluir</button></div>
                 </div>
               )) : <Empty text="Nenhuma atividade encontrada com estes filtros." action="Registrar atividade" onClick={openNewActivity} />}
@@ -1275,7 +1272,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
       {consultMonth?<ModalShell title={`Atividades de ${consultMonth.split("-").reverse().join("/")}`} eyebrow="ORIGEM DOS INDICADORES" onClose={()=>setConsultMonth(null)}>
         <p>As mesmas atividades usadas nos totais de distância, tempo, altimetria e treinos deste mês.</p>
-        {data.activities.filter(activity=>activity.date.startsWith(consultMonth)).sort((a,b)=>b.date.localeCompare(a.date)).map(activity=><ActivityRow sport={wideWorkspace?undefined:summarySport(activity,data.gears)} key={activity.id} activity={activity} onClick={()=>{setConsultMonth(null);setDetailActivity(activity);}}/>)}
+        {data.activities.filter(activity=>activity.date.startsWith(consultMonth)).sort((a,b)=>b.date.localeCompare(a.date)).map(activity=><ActivityRow sport={summarySport(activity,data.gears)} key={activity.id} activity={activity} onClick={()=>{setConsultMonth(null);setDetailActivity(activity);}}/>)}
         {!data.activities.some(activity=>activity.date.startsWith(consultMonth))?<p>Nenhuma atividade registrada neste mês.</p>:null}
       </ModalShell>:null}
       {modal === "activity" ? (

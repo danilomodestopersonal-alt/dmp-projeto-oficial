@@ -158,7 +158,7 @@ async function run(){
    phase='keyboard';
    await resize(1366,768);
    const active='[data-home-metric][aria-expanded=true]',panel='#desk-home-details';
-   for(const [idx,name] of ['programmed','attended','absent','remaining','sessions','assessments','kids','cycling','strength','pilates'].entries()){
+   for(const [idx,name] of ['programmed','attended','absent','remaining','sessions','assessments','kids','cycling','strength','spinning'].entries()){
     const sel='[data-home-metric="'+name+'"]';
     const startY=await inspect(s=>{const e=document.querySelector(s);e.scrollIntoView({block:'center'});e.focus({preventScroll:true});return scrollY},sel);
     if(idx%3===0)await click(sel);else await key(idx%3===1?'Enter':'Space');

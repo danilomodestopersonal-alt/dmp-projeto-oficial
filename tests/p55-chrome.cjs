@@ -171,7 +171,7 @@ async function run(){
      A.equal(perf.icons.length,3);A.equal(new Set(perf.icons.map(i=>i.shape)).size,1);
      for(const i of perf.icons){
        A.ok(i.size>=11,phase+' tamanho '+i.size);
-       A.equal(i.line,!phone&&(i.today||i.card)?'rgb(23, 72, 59)':'rgb(255, 255, 255)',phase);
+       A.equal(i.line,'rgb(255, 235, 87)',phase);
      }
      if(!phone){
        A.equal(perf.bg,'rgb(18, 60, 50)');A.equal(perf.active,'rgb(40, 87, 71)');A.equal(perf.day,'rgb(32, 71, 62)');
@@ -193,33 +193,33 @@ async function run(){
      if(!phone){A.equal(await runJS('document.querySelectorAll(".week55").length'),0);console.log('PASS '+phase);continue}
      const grid=await inspect(()=>{
        const area=document.querySelector('.week55 .m53-week'),head=area.firstElementChild;
-       const cols=[...head.querySelectorAll('button')],button=[...area.querySelectorAll('.m53-event')];
+       const cols=[...head.querySelectorAll('div>button:first-child')],button=[...area.querySelectorAll('.m53-event')];
        const names=[...area.querySelectorAll('.name55')].map(e=>{
          const s=getComputedStyle(e);return {text:e.textContent,name:e.title,font:parseFloat(s.fontSize),fits:e.scrollWidth<=e.clientWidth+1&&e.clientHeight<=parseFloat(s.lineHeight)+1};
        });
-       const left=area.getBoundingClientRect().left,offset=head.firstElementChild.getBoundingClientRect().width;
-       return {days:cols.length,first:cols[0].textContent,last:cols[6].textContent,step:cols[1].getBoundingClientRect().width,
+       const left=area.getBoundingClientRect().left,offset=0;
+       return {days:cols.length,first:cols[0].textContent,last:cols[6].textContent,step:cols[1].parentElement.getBoundingClientRect().width,
          today:head.querySelector('[aria-current]').getBoundingClientRect().left-left-offset,
          scroll:area.scrollLeft,total:area.scrollWidth,viewport:area.clientWidth,bar:document.querySelector('.pan55').offsetWidth,
          names,counts:button.map(e=>e.querySelectorAll('.name55').length),absent:area.querySelectorAll('.m53-event em').length,
          labels:button.map(e=>e.ariaLabel),kinds:[...new Set(button.map(e=>e.dataset.kind))]};
      });
-     measurements.push({name:phase,grid});A.equal(grid.days,7);A.match(grid.first,/Seg14/);A.match(grid.last,/Dom20/);
-     A.ok(Math.abs(grid.today-3)<2&&grid.step>=127&&grid.bar>150&&grid.scroll>0&&grid.total>grid.viewport);
+     measurements.push({name:phase,grid});A.equal(grid.days,7);A.match(grid.first,/Seg 14/);A.match(grid.last,/Dom 20/);
+     A.ok(Math.abs(grid.today-3)<2&&Math.abs(grid.step*2+6-grid.viewport)<2&&grid.bar>150&&grid.scroll>0&&grid.total>grid.viewport);
      for(const count of [1,2,3,4])A.ok(grid.counts.includes(count),phase+' '+count);
      A.ok(grid.absent>=2);A.deepEqual(grid.kinds.sort(),['appointment','kids','personal']);
      A.ok(grid.labels.some(t=>/Dia inteiro.*Congresso/.test(t)));A.ok(grid.labels.some(t=>t.includes('Pilates')));
      A.ok(grid.labels.some(t=>t.includes('Adriana Cristina de Albuquerque Monteiro')));
      A.ok(grid.names.length>=25);for(const n of grid.names){A.ok(n.fits&&n.font>=12,JSON.stringify(n));if(n.name.length<=16)A.equal(n.text,n.name);}
-     A.ok(grid.names.some(n=>n.name.startsWith('Adriana')&&n.text.startsWith('Adriana')&&n.name!==n.text));
+     A.ok(grid.names.some(n=>n.name.startsWith('Adriana')&&n.text.startsWith('Adriana')&&(w>430||n.name!==n.text)));
      const pan=async value=>{await enter('.pan55',String(value));await delay(50)};
      await pan(0);
      const check=()=>inspect(()=>{
-       const area=document.querySelector('.m53-week'),head=area.firstElementChild,times=area.querySelectorAll('time');
-       const r=area.getBoundingClientRect(),cols=head.querySelectorAll('button'),last=cols[6].getBoundingClientRect();
-       return {x:area.scrollLeft,y:area.scrollTop,top:head.getBoundingClientRect().top-r.top,
-         hours:[...times].every(e=>Math.abs(e.getBoundingClientRect().left-r.left)<1),
-         end:Math.abs(last.right-r.left-area.clientWidth),aligned:[...cols].every((e,i)=>Math.abs(e.getBoundingClientRect().left-times[0].nextElementSibling.children[i].getBoundingClientRect().left)<1)};
+       const area=document.querySelector('.m53-week'),head=area.firstElementChild,times=area.querySelectorAll('.day57');
+       const r=area.getBoundingClientRect(),cols=head.children,last=cols[6].getBoundingClientRect();
+       return {x:area.scrollLeft,y:scrollY,top:head.getBoundingClientRect().top-Math.max(0,r.top),
+         hours:area.scrollHeight===area.clientHeight&&area.scrollTop===0&&!area.querySelector('.m53-slot'),
+         end:Math.abs(last.right-r.left-area.clientWidth),aligned:[...cols].every((e,i)=>Math.abs(e.getBoundingClientRect().left-times[i].getBoundingClientRect().left)<1)};
      });
      const monday=await check();A.equal(monday.x,0);A.ok(monday.hours&&monday.aligned);
      if(w===390){
@@ -231,10 +231,10 @@ async function run(){
        const afterTouch=await check();A.ok(afterTouch.x>64&&afterTouch.hours);measurements.push({name:'Deslize por toque',afterTouch});
        await commands('Emulation.setTouchEmulationEnabled',{enabled:false});
      }
-     await pan(grid.total);await runJS('document.querySelector(".m53-week").scrollTop=250');await delay(180);
-     const sunday=await check();A.ok(sunday.y>0&&Math.abs(sunday.top)<1&&sunday.end<2&&sunday.hours&&sunday.aligned,phase+JSON.stringify(sunday));
+     await pan(grid.total);await runJS('window.scrollTo(0,Math.max(0,document.querySelector(".m53-week").getBoundingClientRect().top+scrollY+50))');await delay(180);
+     const sunday=await check();A.ok(Math.abs(sunday.top)<1.1&&sunday.end<2&&sunday.hours&&sunday.aligned,phase+JSON.stringify(sunday));
      measurements.push({name:'Bordas '+w,monday,sunday});await shot('Domingo-'+w);
-     await runJS('document.querySelector(".m53-week").scrollTop=0');
+     await runJS('window.scrollTo(0,0)');
      if([320,390,768].includes(w)){
        await click('button[aria-label="Próximo período"]');await visible('button[aria-label="Abrir 22/12/2026"]');A.equal((await check()).x,0);
        await click('button[aria-label="Período anterior"]');await visible('button[aria-current="date"]');A.ok((await check()).x>0);

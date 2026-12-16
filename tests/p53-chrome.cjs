@@ -118,10 +118,15 @@ async function run(){
     const main=document.querySelector('main');
     const visible=[...main.querySelectorAll('*')].filter(e=>e instanceof HTMLElement&&e.offsetWidth&&e.offsetHeight&&!e.closest('[aria-hidden=true], details:not([open])>*:not(summary),option,svg,.mini-month,.sheet52 thead,[class*="FinanceiroPage_reportTable__"] thead'));
     const label=e=>e.localName+'.'+String(e.className).replace(/__\w{5}/g,'').slice(0,46)+' '+e.textContent.slice(0,17)+' '+e.clientWidth+'/'+e.scrollWidth;
-    // Only the week's internal grid may pan. Validate all descendants against its scrollable bounds.
+    // Only the module strip and the week may pan. Contents must fit their scrollable bounds.
+    const nav=main.querySelector('nav.dashboard-nav');
     const week=main.querySelector('.week55 .m53-week');
     if(week && (!['auto','scroll'].includes(getComputedStyle(week).overflowX)||week.scrollWidth<=week.clientWidth))throw Error('Semana sem rolagem');
     const outside=e=>{
+      if(nav && e!==nav && nav.contains(e)){
+        const r=e.getBoundingClientRect(),origin=nav.getBoundingClientRect().left-nav.scrollLeft;
+        return r.left<origin-1 || r.right>origin+nav.scrollWidth+1;
+      }
       if(week && e!==week && week.contains(e)){
         const r=e.getBoundingClientRect(),origin=week.getBoundingClientRect().left-week.scrollLeft;
         return r.left<origin-1 || r.right>origin+week.scrollWidth+1;
@@ -129,7 +134,7 @@ async function run(){
       return e.getBoundingClientRect().right>d.clientWidth+1||e.getBoundingClientRect().left< -1;
     };
     const beyond=visible.filter(outside).map(label);
-    const clip=visible.filter(e=>e!==week&&e.clientWidth>0&&e.scrollWidth>e.clientWidth+3&&e.tagName!=='INPUT'&&e.tagName!=='SELECT'&&e.tagName!=='TEXTAREA'&&!e.className.includes('srOnly')).map(label);
+    const clip=visible.filter(e=>e!==week&&e!==nav&&!(week?.contains(e)&&e.matches('.head57,.columns57')&&e.scrollWidth<=week.scrollWidth+1)&&e.clientWidth>0&&e.scrollWidth>e.clientWidth+3&&e.tagName!=='INPUT'&&e.tagName!=='SELECT'&&e.tagName!=='TEXTAREA'&&!e.className.includes('srOnly')).map(label);
     const scroller=document.querySelector('.m53-childbody');
     const footer=scroller?.nextElementSibling;
     const safeFooter=!!scroller && scroller.clientHeight>0 && scroller.getBoundingClientRect().bottom<=footer.getBoundingClientRect().top+1 && footer.getBoundingClientRect().bottom<=innerHeight+1;
@@ -137,7 +142,7 @@ async function run(){
     const columns=sel=>{const el=main.querySelector(sel);return el?getComputedStyle(el).gridTemplateColumns.split(' ').length:0};
     const currency=visible.filter(e=>e.clientWidth>0&&/R\$\s*\d/.test(e.innerText)&&e.childElementCount===0&&e.scrollWidth>e.clientWidth+2).map(label);
     return {safeFooter,view:main.dataset.m53,width:d.clientWidth,over:d.scrollWidth-d.clientWidth,height:d.scrollHeight,beyond:[...new Set(beyond)].slice(0,9),clip:[...new Set(clip)].slice(0,10),currency,errors:window.errors,
-     sports:count('.desk-sports article'),nav:count('.dashboard-nav button:not([hidden])'),indicators:columns('.today-summary-card .highlight-lines'),days:count('.m53-week>.m53-days>button'),events:count('.m53-event'),summary:columns('.meters52'),reports:columns('.report-metric-grid'),notebook:count('.student-profile-primary-tabs button')};
+     sports:count('.desk-sports article'),nav:count('.dashboard-nav button:not([hidden])'),indicators:columns('.today-summary-card .highlight-lines'),days:count('.m53-week>.head57>div>button:first-child'),events:count('.m53-event'),summary:columns('.meters52'),reports:columns('.report-metric-grid'),notebook:count('.student-profile-primary-tabs button')};
    });
    measurements.push({name,w,...r});
    if(r.over||r.clip.length||r.beyond.length||r.errors.length||r.currency.length)console.log(name,w,r.over,[...r.clip,...r.beyond,...r.currency].join(';'),r.errors);
@@ -146,7 +151,7 @@ async function run(){
   fs.writeFileSync(path.join(out,'mobile.json'),JSON.stringify(measurements,null,1))
  };
  await audit("Home");
- for (const key of ["programmed","attended","absent","remaining","sessions","assessments","kids","cycling","strength"]){
+ for (const key of ["programmed","attended","absent","remaining","sessions","assessments","kids","cycling","strength","spinning"]){
   await click('[data-home-metric="'+key+'"]');
   await visible('.m53-details .home-exact-detail');
   A.ok(await runJS("document.querySelector('.m53-details').previousElementSibling.contains(document.querySelector('[data-home-metric=\""+key+"\"]'))"),key);
@@ -191,7 +196,7 @@ async function run(){
    const msg=r.name+' '+r.w;
    A.equal(r.width,r.w,msg);A.equal(r.over,0,msg);
    for(const k of ['clip','beyond','errors','currency'])A.deepEqual(r[k],[],msg+' '+k);
-   if(!r.name.startsWith('Student')||r.name==='Students')A.equal(r.nav,6,msg);
+   if(!r.name.startsWith('Student')||r.name==='Students')A.equal(r.nav,11,msg);
    if(r.name==='Child')A.ok(r.safeFooter,msg+' footer');
    if(r.name==='Home')A.equal(r.indicators,2,msg);
    if(r.name==='Agenda'||r.name==='Agenda-week'){A.equal(r.days,7,msg);A.ok(r.events>=7,msg)}
