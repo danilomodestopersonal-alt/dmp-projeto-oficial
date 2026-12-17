@@ -1625,7 +1625,7 @@ fetch("/api/google/status")
     if(target.kind==="home"){consume();setView("today");return;}
     if(target.kind==="student"){const student=students.find(s=>s.id===target.id);consume();if(student)openStudent(student.id);else alert("Aluno não encontrado. O registro pode ter sido removido.");return;}
     if(target.kind==="performance"){consume();setSelectedPerformanceActivityId(target.id||null);setView("performance");return;}
-    if(target.kind==="kids"&&target.kids){consume();setKidsStudentRequest(null);setKidsLessonRequest(target.kids);setKidsEntryKey(current=>current+1);setView("kids");return;}
+    if(target.kind==="kids"&&target.kids){consume();setKidsStudentRequest(null);setKidsLessonRequest({...target.kids,widgetEventId:target.id});setKidsEntryKey(current=>current+1);setView("kids");return;}
     if(target.kind==="commitment"){const note=notes.find(n=>n.id===target.id);if(!note)return;consume();setView("today");startEditingNote(note);return;}
     setCalendarAnchor(target.date);
     let preferred:string|null=null;

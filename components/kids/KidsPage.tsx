@@ -43,7 +43,27 @@ import {
 
 type KidsTab = "dashboard" | "agenda" | "classes" | "students" | "replacements" | "events" | "reports";
 type AgendaFilter = "ALL" | "COMPLETED" | "CANCELLED";
-export type KidsLessonOpenRequest={date:string;time:string;category:KidsCategory;lessonId?:string};
+export type KidsLessonOpenRequest={date:string;time:string;category:KidsCategory;lessonId?:string;widgetEventId?:string};
+
+// Widget event IDs may be Google occurrence IDs. Only a local lesson ID is authoritative.
+function matchWidgetLesson(data:KidsData,request:KidsLessonOpenRequest):KidsLesson|null{
+  const eventId=request.widgetEventId?.trim();
+  if(!eventId)return null;
+  const local=eventId.startsWith("dmp-kids:")?eventId.slice("dmp-kids:".length):undefined;
+  if(local!==undefined&&(!local||request.lessonId&&local!==request.lessonId))return null;
+  const expected=request.lessonId||local;
+  const matches=data.lessons.filter(lesson=>{
+    if(lesson.date!==request.date||!lesson.id||expected&&lesson.id!==expected)return false;
+    if(lesson.status==="CANCELLED"||lesson.status==="HOLIDAY"||lesson.teacherSubstitution?.date===lesson.date)return false;
+    const group=kidsLessonClass(data,lesson);
+    if(!group&&!(lesson.kind==="REPLACEMENT"&&lesson.replacementCategory))return false;
+    const category=lesson.replacementCategory||group?.category;
+    const time=lesson.replacementStartTime||group?.startTime;
+    return time===request.time&&category===request.category;
+  });
+  if(matches.length!==1||data.lessons.filter(item=>item.id===matches[0].id).length!==1)return null;
+  return matches[0];
+}
 const categoryLabel: Record<KidsCategory, string> = {
   RED: "Vermelha",
   ORANGE: "Laranja",
@@ -95,7 +115,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
   const [data, setData] = useState<KidsData | null>(null);
   const wide52=useWideWorkspace();
   const latestAttendance=useRef<KidsData|null>(null);
-  const [tab, setTab] = useState<KidsTab>("dashboard");
+  const [tab, setTab] = useState<KidsTab>(openRequest?.widgetEventId!==undefined?"agenda":"dashboard");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -114,6 +134,8 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
   const [studentSearch,setStudentSearch]=useState("");
   const [dashboardStudentSearch,setDashboardStudentSearch]=useState("");
   const [replacementSearch,setReplacementSearch]=useState("");
+  const widgetEntry=openRequest?.widgetEventId!==undefined;
+  const openedWidget=useRef<KidsLessonOpenRequest|null>(null);
   const kidsHistoryReady=useRef(false);
   const kidsBackRestoring=useRef(false);
 
@@ -121,7 +143,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
     const snapshot={...window.history.state,dmpKids:true,dmpKidsMonth:month,dmpKidsAgendaFilter:agendaFilter,dmpKidsTab:tab,dmpKidsLessonId:lessonId,dmpKidsClassId:classId,dmpKidsStudentId:studentId};
     if(!kidsHistoryReady.current){
       const saved=window.history.state;
-      if(saved?.view==="kids"&&saved?.dmpKids&&["dashboard","agenda","classes","students","replacements","events","reports"].includes(saved.dmpKidsTab)){
+      if(!widgetEntry&&saved?.view==="kids"&&saved?.dmpKids&&["dashboard","agenda","classes","students","replacements","events","reports"].includes(saved.dmpKidsTab)){
         setTab(saved.dmpKidsTab);setLessonId(saved.dmpKidsLessonId||null);setClassId(saved.dmpKidsClassId||null);setStudentId(saved.dmpKidsStudentId||null);
         if(/^\d{4}-\d{2}$/.test(saved.dmpKidsMonth||""))setMonth(saved.dmpKidsMonth);
         if(["ALL","COMPLETED","CANCELLED"].includes(saved.dmpKidsAgendaFilter))setAgendaFilter(saved.dmpKidsAgendaFilter);
@@ -158,6 +180,15 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
   }, []);
   useEffect(()=>{
     if(!data||!openRequest)return;
+    if(widgetEntry){
+      if(loading||openedWidget.current===openRequest)return;
+      openedWidget.current=openRequest;
+      const target=matchWidgetLesson(data,openRequest);
+      setTab("agenda");setMonth(openRequest.date.slice(0,7));setAgendaFilter("ALL");
+      setStudentId(null);setClassId(null);setLessonId(target?.id||null);
+      if(!target)setNotice("Não foi possível confirmar uma única aula Kids em "+formatDate(openRequest.date)+" às "+openRequest.time+". Confira a turma na agenda.");
+      return;
+    }
     const target=data.lessons.find(lesson=>{
       if(openRequest.lessonId)return lesson.id===openRequest.lessonId;
       const lessonClass=data.classes.find(group=>group.id===lesson.classId);
@@ -166,7 +197,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
       return lesson.date===openRequest.date&&category===openRequest.category&&time===openRequest.time;
     });
     if(target){setTab("agenda");setLessonId(target.id);}
-  },[data,openRequest]);
+  },[data,openRequest,widgetEntry,loading]);
   useEffect(()=>{
     if(!data||!openStudentId)return;
     const exists=data.classes.some(group=>group.students.some(student=>student.id===openStudentId));
@@ -201,6 +232,8 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
           "dmp_kids_cloud_updated_at"
         );
       }
+      // Opening a widget is read-only. Absences still go through the normal editor and version check.
+      if(widgetEntry&&!payload.data)throw new Error("A agenda Kids ainda não está disponível.");
       let next = normalizeKidsData(payload.data || createKidsSeed());
       try {
         const financeResponse = await fetch("/api/finance", {
@@ -212,7 +245,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
             const reconciled=reconcileKidsFinance(financePayload.data as FinanceData,next);
             setFinanceData(reconciled.data);
             next=mergeFinanceProfiles(next,reconciled.data);
-            if(reconciled.changed){
+            if(reconciled.changed&&!widgetEntry){
               await createFinanceSafetyBackup();
               const financeHeaders:Record<string,string>={
                 "Content-Type":"application/json"
@@ -244,10 +277,10 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
       }
 
       setData(next);
-      if (
+      if (!widgetEntry&&(
         !payload.data ||
         JSON.stringify(next) !== JSON.stringify(payload.data)
-      )
+      ))
         await persist(next, "Dados das aulas atualizados.");
     } catch {
       setNotice("Não foi possível carregar o Tênis Kids.");

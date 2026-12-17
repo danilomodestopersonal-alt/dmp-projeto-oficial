@@ -1,0 +1,17 @@
+{
+  "base": "c21f07d5a5fc2c4b8f4eedb74a498ca28307325d",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "162072d726208625cac847ab91918de7b9b0af487e35123aa9d35d3f667dc4be",
+      "after": "4b240db94f3645561821181bc7e054be254741036c220fd2dd168d12da9ce35c"
+    },
+    "components/desktop/workspace.css": {
+      "before": "655645381e0df4c5c08d1e34f71c632044582dca54135d8119565486029c5033",
+      "after": "070874b382f79d82095b56f8f582df56996a72a913760c2ae1904c1108f0f2f7"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "93698df75a9be296483b057798e27343f13f609bdf330a27be6ef5f201389d89",
+      "after": "4100f135b954fd910ad7310c086a19e7a8042a8a7f515f10bd1f7eb7989947ed"
+    }
+  }
+}

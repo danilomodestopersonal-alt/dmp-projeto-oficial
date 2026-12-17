@@ -111,7 +111,7 @@
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .desktop-agenda-rail { position:relative !important; top:auto !important; flex:1 1 auto !important; min-height:128px !important; height:auto !important; width:100% !important; margin:0 !important; display:flex !important; flex-direction:column !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .rail-resize-handle { left:-14px !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .agenda-rail-scroll { overflow-y:auto !important; min-height:0 !important; flex:1 !important; padding:5px !important }
-:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_content__"]:has([class*="DesktopAgendaRail_student__"]) { display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:1px 6px !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_content__"]:has([class*="DesktopAgendaRail_student__"]) { display:grid !important; grid-template-columns:minmax(0,1fr) !important; justify-items:start !important; gap:1px !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_student__"] { font-size:13px !important; max-width:100% !important; white-space:normal !important; overflow-wrap:anywhere !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_open__"] { padding:6px 8px !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .agenda-rail-encaixe { font-size:13px !important; min-height:32px !important }
@@ -435,7 +435,7 @@
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .mini-month-days button { font-size:13px !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .spotify-shortcut::before { display:none !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-card-title-toggle { text-align:left !important }
-:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_student__"]+[class*="DesktopAgendaRail_student__"]:before { content:"· " !important; color:#668470 !important }
+:is(#dmp-home-modern,main)[data-desk][data-desk=today] [class*="DesktopAgendaRail_student__"]+[class*="DesktopAgendaRail_student__"]::before { content:none !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .performance-today-empty>div { display:flex !important; gap:12px !important; align-items:center !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .performance-today-empty .highlight-lines { display:flex !important }
 :is(#dmp-home-modern,main)[data-desk][data-desk=today] .home-main-content .performance-today-empty .highlight-lines>small { width:auto !important; background:none !important }
