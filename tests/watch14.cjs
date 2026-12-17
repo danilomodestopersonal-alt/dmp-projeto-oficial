@@ -40,7 +40,7 @@ test('privacidade, horários e bloqueio de Kids, compromisso e dados sem autoriz
  assert.deepEqual(s.lists[0].map(x=>x.time),['05:30','05:30']);
  assert.deepEqual(s.lists[0].map(x=>x.name),['Ana M.','Bruno G.']);
 });
-for(const [what,change] of Object.entries({
+for(const ended of [false,true]) for(const [what,change] of Object.entries({
  'horário alterado':d=>d.google[0].start=clock('05:35'),
  'cancelamento':d=>d.google[0].cancelled=true,
  'outro ID':d=>d.google[0].id='other',
@@ -51,7 +51,13 @@ for(const [what,change] of Object.entries({
  'evento duplicado':d=>d.google.push(d.google[0]),
  'mudou para Kids':d=>d.google[0].summary='Kids Laranja',
  'outra revisão':d=>d.google[0].etag='new'
-}))test('bloqueio • '+what,()=>{let d=data(),t=mark(d);change(d);const before=JSON.stringify(d);assert.throws(()=>core.record(d,id,t,now+100));assert.equal(JSON.stringify(d),before);});
+}))test((ended?'encerrada • ':'bloqueio • ')+what,()=>{
+ const d=data(),stamp=ended?Date.parse(clock('07:00')):now;
+ const ref=core.snapshot(d,day,id,true,stamp,ended).rows.find(r=>r.people.length).people[0].ref;
+ assert.match(ref,/^[0-9a-f]{64}$/);const t={day,stamp,ref,action:'presence',afterClass:ended};
+ change(d);const before=JSON.stringify(d);
+ assert.throws(()=>core.record(d,id,t,stamp+100));assert.equal(JSON.stringify(d),before);
+});
 test('homônimos e nomes abreviados iguais',()=>{
  const d=data();d.students[1].name='Ana Martins';d.google[0].summary='Aula Ana Modelo e Ana Martins';assert(!JSON.stringify(view(d)).includes('"ref"'));
 });
@@ -69,14 +75,14 @@ test('validade da ativação, revínculo e calendário civil',()=>{
  assert(core.validDay('2028-02-29'));assert(!core.validDay('2026-02-29'));assert(!core.validDay('2026-12-32'));
 });
 test('API simulada • ativação, sessão, cache, confirmação após commit, rollback e revogação',async()=>{
- const old=global.Date;global.Date=class extends old{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
+ let serverTime=now,delayUpdate=0; const old=global.Date;global.Date=class extends old{constructor(...args){super(...(args.length?args:[serverTime]));}static now(){return serverTime;}};
  try{
  const d=data(),log=[];let user=false,device=true,revoked=false,down=false,dbFail=false,staged,network=false;
  const db={connect:async()=>db,release(){},async query(sql,params){
    log.push(sql.split(" ")[0]);
    if(sql.includes("dmp_widget_devices"))return {rows:revoked?[]:[{id}]};
    if(sql.startsWith("SELECT id,payload"))return {rows:[{id:'students',payload:d.students}]};
-   if(sql.startsWith("UPDATE")){assert.equal(params[0],"students");staged=JSON.parse(params[1]);return {rowCount:1};}
+   if(sql.startsWith("UPDATE")){assert.equal(params[0],"students");staged=JSON.parse(params[1]);serverTime+=delayUpdate;return {rowCount:1};}
    if(sql==="COMMIT"){if(dbFail)throw Error();d.students=staged;}
    if(sql==="ROLLBACK")staged=undefined;
    return {rows:[]};
@@ -101,6 +107,31 @@ test('API simulada • ativação, sessão, cache, confirmação após commit, r
  dbFail=true;assert.equal((await post({...t,grant},503)).saved,false);assert.equal(log.at(-1),"ROLLBACK");assert.equal(d.students[0].sessions.length,0);dbFail=false;
  const ok=await post({...t,grant});assert.equal(log.at(-1),"COMMIT");assert.equal(ok.saved,true);assert.equal(ok.ref,t.ref);
  await post({...t,grant},409);assert.equal(d.students[0].sessions.length,1);
+ serverTime=Date.parse(clock('07:00'));
+ const legacy=await post({op:'day',day,grant,afterClass:true});
+ assert(legacy.canWrite&&!legacy.canWriteFinished);
+ assert(legacy.rows.some(x=>x.finished));assert(!legacy.rows.some(x=>x.people.some(p=>p.ref)));
+ const ticket2=(await post({op:'begin',nonce,afterClass:true})).ticket;
+ await post({op:'approve',ticket:ticket2},403);
+ const permit=await post({op:'approve',ticket:ticket2,afterClass:true});
+ const newGrant=(await post({op:'claim',ticket:ticket2,code:permit.code})).grant;
+ assert(core.granted(id,newGrant,serverTime));assert(core.granted(id,newGrant,serverTime,true));
+ assert(!core.granted(id,grant,serverTime,true));
+ await post({op:'day',day,afterClass:'true',grant:newGrant},400);
+ const renewed=await post({op:'day',day,grant:newGrant,afterClass:true});
+ assert(renewed.canWriteFinished);
+ const prior=renewed.rows.find(x=>x.finished);assert(!prior.active);assert.equal(prior.people[0].state,'present');
+ const finish={op:'mark',day,action:'absence',ref:prior.people[1].ref,stamp:renewed.stamp,afterClass:true,grant:newGrant};
+ await post({...finish,grant},403);await post({...finish,afterClass:false},409);
+ await post(finish);assert.equal(d.students[1].sessions[0].source,'ABSENCE');assert.equal(d.students[1].sessions[0].absenceMode,'KEEP_OCCURRENCE');
+ await post(finish,409);assert.equal(d.students[1].sessions.length,1);
+ d.google.push({...d.google[0],id:"second-slot",summary:"Aula Carla Rocha",start:clock("11:00"),end:clock("12:00")});
+ serverTime=Date.parse(clock('23:59'))+59000; delayUpdate=1500;
+ const endDay=await post({op:'day',day,grant:newGrant,afterClass:true});
+ const last=endDay.rows.find(x=>x.time==='11:00');assert(last.finished&&last.people[0].ref);
+ await post({...finish,ref:last.people[0].ref,stamp:endDay.stamp},409);
+ assert.equal(log.at(-1),'ROLLBACK');assert.equal(d.students[2].sessions.length,0);
+ delayUpdate=0;serverTime=now;d.students[1].sessions=[];
  revoked=true;await post({...mark(d,1,'absence'),grant},403);assert.equal(d.students[1].sessions.length,0);
  }finally{global.Date=old;}
 });
@@ -114,4 +145,52 @@ test('calendário • compromissos discretos só no mês pedido e sem marcar dia
   d.google.push({...appointment,id:"c2"});
   d.notes=[{dueDate:day},{dueDate:'2026-12-21'},{dueDate:'2027-01-01'}];
   assert.deepEqual(get(),[day,'2026-12-21']);
+});
+
+const time=h=>Date.parse(clock(h)), readLate=(d,stamp,canWrite=true)=>core.snapshot(d,day,id,canWrite,stamp,true);
+test('1.5 • fim da aula exige nova leitura, tela Agora mantém só as aulas atuais',()=>{
+ const d=data(3),stamp=time('06:30');
+ d.google.push({...d.google[0],id:'next',start:clock('06:30'),end:clock('07:30')});
+ const old=readLate(d,stamp-1000).rows.find(x=>x.active);
+ assert.throws(()=>core.record(d,id,{day,stamp:stamp-1000,action:'presence',ref:old.people[0].ref,afterClass:true},stamp));
+ const snapshot=readLate(d,stamp),first=snapshot.rows.find(x=>x.finished);
+ assert.equal(snapshot.rows.filter(x=>x.active).length,1);
+ assert.equal(snapshot.rows.find(x=>x.active).time,'06:30');
+ assert.equal(first.time,'05:30');assert(!first.active);assert(first.people.every(x=>x.ref));
+ assert.equal(snapshot.rows.filter(x=>x.finished).length,1);
+ assert(!JSON.stringify(readLate(d,stamp,false)).includes('"ref"'));
+ assert(!JSON.stringify(readLate(d,time('05:29'))).includes('"ref"'));
+ for(let i=0;i<3;i++){
+   const t={day,stamp,action:i===1?'absence':'presence',ref:first.people[i].ref,afterClass:true};
+   d.students=core.record(d,id,t,stamp+5000);
+   assert.equal(d.students[i].sessions.length,1);
+   assert.equal(d.students[i].sessions[0].calendarEvent.id,'class-abc');
+   assert.throws(()=>core.record(d,id,t,stamp+6000));
+ }
+ const after=readLate(d,stamp+8000).rows.find(x=>x.finished);
+ assert.deepEqual(after.people.map(p=>p.state),['present','absent','present']);
+ assert(!after.people.some(p=>p.ref));
+});
+test('1.5 • virada de data de São Paulo e expiração exata',()=>{
+ const d=data(),stamp=time('23:59'),midnight=stamp+60000;
+ const r=readLate(d,stamp).rows.find(x=>x.finished);
+ const t={day,stamp,action:'presence',ref:r.people[0].ref,afterClass:true};
+ assert(core.record(d,id,t,midnight-1)[0].sessions.length);
+ assert.throws(()=>core.record(d,id,t,midnight));
+ assert(!JSON.stringify(readLate(d,midnight)).includes('"ref"'));
+ assert(!JSON.stringify(readLate(d,time('00:00')-1)).includes('"ref"'));
+ const start=time('21:00'),ref=readLate(d,start).rows.find(x=>x.finished).people[0].ref;
+ assert.throws(()=>core.record(d,id,{...t,stamp:start,ref},start+120000));
+ assert.throws(()=>core.record(d,id+'x',{...t,stamp:start,ref},start+500));
+});
+test('1.5 • nenhuma escrita sem turma elegível e nenhuma presença automática',()=>{
+ const d=data(3);
+ d.students.push({...d.students[0],id:'fourth',name:'David Simulado'});
+ d.google[0].summary+=' e David Simulado';
+ const before=JSON.stringify(d),late=readLate(d,time('09:00'));
+ assert(!JSON.stringify(late).includes('"ref"'));
+ assert.equal(JSON.stringify(d),before);
+ const canceled=data(2);
+ canceled.students[0].sessions.push({date:day,id:'x',source:'ABSENCE',absenceMode:'ADVANCE_CANCELLATION'});
+ assert(!readLate(canceled,time('19:30')).rows.some(r=>r.people.some(p=>p.name==='Ana M.'&&p.ref)));
 });

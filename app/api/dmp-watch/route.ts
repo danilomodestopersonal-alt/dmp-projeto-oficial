@@ -16,14 +16,14 @@ export const dynamic="force-dynamic";
 const headers={"Cache-Control":"no-store, private","Vary":"Authorization, Cookie","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
 export async function GET(r:NextRequest){
-  if(!r.nextUrl.searchParams.has("ativar"))return reply({version:14,protocol:"dmp-watch-14",active:true});
+  if(!r.nextUrl.searchParams.has("ativar"))return reply({version:14,protocol:"dmp-watch-14",active:true,sameDayAttendance:true});
   const nonce=randomBytes(16).toString("hex");
   const page=`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Chamada pelo relógio</title><style nonce="${nonce}">
   body{background:#091b17;color:#eefaf7;font:17px/1.45 system-ui;max-width:25em;margin:8vh auto;padding:24px}b{color:#c3fa24}button{border:0;border-radius:28px;padding:15px 20px;background:#c3fa24;color:#092016;font:bold 17px system-ui}code{font: bold 23px monospace;color:#c3fa24;user-select:all}small{color:#bdd2cb}</style>
   <b>DMP WATCH</b><h1>Chamada pelo pulso</h1>
   <p>Autorize apenas se você pediu a ativação no seu DMP Watch. Confira se o identificador abaixo coincide com o do aplicativo.</p>
-  <p id="hint"></p><p>Permite registrar presença e ausência na aula Personal em andamento por até 90 dias. Você pode revogar o dispositivo no DMP.</p>
+  <p id="hint"></p><p>Por até 90 dias, você poderá confirmar presença ou ausência nas aulas Personal em andamento. A ativação pelo app 1.5 também autoriza aulas encerradas no mesmo dia. Você pode revogar o dispositivo no DMP.</p>
   <button id="go">Autorizar este dispositivo</button><p id="info" role="status"></p><code id="key"></code>
   <script nonce="${nonce}">
   const ticket=location.hash.slice(1), field=id=>document.getElementById(id);
@@ -34,7 +34,7 @@ export async function GET(r:NextRequest){
   field('go').onclick=async()=>{
     field('go').disabled=true;
     try{
-      const res=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'approve',ticket})});
+      const res=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'approve',ticket,afterClass:true})});
       if(!res.ok)throw Error();
       field('go').hidden=true;field('key').textContent=(await res.json()).code;
       field('info').textContent='Copie o código abaixo e cole em Concluir ativação no app DMP Watch. Não compartilhe o código.';
@@ -59,17 +59,21 @@ export async function POST(r:NextRequest){
     if(op==="approve"){
       check(sameOrigin(r)&&await isAuthorized(r),401);
       const c=decodeTicket(ticket,Date.now());await active(c.id);
+      check(!c.afterClass||input.afterClass===true,403);
       return reply({code:approval(ticket)});
     }
     const device=await authorize(r);check(device?.google_cipher,401);
     const id:string=device.id;
     await active(id);
-    if(op==="begin")return reply({ticket:challenge(id,input.nonce,Date.now())});
+    if(op==="begin")return reply({ticket:challenge(id,input.nonce,Date.now(),input.afterClass===true)});
     if(op==="claim")return reply({grant:issue(id,ticket,input.code,Date.now())});
     const canWrite=granted(id,input.grant,Date.now());
+    const canWriteFinished=input.afterClass===true&&granted(id,input.grant,Date.now(),true);
     check(["month","day","mark"].includes(op),400);
+    check(input.afterClass===undefined||typeof input.afterClass==="boolean",400);
     if(op==="mark"){
       check(canWrite,403);
+      check(!input.afterClass||canWriteFinished,403);
       check(["presence","absence"].includes(input.action)&&/^[0-9a-f]{64}$/.test(input.ref),400);
       check(day===dayKey(new Date())&&Date.now()-input.stamp<120000);
     }
@@ -94,14 +98,17 @@ export async function POST(r:NextRequest){
       return reply({month:input.month,dates:commitmentDates(data,range.start,range.end),partial});
     }
     if(op==="day"){
-      const result={...snapshot(data,day,id,canWrite,Date.now()),partial};
+      const result={...snapshot(data,day,id,canWrite,Date.now(),input.afterClass===true,canWriteFinished),canWriteFinished,partial};
       check(Buffer.byteLength(JSON.stringify(result))<84000,413);
       return reply(result);
     }
-    check(client&&op==="mark"&&granted(id,input.grant,Date.now()),403);
+    check(client&&op==="mark"&&granted(id,input.grant,Date.now(),input.afterClass===true),403);
     const updated=record(data,id,input,Date.now());
     const saved=await client.query("UPDATE dmp_data SET payload=$2,updated_at=NOW() WHERE id=$1",["students",JSON.stringify(updated)]);
     check(saved.rowCount===1,503);
+    // A slow commit must not carry a late confirmation into the following day.
+    const finalTime=Date.now();
+    check(dayKey(new Date(finalTime))===day&&finalTime-input.stamp<120000&&granted(id,input.grant,finalTime,input.afterClass===true));
     await client.query("COMMIT");
     return reply({saved:true,action:input.action,ref:input.ref});
   }catch(err){

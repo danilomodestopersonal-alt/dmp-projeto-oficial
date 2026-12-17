@@ -24,28 +24,30 @@ function sign(purpose:string,...values:unknown[]) {
 export function equal(x:unknown,y:string){return typeof x==="string" && x.length===y.length &&
   /^[a-f0-9.]+$/.test(x) && timingSafeEqual(Buffer.from(x),Buffer.from(y));}
 const lifetime=90*86400000;
-export function challenge(id:string,nonce:string,t:number){
+export function challenge(id:string,nonce:string,t:number,afterClass=false){
   check(/^[a-f0-9]{64}$/.test(nonce)&&Number.isSafeInteger(t),400);
-  return id+"."+t+"."+nonce+"."+sign("request",id,nonce,t);
+  return id+"."+t+"."+nonce+"."+sign(afterClass?"request-ended":"request",id,nonce,t);
 }
 export function decodeTicket(ticket:string,now:number) {
   check(typeof ticket==="string"&&ticket.length<220,400);
   const [id,stamp,nonce,sig,...extra]=ticket.split(".");
   check(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id)&&!extra.length&&/^\d{13}$/.test(stamp)&&/^[a-f0-9]{64}$/.test(sig),400);
-  check(equal(ticket.replace(/-/g,""),challenge(id,nonce,+stamp).replace(/-/g,""))&&+stamp<=now&&now-Number(stamp)<600000,403);
-  return {id,stamp,nonce};
+  const afterClass=equal(ticket.replace(/-/g,""),challenge(id,nonce,+stamp,true).replace(/-/g,""));
+  check((afterClass||equal(ticket.replace(/-/g,""),challenge(id,nonce,+stamp).replace(/-/g,"")))&&+stamp<=now&&now-Number(stamp)<600000,403);
+  return {id,stamp,nonce,afterClass};
 }
 export const approval=(ticket:string)=>sign("browser-approval",ticket).slice(0,16);
 export function issue(id:string,ticket:string,code:string,now:number) {
   const c=decodeTicket(ticket,now);
   check(id===c.id&&equal(code,approval(ticket)),403);
   const end=Number(c.stamp)+lifetime;
-  return end+"."+sign("grant",id,end);
+  return end+"."+sign(c.afterClass?"grant-ended":"grant",id,end);
 }
-export function granted(id:string,g:unknown,t:number){
+export function granted(id:string,g:unknown,t:number,requireEnded=false){
   if(typeof g!=="string"||!/^\d{13}\.[a-f0-9]{64}$/.test(g))return false;
   const [end,sig]=g.split(".");
-  return +end>t&&+end<=t+lifetime&&equal(sig,sign("grant",id,+end));
+  return +end>t&&+end<=t+lifetime&&
+    (equal(sig,sign("grant-ended",id,+end))||(!requireEnded&&equal(sig,sign("grant",id,+end))));
 }
 const clean=(s:string,alt:string)=>!s||/https?:|www\.|@|dmpw_|bearer\s|(?:\d[ .()+-]*){8}/i.test(s)?alt:
   s.replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,52)||alt;
@@ -72,19 +74,22 @@ export function commitmentDates(data:Data14,from:string,to:string){
   }
   return [...dates].sort();
 }
-function current(data:Data14,day:string,now:number){
+// "active" keeps its 1.4 meaning. A finished slot is a separate authorization
+// window opened only by a fresh 1.5 request on the same São Paulo civil day.
+function started(data:Data14,day:string,now:number,afterClass:boolean){
   if(day!==dayKey(new Date(now)))return [];
   const {students,google}=data;
   const all=matchCalendarEvents(google.filter(x=>!x.cancelled),students);
   return all.flatMap(e=>{
+    const start=Date.parse(e.start),end=Date.parse(e.end),finished=end<=now;
     if(e.allDay||!e.id||kidsCalendarRequest(e)||calendarEventDate(e)!==day||
-       all.filter(x=>x.id===e.id).length!==1||!(Date.parse(e.start)<=now && now<Date.parse(e.end)))return [];
+       all.filter(x=>x.id===e.id).length!==1||!(start<=now && start<end)||(!afterClass&&finished))return [];
     const roster=getCalendarEventStudents(e,students);
     if(!roster.length||roster.length>3||new Set(roster.map(s=>s.id)).size!==roster.length)return [];
-    return roster.map(s=>({s,e,roster}));
+    return roster.map(s=>({s,e,roster,finished}));
   });
 }
-type Slot=ReturnType<typeof current>[number];
+type Slot=ReturnType<typeof started>[number];
 function eligible({s,e,roster}:Slot,data:Data14,day:string){
   // Do not choose between two identical labels, missing links or contradictory records.
   return s.status==="ACTIVE"&&data.students.filter(x=>x.id===s.id).length===1&&label(s)!=="Aluno"&&
@@ -96,30 +101,32 @@ function eligible({s,e,roster}:Slot,data:Data14,day:string){
 }
 function proof(device:string,slot:Slot,t:number) {
   const {s,e,roster}=slot;
-  return sign("personal",device,t,e.id,e.start,e.end,e.etag,s.id,roster.map(p=>[p.id,p.name]),s.sessions?.map(x=>x.id));
+  // Never turn an in-progress confirmation into a post-class one at the boundary.
+  return sign(slot.finished?"personal-ended":"personal",device,t,e.id,e.start,e.end,e.etag,s.id,roster.map(p=>[p.id,p.name]),s.sessions?.map(x=>x.id));
 }
-export function snapshot(data:Data14,day:string,device:string,canWrite:boolean,now:number){
+export function snapshot(data:Data14,day:string,device:string,canWrite:boolean,now:number,afterClass=false,canWriteFinished=canWrite){
   const {students,google,kids,notes}=data;
   const live=google.filter(x=>!x.cancelled);
-  const slots=current(data,day,now);
+  const slots=started(data,day,now,afterClass===true);
   const projected=widgetAgenda(students,live,kids,day);
   const tasks=widgetCommitments(notes.filter(n=>n.dueDate===day));
   const rows=mergeAgendaMirrors(projected,tasks,live)
     .filter(x=>x.date===day).sort((a,b)=>(a.start||"").localeCompare(b.start||""))
     .map(item=>{
       const personal=item.type==="Personal" && "studentStates" in item;
+      const slot=personal&&!item.historyOnly?slots.find(x=>x.e.id===item.id):undefined;
       const people=personal?item.studentIds.map((id,i)=>{
         const s=students.find(x=>x.id===id);
         const state=item.studentStates.find(x=>x.studentId===id)?.state||"unknown";
         const option=slots.find(x=>x.e.id===item.id&&x.s.id===id);
-        const allow=!!s&&canWrite&&state==="pending"&&option&&!item.historyOnly&&
+        const allow=!!s&&canWrite&&state==="pending"&&option&&(!option.finished||canWriteFinished)&&!item.historyOnly&&
           item.start===clock(option.e.start)&&eligible(option,data,day)&&
           !slots.some(o=>o.e.id!==item.id&&clock(o.e.start)===item.start&&label(o.s)===label(s));
         return {name:s?label(s):"Aluno "+(i+1),state,
           ...(allow&&option?{ref:proof(device,option,now)}:{})};
       }):[];
       return {time:item.start||"Dia",end:item.end||"",title:personal?"Personal":item.type==="Compromisso"?clean(item.title,"Compromisso"):"Kids "+(item.category||""),
-        people,active:personal&&slots.some(a=>a.e.id===item.id)};
+        people,active:!!slot&&!slot.finished,...(afterClass===true&&slot?.finished?{finished:true}:{})};
     });
   const events=matchCalendarEvents(live.filter(e=>calendarEventDate(e)===day),students);
   const sessions=students.flatMap(student=>(student.sessions||[]).filter(s=>s.date===day).map(session=>({student,session})));
@@ -131,14 +138,15 @@ export function snapshot(data:Data14,day:string,device:string,canWrite:boolean,n
   }).sort((a,b)=>a.time.localeCompare(b.time)));
   return {day,stamp:now,canWrite,rows,lists};
 }
-export function record(data:Data14,device:string,body:{day:string;stamp:number;ref:string;action:string},now:number){
+export function record(data:Data14,device:string,body:{day:string;stamp:number;ref:string;action:string;afterClass?:boolean},now:number){
   const {day,stamp,ref,action}=body;
   check(action==="presence"||action==="absence",400);
   check(validDay(day)&&day===dayKey(new Date(now))&&Number.isSafeInteger(stamp)&&stamp<=now&&now-stamp<120000);
-  const options=current(data,day,now).filter(x=>equal(ref,proof(device,x,stamp)));
+  const afterClass=body.afterClass===true;
+  const options=started(data,day,now,afterClass).filter(x=>equal(ref,proof(device,x,stamp)));
   check(options.length===1&&eligible(options[0],data,day));
   const {s,e}=options[0];
-  const live=snapshot(data,day,device,true,stamp);
+  const live=snapshot(data,day,device,true,stamp,afterClass);
   check(live.rows.flatMap(r=>r.people).filter(p=>p.ref===ref).length===1);
   const target=actionTarget({kind:"student-action",id:e.id,date:day,time:clock(e.start),studentId:s.id,action});
   const id="widget:"+createHash("sha256").update(JSON.stringify([s.id,e.id,day])).digest("hex");
