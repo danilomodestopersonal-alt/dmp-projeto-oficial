@@ -1,6 +1,9 @@
 import {lifecyclePreserved} from "@/lib/students/lifecycle";
 import { isAuthorized } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import { canonicalRoster } from "@/lib/students/revision";
+import { validRoster } from "@/lib/students/validate.cjs";
 import { pool } from "@/lib/db";
 import {correctedSessionsPreserved} from "@/lib/calendar/corrected-session-guard";
 
@@ -82,20 +85,38 @@ export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
 
-    if (!Array.isArray(body)) {
+    if (!validRoster(body)) {
       return NextResponse.json(
         { ok: false, error: "Formato de dados inválido." },
         { status: 400 }
       );
     }
 
+    const expected = request.headers.get("x-dmp-roster-revision");
+    if (!expected || !/^[a-f0-9]{64}$/.test(expected)) {
+      return NextResponse.json({ok:false,error:"Atualize o DMP antes de salvar."},{status:428});
+    }
     await client.query("BEGIN");
+    // Existing row locks coordinate with Watch/Widget; table lock also protects first insert.
+    await client.query("LOCK TABLE dmp_data IN ROW EXCLUSIVE MODE");
+    await client.query("SELECT pg_advisory_xact_lock(6502, 1)");
 
     const current = await client.query(
       "SELECT payload FROM dmp_data WHERE id = $1 FOR UPDATE",
       [DATA_ID]
     );
 
+    const previous = current.rows[0]?.payload ?? null;
+    const actual = createHash("sha256").update(canonicalRoster(previous)).digest("hex");
+    if (expected !== actual) {
+      // A lost HTTP response can be retried without rewriting an identical snapshot.
+      if (canonicalRoster(previous) === canonicalRoster(body)) {
+        await client.query("COMMIT");
+        return NextResponse.json({ok:true,unchanged:true});
+      }
+      await client.query("ROLLBACK");
+      return NextResponse.json({ok:false,error:"Os dados mudaram em outro dispositivo. Gravação bloqueada; confira antes de atualizar."},{status:409});
+    }
     if (current.rows.length > 0) {
       if (!lifecyclePreserved(current.rows[0].payload, body)) {
         await client.query("ROLLBACK");

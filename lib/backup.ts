@@ -1,4 +1,6 @@
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { isSensitiveId, backupExcludedId, backupChecksum as checksum } from "@/lib/backup-policy.cjs";
+import { validRoster } from "@/lib/students/validate.cjs";
 import { pool } from "@/lib/db";
 import type {PoolClient} from 'pg';
 
@@ -25,38 +27,6 @@ export type BackupEnvelope = {
   checksum: string;
 };
 
-const SENSITIVE_ID_PATTERNS = [
-  /strava_connection/i,
-  /oauth/i,
-  /token/i,
-  /credential/i,
-  /secret/i,
-];
-
-function isSensitiveId(id: string) {
-  return SENSITIVE_ID_PATTERNS.some(pattern => pattern.test(id));
-}
-
-function stableJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-
-  if (Array.isArray(value)) {
-    return "[" + value.map(item => stableJson(item)).join(",") + "]";
-  }
-
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
-  return "{" + keys.map(key => JSON.stringify(key) + ":" + stableJson(record[key])).join(",") + "}";
-}
-
-function payloadForChecksum(envelope: Omit<BackupEnvelope, "checksum">) {
-  return stableJson(envelope);
-}
-
-function checksum(envelope: Omit<BackupEnvelope, "checksum">) {
-  return createHash("sha256").update(payloadForChecksum(envelope)).digest("hex");
-}
-
 export async function ensureBackupTable() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS dmp_backups (
@@ -78,7 +48,7 @@ export async function buildBackup(kind: BackupKind, client:Pick<PoolClient,'quer
   for (const row of result.rows) {
     const id = String(row.id);
     if (isSensitiveId(id)) {
-      excludedIds.push(id);
+      if (!excludedIds.includes(backupExcludedId(id))) excludedIds.push(backupExcludedId(id));
       continue;
     }
     rows.push({
@@ -108,37 +78,60 @@ export function validateBackup(input: unknown): BackupEnvelope {
   if (envelope.format !== BACKUP_FORMAT || envelope.version !== BACKUP_VERSION) {
     throw new Error("Formato de backup não reconhecido.");
   }
-  if (!Array.isArray(envelope.rows) || !Array.isArray(envelope.excludedIds)) {
-    throw new Error("Backup incompleto.");
+  if (!Array.isArray(envelope.rows) || !Array.isArray(envelope.excludedIds) ||
+      envelope.rowCount !== envelope.rows.length || !envelope.rows.length ||
+      !["MANUAL","AUTO","PRE_RESTORE"].includes(envelope.kind) ||
+      !Number.isFinite(Date.parse(envelope.createdAt)) ||
+      !envelope.excludedIds.every(id=>typeof id==="string" && id.trim())) {
+    throw new Error("Backup incompleto ou com metadados inválidos.");
   }
+  const seen = new Set<string>();
   for (const row of envelope.rows) {
-    if (!row || typeof row.id !== "string" || !("payload" in row)) throw new Error("Backup contém registro inválido.");
-    if (isSensitiveId(row.id)) throw new Error(`Backup contém registro sensível não permitido: ${row.id}`);
+    if (!row || typeof row !== "object" || typeof row.id !== "string" ||
+        !row.id.trim() || row.id !== row.id.trim() || seen.has(row.id) ||
+        !("payload" in row) || row.payload === undefined ||
+        !(row.updatedAt === null || typeof row.updatedAt === "string" && Number.isFinite(Date.parse(row.updatedAt)))) {
+      throw new Error("Backup contém registro inválido ou duplicado.");
+    }
+    seen.add(row.id);
   }
   const { checksum: received, ...base } = envelope;
-  const expected = checksum(base);
-  if (!received || received !== expected) throw new Error("Checksum do backup não confere. O arquivo pode estar corrompido.");
-  return envelope;
+  if (!received || received !== checksum(base)) throw new Error("Checksum do backup não confere. O arquivo pode estar corrompido.");
+  // Verify the original legacy checksum BEFORE removing sensitive blocks.
+  // Historical copies remain intact in storage. Export and restore never expose or write auth state.
+  const rows = envelope.rows.filter(row=>!isSensitiveId(row.id));
+  if (!rows.length) throw new Error("Backup não contém dados restauráveis.");
+  for (const row of rows) {
+    if (row.id === "students" && !validRoster(row.payload)) throw new Error("Cadastro de alunos inválido no backup.");
+  }
+  const excludedIds=[...new Set([...envelope.excludedIds,...envelope.rows.filter(row=>isSensitiveId(row.id)).map(row=>row.id)].map(backupExcludedId))];
+  if (rows.length === envelope.rows.length && JSON.stringify(excludedIds)===JSON.stringify(envelope.excludedIds)) return envelope;
+  const safe = {...base, rows, rowCount:rows.length, excludedIds};
+  return {...safe, checksum:checksum(safe)};
 }
 
 function backupId(kind: BackupKind) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  return `backup-${kind.toLowerCase()}-${stamp}`;
+  return `backup-${kind.toLowerCase()}-${stamp}-${randomUUID()}`;
 }
 
-export async function createStoredBackup(kind: BackupKind) {
-  await ensureBackupTable();
-  const envelope = await buildBackup(kind);
+async function storeEnvelope(kind: BackupKind, client:Pick<PoolClient,"query">) {
+  const envelope = await buildBackup(kind, client);
   const id = backupId(kind);
-  await pool.query(
+  await client.query(
     `INSERT INTO dmp_backups (id, kind, payload, checksum, created_at)
      VALUES ($1, $2, $3, $4, $5)`,
     [id, kind, JSON.stringify(envelope), envelope.checksum, envelope.createdAt]
   );
+  return { id, envelope };
+}
+export async function createStoredBackup(kind: BackupKind) {
+  await ensureBackupTable();
+  const created = await storeEnvelope(kind,pool);
   if (kind === "AUTO") {
     await pool.query(`DELETE FROM dmp_backups WHERE kind = 'AUTO' AND created_at < NOW() - INTERVAL '45 days'`);
   }
-  return { id, envelope };
+  return created;
 }
 
 export async function listBackups(limit = 30) {
@@ -163,26 +156,56 @@ export async function listBackups(limit = 30) {
 
 export async function getStoredBackup(id: string): Promise<BackupEnvelope | null> {
   await ensureBackupTable();
-  const result = await pool.query("SELECT payload FROM dmp_backups WHERE id = $1", [id]);
+  const result = await pool.query("SELECT payload, checksum FROM dmp_backups WHERE id = $1", [id]);
   if (!result.rows[0]) return null;
+  if (result.rows[0].checksum !== result.rows[0].payload?.checksum) throw new Error("Checksum armazenado não confere.");
   return validateBackup(result.rows[0].payload);
 }
 
 export async function maybeCreateDailyBackup() {
   await ensureBackupTable();
-  const result = await pool.query(
-    `SELECT created_at FROM dmp_backups WHERE kind = 'AUTO' ORDER BY created_at DESC LIMIT 1`
-  );
-  const last = result.rows[0]?.created_at ? new Date(result.rows[0].created_at).getTime() : 0;
-  if (last && Date.now() - last < 20 * 60 * 60 * 1000) return { created: false as const };
-  const created = await createStoredBackup("AUTO");
-  return { created: true as const, id: created.id, createdAt: created.envelope.createdAt };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(6502, 2)");
+    const result = await client.query(`SELECT created_at FROM dmp_backups WHERE kind = 'AUTO' ORDER BY created_at DESC LIMIT 1`);
+    const last = result.rows[0]?.created_at ? new Date(result.rows[0].created_at).getTime() : 0;
+    if (last && Date.now() - last < 20 * 60 * 60 * 1000) {
+      await client.query("COMMIT");
+      return { created: false as const };
+    }
+    const created = await storeEnvelope("AUTO",client);
+    await client.query(`DELETE FROM dmp_backups WHERE kind = 'AUTO' AND created_at < NOW() - INTERVAL '45 days'`);
+    await client.query("COMMIT");
+    return { created: true as const, id: created.id, createdAt: created.envelope.createdAt };
+  } catch(error) {
+    await client.query("ROLLBACK").catch(()=>{});
+    throw error;
+  } finally { client.release(); }
+}
+
+export function validateRestore(input: unknown) {
+  const envelope = validateBackup(input);
+  // Validate major module containers; historical optional fields remain optional.
+  const required: Record<string,string[]> = {
+    kids_v1:["classes","lessons"],
+    finance_v1:["personalInvoices","dsKids","expenses","extraExpenses"],
+    performance_v1:["activities","goals","assessments","records"],
+  };
+  for (const row of envelope.rows) {
+    const keys=required[row.id];
+    if (keys && (!row.payload || typeof row.payload!=="object" || Array.isArray(row.payload) ||
+      keys.some(key=>!Array.isArray((row.payload as Record<string,unknown>)[key])))) {
+      throw new Error("Estrutura de módulo inválida no backup.");
+    }
+  }
+  return envelope;
 }
 
 export async function restoreBackup(envelopeInput: unknown) {
-  const envelope = validateBackup(envelopeInput);
+  const envelope = validateRestore(envelopeInput);
   await ensureBackupTable();
-  const safety = await createStoredBackup("PRE_RESTORE");
+  let safetyBackupId = "";
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -193,6 +216,15 @@ export async function restoreBackup(envelopeInput: unknown) {
     await client.query(
       "LOCK TABLE dmp_data IN EXCLUSIVE MODE"
     );
+    // Capture the exact state under the lock, and commit safety copy + restore together.
+    const safety = await storeEnvelope("PRE_RESTORE",client);
+    safetyBackupId = safety.id;
+    const verified = await client.query("SELECT payload, checksum FROM dmp_backups WHERE id = $1",[safety.id]);
+    const saved = verified.rows[0];
+    if (!saved || saved.checksum !== safety.envelope.checksum ||
+        !saved.payload || checksum((({checksum:_,...base})=>base)(saved.payload)) !== safety.envelope.checksum) {
+      throw new Error("Backup de segurança não confirmado. Restauração cancelada.");
+    }
     for (const row of envelope.rows) {
       await client.query(
         `INSERT INTO dmp_data (id, payload, updated_at)
@@ -212,6 +244,6 @@ export async function restoreBackup(envelopeInput: unknown) {
   return {
     restoredRows: envelope.rows.length,
     restoredFrom: envelope.createdAt,
-    safetyBackupId: safety.id,
+    safetyBackupId,
   };
 }

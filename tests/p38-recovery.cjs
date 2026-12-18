@@ -1,6 +1,6 @@
 'use strict';
 const A=require('node:assert/strict'),H=require('./p15-harness.cjs');
-const incoming=[{id:'s',name:'Pessoa histórica',status:'ACTIVE',sessions:[],workouts:[],assessments:[]}],current=[{...incoming[0],name:'Pessoa atual',status:'ARCHIVED',sessions:[{id:'history'}]},{...incoming[0],id:'new',name:'Outra pessoa'}];
+const incoming=[{id:'s',name:'Pessoa histórica',status:'ACTIVE',sessions:[],workouts:[],assessments:[]}],current=[{...incoming[0],name:'Pessoa atual',status:'ARCHIVED',sessions:[{id:'history',date:'2026-11-15',workoutName:'Sessão sintética',completedExercises:[]}]},{...incoming[0],id:'new',name:'Outra pessoa'}];
 function db(){let rows=new Map([['students',structuredClone(current)],['finance_v1',{untouched:true}],['personal_routine_v1',{untouched:true}]]),backups=new Map(),snap;const writes=[];let corrupt=false;
  const client={release(){},async query(sql,args=[]){sql=sql.trim();if(sql==='BEGIN'){snap={rows:structuredClone(rows),backups:structuredClone(backups)};return {rows:[]}}if(sql==='ROLLBACK'){if(snap){rows=snap.rows;backups=snap.backups;snap=null;}return {rows:[]}}if(sql==='COMMIT'){snap=null;return {rows:[]}}if(/^(CREATE|LOCK)/.test(sql))return {rows:[]};
  if(sql==='SELECT id, payload, updated_at FROM dmp_data ORDER BY id')return {rows:[...rows].map(([id,payload])=>({id,payload:structuredClone(payload),updated_at:'2026-11-15T10:00:00Z'}))};

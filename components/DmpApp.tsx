@@ -99,6 +99,7 @@ import consultationStyles from "@/components/assessments/RecordsConsultation.mod
 import AssessmentInsights from "@/components/assessments/AssessmentInsights";
 import StudentConsultationSummary from "@/components/assessments/StudentConsultationSummary";
 import HomeStudentActions from "@/components/HomeStudentActions";
+import { rosterWriteHeaders } from "@/lib/students/revision";
 import FinanceiroPage from "@/components/financeiro/FinanceiroPage";
 import RoutineToday from "@/components/routine/RoutineToday";
 import PerformancePage from "@/components/performance/PerformancePage";
@@ -179,6 +180,30 @@ export default function DmpApp() {
   const router = useRouter();
   const widgetQuery=useSearchParams().toString();
   const [students, setStudents] = useState<Student[]>([]);
+  const confirmedStudents = useRef<Student[] | null>(null);
+  const latestStudents = useRef(students);
+  const rosterSaving = useRef(false);
+  const [rosterRetry, setRosterRetry] = useState(0);
+  const [rosterError, setRosterError] = useState("");
+  const rosterPending = () => rosterSaving.current || latestStudents.current !== confirmedStudents.current;
+  function editLocalStudents(update: (current:Student[])=>Student[]) {
+    const next=update(latestStudents.current);
+    latestStudents.current=next;
+    setStudents(next);
+  }
+  function acceptSavedStudents(next: Student[]) {
+    confirmedStudents.current = next;
+    latestStudents.current = next;
+    setStudents(next);
+    try { saveStudents(next); } catch {}
+  }
+  function acceptExternalStudents(next: Student[]) {
+    if (rosterPending()) {
+      setRosterError("Há alterações locais não confirmadas. Confira a gravação antes de atualizar os alunos.");
+      return;
+    }
+    acceptSavedStudents(next);
+  }
   const [studentsUnavailable, setStudentsUnavailable] = useState(false);
   const [studentsLoaded, setStudentsLoaded] = useState(false);
 const [cloudWritable, setCloudWritable] = useState(false);
@@ -554,15 +579,14 @@ useEffect(() => {
 
       if (cancelled) return;
 
-      setStudents(result.data as Student[]);
-      saveStudents(result.data as Student[]);
+      acceptSavedStudents(result.data as Student[]);
       setCloudWritable(true);
     } catch (error) {
       console.error("Nuvem indisponível; usando backup local:", error);
 
       if (cancelled) return;
 
-      setStudents(localStudents);
+      acceptSavedStudents(localStudents);
       setStudentsUnavailable(localStudents === noCache);
       setCloudWritable(false);
     } finally {
@@ -580,26 +604,47 @@ useEffect(() => {
 }, []);
 
 useEffect(() => {
-  if (!studentsLoaded || studentsUnavailable) return;
+  if (!studentsLoaded || studentsUnavailable || students === confirmedStudents.current) return;
+  if (!cloudWritable) {
+    setRosterError("Sem conexão: alteração não enviada. Não feche esta tela; confira a conexão.");
+    return;
+  }
+  if (rosterSaving.current || rosterError) return;
 
-  saveStudents(students);
-
-  if (!cloudWritable) return;
-
-  const timer = window.setTimeout(() => {
-    void fetch("/api/data", {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(students),
-    }).catch(error => {
-      console.error("Erro ao salvar na nuvem:", error);
-    });
+  const timer = window.setTimeout(async () => {
+    if (rosterSaving.current || latestStudents.current !== students || !confirmedStudents.current) return;
+    rosterSaving.current = true;
+    const base = confirmedStudents.current;
+    try {
+      const response = await fetch("/api/data", {
+        method: "PUT",
+        headers: await rosterWriteHeaders(base),
+        body: JSON.stringify(students),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw Error(result.error || "Gravação não confirmada.");
+      confirmedStudents.current = students;
+      try { saveStudents(students); } catch {}
+      const channel = new BroadcastChannel(STUDENTS_CHANNEL);
+      channel.postMessage({type:"refresh"});
+      channel.close();
+    } catch (error) {
+      setRosterError(error instanceof Error ? error.message : "Gravação não confirmada.");
+    } finally {
+      rosterSaving.current = false;
+      setRosterRetry(n => n+1);
+    }
   }, 300);
-
   return () => window.clearTimeout(timer);
-}, [students, studentsLoaded, cloudWritable, studentsUnavailable]);
+}, [students, studentsLoaded, cloudWritable, studentsUnavailable, rosterRetry, rosterError]);
+
+useEffect(() => {
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    if (confirmedStudents.current && rosterPending()) { event.preventDefault(); event.returnValue = ""; }
+  };
+  window.addEventListener("beforeunload", beforeUnload);
+  return () => window.removeEventListener("beforeunload", beforeUnload);
+}, []);
 
 useEffect(() => {
   if (!studentsLoaded || deepLinkHandled.current) return;
@@ -633,12 +678,13 @@ useEffect(() => {
 useEffect(() => {
   const channel = new BroadcastChannel(STUDENTS_CHANNEL);
   channel.onmessage = async () => {
+    if (rosterPending()) return;
+    const base = confirmedStudents.current;
     try {
       const response = await fetch("/api/data", {cache:"no-store"});
       const result = await response.json();
-      if (response.ok && Array.isArray(result.data)) {
-        setStudents(result.data as Student[]);
-        saveStudents(result.data as Student[]);
+      if (response.ok && Array.isArray(result.data) && !rosterPending() && base === confirmedStudents.current) {
+        acceptSavedStudents(result.data as Student[]);
       }
     } catch {}
   };
@@ -1188,7 +1234,7 @@ fetch("/api/google/status")
   const exerciseCatalog = useMemo(() => buildExerciseCatalog(students,personalWorkoutTemplates), [students,personalWorkoutTemplates]);
 
   function updateStudentRecord(nextStudent: Student) {
-    setStudents(current => current.map(student => student.id === nextStudent.id ? nextStudent : student));
+    editLocalStudents(current => current.map(student => student.id === nextStudent.id ? nextStudent : student));
   }
 
   function goStudents() {
@@ -1206,7 +1252,7 @@ fetch("/api/google/status")
   }
 
   function createStudent(payload: StudentFormPayload) {
-    setStudents(current => [{
+    editLocalStudents(current => [{
       ...payload,
       id: crypto.randomUUID(),
       status: "ACTIVE",
@@ -1227,7 +1273,7 @@ fetch("/api/google/status")
     if(!selectedStudent)return;
     if(!confirm(`Excluir definitivamente o cadastro de ${selectedStudent.name}?`))return;
     if(!confirm("Esta ação apaga o cadastro, treinos, histórico e avaliações deste aluno. Confirmar exclusão definitiva?"))return;
-    setStudents(current=>current.filter(student=>student.id!==selectedStudent.id));
+    editLocalStudents(current=>current.filter(student=>student.id!==selectedStudent.id));
     setSelectedStudentId(null);
     setView("students");
   }
@@ -1257,6 +1303,7 @@ fetch("/api/google/status")
     if(!selectedStudent)return false;
 
     try{
+      if (rosterPending()) throw Error("Há alterações locais pendentes.");
       const response=await fetch("/api/data",{cache:"no-store"});
       if(!response.ok)throw new Error();
       const result=await response.json();
@@ -1274,11 +1321,10 @@ fetch("/api/google/status")
         :target.workouts;
       const updated={...target,workouts:[...base,workout]};
       const next=latest.map(student=>student.id===updated.id?updated:student);
-      const saveResponse=await fetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});
+      const saveResponse=await fetch("/api/data",{method:"PUT",headers:await rosterWriteHeaders(latest),body:JSON.stringify(next)});
       if(!saveResponse.ok)throw new Error();
 
-      setStudents(next);
-      saveStudents(next);
+      acceptExternalStudents(next);
       const channel=new BroadcastChannel(STUDENTS_CHANNEL);
       channel.postMessage({type:"refresh"});
       channel.close();
@@ -1370,6 +1416,7 @@ fetch("/api/google/status")
   async function saveSession(session: Session, applyToCycle = false) {
     if (!selectedStudent) return;
     try {
+      if (rosterPending()) throw Error("Há alterações locais pendentes.");
       const response = await fetch("/api/data", {cache:"no-store"});
       if (!response.ok) throw new Error();
       const result = await response.json();
@@ -1398,10 +1445,9 @@ fetch("/api/google/status")
         sessions:[savedSession,...target.sessions.filter(item=>item.id!==session.id)]
       }; // DMP_ESCOPO_SESSAO_V3_20260916
       const next = latest.map(student=>student.id===updated.id?updated:student);
-      const saveResponse = await fetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});
+      const saveResponse = await fetch("/api/data",{method:"PUT",headers:await rosterWriteHeaders(latest),body:JSON.stringify(next)});
       if (!saveResponse.ok) throw new Error();
-      setStudents(next);
-      saveStudents(next);
+      acceptExternalStudents(next);
       const channel = new BroadcastChannel(STUDENTS_CHANNEL);
       channel.postMessage({type:"refresh"});
       channel.close();
@@ -1421,6 +1467,7 @@ fetch("/api/google/status")
 
   async function updateHistoricalSession(studentId:string, session:Session) {
     try {
+      if (rosterPending()) throw Error("Há alterações locais pendentes.");
       const response=await fetch("/api/data",{cache:"no-store"});
       if(!response.ok)throw new Error();
       const result=await response.json();
@@ -1430,10 +1477,9 @@ fetch("/api/google/status")
       if(!target)throw new Error();
       const updated={...target,sessions:target.sessions.map(item=>item.id===session.id?{...item,...session}:item)};
       const next=latest.map(student=>student.id===studentId?updated:student);
-      const saveResponse=await fetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});
+      const saveResponse=await fetch("/api/data",{method:"PUT",headers:await rosterWriteHeaders(latest),body:JSON.stringify(next)});
       if(!saveResponse.ok)throw new Error();
-      setStudents(next);
-      saveStudents(next);
+      acceptExternalStudents(next);
       const channel=new BroadcastChannel(STUDENTS_CHANNEL);
       channel.postMessage({type:"refresh"});
       channel.close();
@@ -1445,6 +1491,7 @@ fetch("/api/google/status")
 
   async function deleteHistoricalSession(studentId:string, sessionId:string) {
     try {
+      if (rosterPending()) throw Error("Há alterações locais pendentes.");
       const response=await fetch("/api/data",{cache:"no-store"});
       if(!response.ok)throw new Error();
       const result=await response.json();
@@ -1454,10 +1501,9 @@ fetch("/api/google/status")
       if(!target)throw new Error();
       const updated={...target,sessions:target.sessions.filter(item=>item.id!==sessionId)};
       const next=latest.map(student=>student.id===studentId?updated:student);
-      const saveResponse=await fetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json","X-DMP-Session-Delete":"1"},body:JSON.stringify(next)});
+      const saveResponse=await fetch("/api/data",{method:"PUT",headers:await rosterWriteHeaders(latest,{"X-DMP-Session-Delete":"1"}),body:JSON.stringify(next)});
       if(!saveResponse.ok)throw new Error();
-      setStudents(next);
-      saveStudents(next);
+      acceptExternalStudents(next);
       const channel=new BroadcastChannel(STUDENTS_CHANNEL);
       channel.postMessage({type:"refresh"});
       channel.close();
@@ -1577,7 +1623,7 @@ fetch("/api/google/status")
 
   // Only widget URLs enter this bridge. Existing Home callbacks and calculations are untouched.
   useEffect(()=>{
-    if(!navigationReady||!studentsLoaded)return;
+  if(!navigationReady||!studentsLoaded)return;
     const target=widgetTarget(widgetQuery);if(!target){widgetNavigationHandled.current=null;return;}
     if(widgetNavigationHandled.current===widgetQuery)return;
     const consume=()=>{widgetNavigationHandled.current=widgetQuery;window.history.replaceState(window.history.state,"","/app");};
@@ -1617,6 +1663,7 @@ fetch("/api/google/status")
     finally{financeSubmitting.current=false;setFinanceBusy(false);}
   }
 
+  if(rosterError) return <main className="app-page"><p role="alert">Alteração de alunos não confirmada. {rosterError}</p><button onClick={()=>{setCloudWritable(true);setRosterError("");setRosterRetry(n=>n+1);}}>Tentar salvar novamente</button><button onClick={()=>{if(confirm("Descartar alterações locais não confirmadas e carregar os dados atuais da nuvem?")){confirmedStudents.current=latestStudents.current;window.location.reload();}}}>Descartar alterações e atualizar</button></main>;
   if(!navigationReady||!studentsLoaded)return <main className="app-page" aria-busy="true">Carregando DMP...</main>;
   if(studentsUnavailable)return <main className="app-page"><p role="alert">Dados do DMP indisponíveis. Nenhum cadastro foi alterado.</p><button onClick={()=>window.location.reload()}>Tentar novamente</button><a href="/login">Entrar novamente</a></main>;
 
@@ -1677,7 +1724,7 @@ fetch("/api/google/status")
             </h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
             <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
               <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
-              <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
+              <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               {!wideWorkspace&&<div id="month-home57" className="today-highlight-grid todoist-home-grid"/>}
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
               <TaskGroup {...(wideWorkspace?{className:"desk-tasks"}:{})}>
@@ -1929,8 +1976,8 @@ fetch("/api/google/status")
     open={id=>student52(id)} history={id=>student52(id,"assessments")} create={id=>{student52(id,"assessments");setShowAssessmentForm(true);}}/>;
 })() : null}
 
-          {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/>{calendarWarning}<CalendarAgenda previewWeek={canPreviewWeek} phoneLayout={!wideWorkspace} correctMobile={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} desktop={wideWorkspace?{scroll:weekScroll,compact:compactWeek,toggle:()=>setCompactWeek(v=>!v),correct:next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}}:undefined} widgetOccurrence={widgetAgendaOccurrence} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={wideWorkspace?id=>student52(id):openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
-          {view === "finance" ? <FinanceiroPage wideWorkspace={wideWorkspace} students={students} onStudentsChange={setStudents} /> : null}
+          {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/>{calendarWarning}<CalendarAgenda previewWeek={canPreviewWeek} phoneLayout={!wideWorkspace} correctMobile={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} desktop={wideWorkspace?{scroll:weekScroll,compact:compactWeek,toggle:()=>setCompactWeek(v=>!v),correct:next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}}:undefined} widgetOccurrence={widgetAgendaOccurrence} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={wideWorkspace?id=>student52(id):openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
+          {view === "finance" ? <FinanceiroPage wideWorkspace={wideWorkspace} students={students} onStudentsChange={acceptExternalStudents} /> : null}
           {view === "reports" ? <>{!wideWorkspace&&<EvolutionReport students={students}/>}<PersonalReportsPage desktop={wideWorkspace?{month:reportMonth,choose:setReportMonth,query:ranking,set:setRanking}:undefined} students={students} calendarEvents={calendarEvents} onStudent={wideWorkspace?id=>student52(id):openStudent} /></> : null}
           {view === "kids" ? <KidsPage key={kidsEntryKey} openRequest={kidsLessonRequest} openStudentId={kidsStudentRequest} onBack={()=>{setKidsLessonRequest(null);setKidsStudentRequest(null);setView("today");}} /> : null}
           {view === "performance" ? <PerformancePage wideWorkspace={wideWorkspace} openActivityId={selectedPerformanceActivityId} /> : null}
@@ -2035,14 +2082,14 @@ fetch("/api/google/status")
             </section>
           </> : null}
           {tab === "workouts" ? <WorkoutSlotsPanel student={selectedStudent} onEdit={(slot,workout)=>{setWorkoutEditorSlot(slot);setSelectedWorkoutId(workout?.id||null);setView("workout-editor");}} onStart={workout=>{if(window.matchMedia("(min-width: 801px)").matches){window.open(`/app?mode=planned-session&student=${encodeURIComponent(selectedStudent.id)}&workout=${encodeURIComponent(workout.id)}`,"_blank");return;}setSelectedWorkoutId(workout.id);setView("planned-session");}} onArchive={archiveWorkout} onClear={clearWorkout} onCopy={workout=>setWorkoutToCopy(workout)} /> : null}
-          {tab === "history" ? <HistoryPanel student={selectedStudent} onCorrected={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} onSave={session=>updateHistoricalSession(selectedStudent.id,session)} onDelete={sessionId=>deleteHistoricalSession(selectedStudent.id,sessionId)} onUseToday={session=>{setSessionToReuse({...session,completedExercises:session.completedExercises.map(exercise=>({...exercise}))});setSelectedWorkoutId(null);sessionReturnView.current="student";setView("free-session");}} onOpenWorkout={session=>{if(window.matchMedia("(min-width: 801px)").matches){window.open(`/app?mode=historical-session&student=${encodeURIComponent(selectedStudent.id)}&session=${encodeURIComponent(session.id)}`,"_blank");return;}setHistoricalSessionPreview({...session,completedExercises:session.completedExercises.map(exercise=>({...exercise}))});setView("historical-workout");}} /> : null}
+          {tab === "history" ? <HistoryPanel student={selectedStudent} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} onSave={session=>updateHistoricalSession(selectedStudent.id,session)} onDelete={sessionId=>deleteHistoricalSession(selectedStudent.id,sessionId)} onUseToday={session=>{setSessionToReuse({...session,completedExercises:session.completedExercises.map(exercise=>({...exercise}))});setSelectedWorkoutId(null);sessionReturnView.current="student";setView("free-session");}} onOpenWorkout={session=>{if(window.matchMedia("(min-width: 801px)").matches){window.open(`/app?mode=historical-session&student=${encodeURIComponent(selectedStudent.id)}&session=${encodeURIComponent(session.id)}`,"_blank");return;}setHistoricalSessionPreview({...session,completedExercises:session.completedExercises.map(exercise=>({...exercise}))});setView("historical-workout");}} /> : null}
           {tab === "assessments" ? <AssessmentPanel student={selectedStudent} onNew={() => setShowAssessmentForm(true)} /> : null}
           {tab === "finance" ? <StudentFinancePanel student={selectedStudent} onEditProfile={() => setShowEditStudentForm(true)} /> : null}
           {tab === "files" ? <StudentFilesPanel student={selectedStudent} /> : null}
           <div className="student-danger-zone"><button className="danger-link" onClick={deleteSelectedStudent}>Excluir cadastro</button><small>Exclusão definitiva do aluno e dos dados vinculados.</small></div>
         </section>
 
-        {showEditStudentForm ? <StudentForm title="Editar aluno" initialStudent={selectedStudent} onLifecycleSaved={next=>{setStudents(next);saveStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} onClose={() => setShowEditStudentForm(false)} onSave={editStudent} /> : null}
+        {showEditStudentForm ? <StudentForm title="Editar aluno" initialStudent={selectedStudent} onLifecycleSaved={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} onClose={() => setShowEditStudentForm(false)} onSave={editStudent} /> : null}
         {showAssessmentForm ? <AssessmentForm onClose={() => setShowAssessmentForm(false)} onSave={saveAssessment} /> : null}
         {workoutToCopy ? <DuplicateWorkoutModal workout={workoutToCopy} students={students} sourceStudentId={selectedStudent.id} onClose={()=>setWorkoutToCopy(null)} onConfirm={copyWorkoutToStudent} /> : null}
       </main>

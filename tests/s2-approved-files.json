@@ -1,0 +1,53 @@
+{
+  "base": "9e533781e96ddfb313d356d7ddbdf07d097aae30",
+  "files": {
+    "app/api/backup/restore/route.ts": {
+      "before": "d6fde32090cd65842994aa3917f07ddd75ee38aec17ae876609b068399920888",
+      "after": "02becb9e29bc313f505c56bf35f0e1a89ffcd32081250ba0bb9881101b642c1e"
+    },
+    "app/api/data/route.ts": {
+      "before": "97be3bd24aa18312ee20c2a83c01ecb1940a4e565541d41c0788e9f5d24403d1",
+      "after": "94c5760928f36d8553ea13c91b6349fc7a8a0e1486773c7aeb4e7c40b7326251"
+    },
+    "components/DmpApp.tsx": {
+      "before": "b054e401a183a88112fea336ebbe685834cbb6523b7415c87c308c66eef78bcd",
+      "after": "46f6752856daa1b9d0e5b47da74ea5a724194fe01cc80e9145befb9e0c85c072"
+    },
+    "components/backup/BackupCenter.tsx": {
+      "before": "3062137023bee94cd19a3b108b9e564061582273ba842248b6d904cad77ad0bf",
+      "after": "891f66bb638f25a6553ca3da256d5602f3b7c5d1b571d5a32ceb4cec907c95dc"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "1c10ca1238777e605985489a875ef6dfc7a1d46b0e8b1ccc8bfc378b54279d40",
+      "after": "fd96e97a2ecb56f75d4faa3abc39dbdad53cd6d098ce2af40fc84288ec0dcb9c"
+    },
+    "lib/backup.ts": {
+      "before": "0861507ddd588658a1a62b04de482a24db7aad4138f9439a68a5d8bbeeb13d70",
+      "after": "0aa1bd8585c549a719b7f87839200abbd6e0d85c3fd70018ae48e992c69c130f"
+    },
+    "scripts/backup-daily.mjs": {
+      "before": "6c1763d708913f72d4afa9bfd334257031785ff71e5d901326a57432e147101d",
+      "after": "291fac5d7ee6c3cec7ec98291fe807b298bd7bd6b9a4890ab36e3f0ffdf0424a"
+    },
+    "lib/backup-policy.cjs": {
+      "before": null,
+      "after": "40a41d7f1f3a798ef519704e19a0e7cc49eeffda9907da0ecfd26622cd7921ad"
+    },
+    "lib/backup-policy.d.cts": {
+      "before": null,
+      "after": "0356ed5ba31bf0ec067df9947a49772fc032b6b65e57b0f6b67a72217219a39d"
+    },
+    "lib/students/revision.ts": {
+      "before": null,
+      "after": "f76ce1b2649445b8a30c0d19af25689ae69d3df11cfc196a6a446d6de2aea333"
+    },
+    "lib/students/validate.cjs": {
+      "before": null,
+      "after": "c7b7e292328896f584452fb6db6a556722e5f80be71cdfe096080504741775e6"
+    },
+    "lib/students/validate.d.cts": {
+      "before": null,
+      "after": "b1e2e475e6c3495f860b3fd6882869489f10380228f1a71c410364434bb9e07c"
+    }
+  }
+}

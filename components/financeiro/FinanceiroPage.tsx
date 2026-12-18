@@ -1,4 +1,5 @@
 "use client";
+import { rosterWriteHeaders } from "@/lib/students/revision";
 import {filterPausedGeneration} from "@/lib/students/lifecycle";
 import {PriorPlanning} from "./PriorPlanning";
 import {DsReturnReconciliation} from "../mercado-pago/DsReturnReconciliation";
@@ -246,10 +247,10 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
       return payload.backup;
     }
 
-    async function putJson(url:string, body:unknown) {
+    async function putJson(url:string, body:unknown, previous:unknown) {
       const response = await fetch(url, {
         method:"PUT",
-        headers:{"Content-Type":"application/json"},
+        headers:await rosterWriteHeaders(previous),
         body:JSON.stringify(body),
       });
       if (!response.ok) throw new Error(`Falha ao salvar ${url}`);
@@ -343,7 +344,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
           let studentsSaved = false;
           try {
             if (studentsChanged) {
-              await putJson("/api/data", nextStudents);
+              await putJson("/api/data", nextStudents, originalStudents);
               studentsSaved = true;
             }
             if (financeChanged) {
@@ -353,7 +354,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
             // Rollback imediato do cadastro se o Financeiro falhar depois.
             if (studentsSaved) {
               try {
-                await putJson("/api/data", originalStudents);
+                await putJson("/api/data", originalStudents, nextStudents);
               } catch (rollbackError) {
                 console.error("Rollback do cadastro falhou; backup manual disponível.", rollbackError);
               }

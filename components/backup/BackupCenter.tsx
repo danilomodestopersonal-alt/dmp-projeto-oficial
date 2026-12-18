@@ -40,6 +40,17 @@ export default function BackupCenter() {
   const [error, setError] = useState("");
   const [restoreTarget, setRestoreTarget] = useState<RestoreTarget>(null);
   const [confirmation, setConfirmation] = useState("");
+  const [preview,setPreview] = useState<{checksum:string;createdAt:string;rows:number;excluded:number}|null>(null);
+  useEffect(()=>{
+    setPreview(null);
+    if(!restoreTarget)return;
+    let active=true;
+    const body=restoreTarget.type==="stored"?{backupId:restoreTarget.id}:{backup:restoreTarget.backup};
+    void fetch("/api/backup/restore",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,preview:true})})
+      .then(async response=>{const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Prévia indisponível.");if(active)setPreview(result.preview);})
+      .catch(error=>{if(active)setError(error.message);});
+    return ()=>{active=false;};
+  },[restoreTarget]);
 
   useEffect(() => { void load(); }, []);
 
@@ -93,7 +104,7 @@ export default function BackupCenter() {
   }
 
   async function restore() {
-    if (!restoreTarget || confirmation !== "RESTAURAR") return;
+    if (!restoreTarget || !preview || confirmation !== "RESTAURAR") return;
     setBusy(true); setError(""); setMessage("");
     try {
       const body = restoreTarget.type === "stored"
@@ -102,13 +113,15 @@ export default function BackupCenter() {
       const response = await fetch("/api/backup/restore", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({...body,confirmation,checksum:preview.checksum}),
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || "Falha ao restaurar backup.");
       setRestoreTarget(null); setConfirmation("");
       setMessage(`Restauração concluída: ${result.restoredRows} blocos restaurados. Um backup de segurança foi criado antes da restauração.`);
       await load();
+      const channel=new BroadcastChannel("dmp_students_sync");channel.postMessage({type:"refresh"});channel.close();
+      window.location.reload();
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : "Não foi possível restaurar o backup.");
@@ -169,9 +182,10 @@ export default function BackupCenter() {
       {restoreTarget ? <div className={styles.modalBackdrop} onMouseDown={event => { if (event.target === event.currentTarget && !busy) setRestoreTarget(null); }}><div className={styles.modal}>
         <h3>⚠️ Confirmar restauração</h3>
         <p>{restoreTarget.type === "file" ? `Arquivo: ${restoreTarget.name}` : "Você selecionou um backup armazenado no DMP."}</p>
-        <p>Antes de restaurar, o sistema cria automaticamente um backup de segurança do estado atual. A restauração substitui os blocos existentes pelos valores do backup selecionado.</p>
+        <p>Antes de restaurar, o sistema cria automaticamente um backup de segurança do estado atual. A restauração substitui apenas os blocos incluídos; dados fora da cópia e credenciais atuais são preservados.</p>
+        {preview ? <p>{preview.rows} blocos · {formatDate(preview.createdAt)} · {preview.excluded} identificadores excluídos</p> : <p>Prévia ainda não confirmada.</p>}
         <label>Para continuar, digite <strong>RESTAURAR</strong><input autoFocus value={confirmation} onChange={event => setConfirmation(event.target.value.toUpperCase())} /></label>
-        <div className={styles.modalActions}><button onClick={() => setRestoreTarget(null)} disabled={busy}>Cancelar</button><button className={styles.danger} onClick={() => void restore()} disabled={busy || confirmation !== "RESTAURAR"}>{busy ? "Restaurando..." : "Restaurar agora"}</button></div>
+        <div className={styles.modalActions}><button onClick={() => setRestoreTarget(null)} disabled={busy}>Cancelar</button><button className={styles.danger} onClick={() => void restore()} disabled={busy || !preview || confirmation !== "RESTAURAR"}>{busy ? "Restaurando..." : "Restaurar agora"}</button></div>
       </div></div> : null}
     </section>
   );
