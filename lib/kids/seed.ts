@@ -69,7 +69,7 @@ export function normalizeKidsData(source:KidsData):KidsData{
   const aliases=new Map<string,string>();
   const profiles=new Map<string,KidsClass["students"][number]>();
   for(const group of rawClasses)for(const student of group.students){
-    const key=slug(student.name);const id=`kid-${key}`;aliases.set(student.id,id);
+    const key=slug(student.name);const id=(source.semesterEnd>="2027-01-31"&&student.id)||`kid-${key}`;aliases.set(student.id,id);
     const current=profiles.get(id);
     profiles.set(id,current?mergeKidsStudent(current,student,id):{...student,id,name:student.name.trim()});
   }
@@ -84,7 +84,7 @@ export function normalizeKidsData(source:KidsData):KidsData{
   });
   const classMap=new Map(classes.map(group=>[group.id,group]));
   const sourceLessons=new Map(source.lessons.map(lesson=>[lesson.id,lesson]));
-  const canonicalLessons=createKidsSeed().lessons.filter(lesson=>classMap.has(lesson.classId)&&!classMap.get(lesson.classId)?.history?.length);
+  const canonicalLessons=createKidsSeed().lessons.filter(lesson=>lesson.date>=source.semesterStart&&lesson.date<=source.semesterEnd&&classMap.has(lesson.classId)&&!classMap.get(lesson.classId)?.history?.length);
   const mergedLessons=[...source.lessons,...canonicalLessons.filter(lesson=>!sourceLessons.has(lesson.id))];
   const lessons=mergedLessons.map(lesson=>{
     const rawGroup=classMap.get(lesson.classId);const group=lesson.classSnapshot||(rawGroup?kidsClassAt(rawGroup,lesson.date):undefined);const plan=group?getKidsPedagogicalPlan(group.category,lesson.date):undefined;

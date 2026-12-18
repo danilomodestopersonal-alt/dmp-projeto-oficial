@@ -6,7 +6,7 @@ export const KIDS_PEDAGOGICAL_PLANS:KidsPedagogicalPlan[]=[{"category":"RED","we
 
 export function getKidsPedagogicalPlan(category:KidsCategory,date:string){
   const mapped=category==="YELLOW"?"GREEN":category;
-  const firstSunday=new Date("2026-08-02T12:00:00").getTime();
+  const firstSunday=new Date(date>="2027-02-01"?"2027-01-31T12:00:00":"2026-08-02T12:00:00").getTime();
   const lessonDate=new Date(`${date}T12:00:00`).getTime();
   const week=Math.max(1,Math.min(20,Math.floor((lessonDate-firstSunday)/(7*86400000))+1));
   return KIDS_PEDAGOGICAL_PLANS.find(item=>item.category===mapped&&item.week===week);

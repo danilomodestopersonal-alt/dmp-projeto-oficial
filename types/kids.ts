@@ -119,6 +119,10 @@ export type KidsAbsenceAudit = {
 };
 
 export type KidsData = {
+  // Snapshot owned by the server. A snapshot never nests earlier semesters.
+  archivedSemesters?:KidsData[];
+  // Preserve unexpected legacy occurrences, without showing or auto-confirming them.
+  suspendedRegularLessons?:KidsLesson[];
   externalReplacements?:KidsExternalReplacement[];
   externalReplacementAudit?:KidsExternalReplacementAudit[];
   automaticAttendanceAudit?:import("@/lib/kids/automatic-attendance").AutomaticAttendanceAudit[];

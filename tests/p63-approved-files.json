@@ -1,0 +1,121 @@
+{
+  "base": "ca3e4ac946a1b3a99b9b90989a340fd9f0851d83",
+  "files": {
+    "app/api/agenda/operations/route.ts": {
+      "before": "0539ff80903c390c6fb0d0edb6eb64a4597dd2936b1bfe265c7afda04af03a72",
+      "after": "8c59507205a1384bf4ea02ebefc763965d43b28808fbeb025ba4a24cc5bf3c95"
+    },
+    "app/api/integrations/ds/kids/absence/route.ts": {
+      "before": "1946df13281c8e47de7534ab5bc994d8e4ab4c2cbe01a1a2c5e251e520040226",
+      "after": "513ee009e3b717982cdd25f46a82203f5b1aebeb21fdc5e4c9c2aeb8c0cfbf0d"
+    },
+    "app/api/integrations/ds/kids/route.ts": {
+      "before": "54c94a970f48e40f2a2eb194e415eb09f6b944df03578f8656e1c3a70f742d0b",
+      "after": "e4f04f7e6015eb2e9c3359013b213adf304432acfd2c7d0fd3ee2eac6384fa78"
+    },
+    "app/api/kids/external-replacements/route.ts": {
+      "before": "6ff740bd7e962fc01aca52e0773bd06b941d7610312c12690f50a8a7ad729601",
+      "after": "62ec399e4070e1a84a3d1b38b5bb5e90368a53a952d85bada39de3056b5ab665"
+    },
+    "app/api/kids/home-attendance/route.ts": {
+      "before": "5a35303d6575d80875e102c354e0f14a11733ab6c6f3e7215c752d4fd1d6b0a3",
+      "after": "11cd73526ae7893ebfb431f40fe35baecfba327bfd4a5b8872e511af753e6129"
+    },
+    "app/api/kids/route.ts": {
+      "before": "4742baaa7e1b431f2bdeb97c9b01b045bb27cfede5c4fe6c55244c0fadebb54d",
+      "after": "378785075743cd3bed455e2779c9f1079b375448766f312bb49ea8e2c95e0d51"
+    },
+    "components/DmpApp.tsx": {
+      "before": "4b240db94f3645561821181bc7e054be254741036c220fd2dd168d12da9ce35c",
+      "after": "c5e3c6e2c6968e0ca42d1a49174278f4242d7a426ab3718908ee24da41faeb5b"
+    },
+    "components/calendar/CalendarRosterEditor.tsx": {
+      "before": "58b19aa23ca11732b6f81ed69c181105bec61d7c992a3b67b814999f404433f4",
+      "after": "0c195cc92264d2ecfc43ed4139a13dce1264ad4fb3357b70bacc35877453c1fa"
+    },
+    "components/calendar/PersonalAgendaTools.tsx": {
+      "before": "0617d91319ad5b33ebb2a76f9c475c562822f2c8d015e04d44a67abf56b591f1",
+      "after": "56444d33904a9a64b8dcd220bfd977d9fe34bb2e98c64e41a9994e09eeb850d4"
+    },
+    "components/home/phone63.css": {
+      "before": null,
+      "after": "118217818a374d31cc12c3c310b1b1691e801c3846d98949d26958d0291e5f2f"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "4100f135b954fd910ad7310c086a19e7a8042a8a7f515f10bd1f7eb7989947ed",
+      "after": "36583e18facaec163a80a74cdf1fbdffe7b3e87ab2d8c11f1d815495c07aa432"
+    },
+    "components/kids/KidsReplacementBalance.tsx": {
+      "before": "92ea07da93a7ffecfb296b97800083a24eaaae69ac6f4e3a45d542e3ceae82b9",
+      "after": "f738b91c5898dbb2e9c516992af0d14f051fd3a9e034b587e4bd4d3a8142f91d"
+    },
+    "components/kids/SemesterPanel.module.css": {
+      "before": null,
+      "after": "f2a2f862c7974592bdc5fe74d8f6b48bd0e97953918c4f6200e558b21df96dc6"
+    },
+    "components/kids/SemesterPanel.tsx": {
+      "before": null,
+      "after": "c9780b0d2ee3678920909249e99254bce50dd100f8d274abf223f20b9e3afc7e"
+    },
+    "lib/kids/automatic-attendance-server.ts": {
+      "before": "99547c9a6dc4c25f26a7ced5aefe8ca5fd4ae73b9790c20a114ce4e5359f46e5",
+      "after": "262b2fccf52cefad89a296dd4470f1b99334a55a7b9038e0528030f48a1a0406"
+    },
+    "lib/kids/calendar.ts": {
+      "before": "f24f6389851c35b3f82c5ae2ded4b5502899fe95df999a2093e824775412a939",
+      "after": "76f2c4c135ef89c7d7505c51009ff8a9c46c8984d47eb803b0ebedfe4542ac46"
+    },
+    "lib/kids/class-history.ts": {
+      "before": "28e86ee3b8226fbe960fa1fc57437beb140c89fce0b619509743eb4a214531fc",
+      "after": "11478007efd6995ff243ad1f4948cda759ffdf77cd6b7931078b7f6786d686a6"
+    },
+    "lib/kids/ds-absence.ts": {
+      "before": "edce985c467a64addbdaabbd3b2d189db842805589156ed0c293d53b68de3330",
+      "after": "2fc557967369c3a7027e4a9d8a92fa611e0ae7066018a52174aea264940da86a"
+    },
+    "lib/kids/pedagogy.ts": {
+      "before": "8eee55f43111ea673d689b28f1f74dd1ab5caf9ce7e7ad6a2a53471f5f50fe0d",
+      "after": "c15373a2a55543e70b71365a0ef93784954a2b0cc61d9debd5a01f55891cfdac"
+    },
+    "lib/kids/regular-break.ts": {
+      "before": null,
+      "after": "78421ac1b420dd4683ede3bfacb946d81aed1955d8430b863e20e7302d22f7e0"
+    },
+    "lib/kids/replacement-integrity.ts": {
+      "before": "b163f2df0764ec8accee8b9bcd4902e27cd8b62a24a238ac3f5d0712118624e8",
+      "after": "f2a0cdaa3840cc7fa19babd0c42d5a078475a25eb14c29ef863a53b55f785342"
+    },
+    "lib/kids/seed.ts": {
+      "before": "cf829e2974970809765957e0fed60f0d9951fc1efb7a5b1863760bf526e1c17e",
+      "after": "e6d935f3eca68d0f2e32a478fa3c3a28631f0563549c93dbd7a2dc9a5ce37916"
+    },
+    "lib/kids/semesters.ts": {
+      "before": null,
+      "after": "2f76155de3627fee8d773f5a0d119688ee83c5f8236af250e6e187705455fb08"
+    },
+    "lib/widget/links.ts": {
+      "before": "17b5723b6cf10d90fdc3481047d52b74fa190bc6cbc3905c8f33b8d7cf0791f5",
+      "after": "ca38e96435fb12f15faebdc7b73813cb7811b57b5c5c3a48e05fa38d01537f7e"
+    },
+    "lib/widget/today.ts": {
+      "before": "71123823e5e2bc79f617a384b0be8ca69850b96b7237a1e13e53c450e1ff9f32",
+      "after": "efffad17abf01f0cc2583d92e76184d174fcd1371d4caa45af3e7a6cd77933ad"
+    },
+    "lib/widget/v2.ts": {
+      "before": "7e0635eca39e31cf18c076ce35616f66944ca0d1c2e91cb4d7faba32b5e31d58",
+      "after": "8ea6b7a3bb0d57d258ea0879403978ec1d0f96f36858510c817e9bf4c1a55591"
+    },
+    "public/ds-menu63.svg": {
+      "before": null,
+      "after": "21fa91145327a90ca339e6b1ce974940365f4264a4c7e4b5a8f6b98592ba2c3f"
+    },
+    "tests/ds-absence.cjs": {
+      "before": "374214615340dcea749db76da455a97e20a4a4a0a171951556d1c799f66a838d",
+      "after": "c93a7896f76fea2238d858a628e855e7cf72e7faac03d8146541a4c185741633"
+    },
+    "types/kids.ts": {
+      "before": "e0941a8e360977d0e3f40106f0817c571324d33be85652acf1c45bb4b60c30b2",
+      "after": "e6a534c4bebe3bf94bb6bc115fcd5a4a5921ac4279f93d9a17e646756b7705a5"
+    }
+  }
+}

@@ -1,0 +1,103 @@
+/* O menu compacto usa a marca com o nome acessível do botão. */
+@layer dmpDesktop52 {
+  main .dashboard-sidebar .dashboard-nav .ds-menu63 {
+    display:block!important;width:41px!important;max-width:100%!important;height:31px!important;
+    margin:0!important;object-fit:contain!important
+  }
+  main .dashboard-nav button[aria-current=page] .ds-menu63 {
+    filter:brightness(0) saturate(100%) invert(17%) sepia(15%) saturate(1500%) hue-rotate(112deg)
+  }
+  @media screen and (min-width:1000px) {
+    main[data-desk] .dashboard-sidebar .dashboard-nav .ds-menu63 {
+      width:35px!important;height:26px!important
+    }
+  }
+@media screen and (max-width:999.98px) {
+  /* O status de uma aula lançada fica ao lado do nome. As ações de uma
+     aula em aberto mantêm suas quatro colunas e a correção continua clicável. */
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-today-panel .calendar-slot-student .last52 {
+    display:none!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-today-panel .calendar-slot-student .calendar-student-contact {
+    display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:4px!important;min-width:0!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-student-contact .calendar-whatsapp-button {
+    flex:none!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-multi-row .calendar-slot-students {
+    gap:0!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-student-contact:not(:has(.calendar-whatsapp-button)) .calendar-slot-student-name {
+    padding-left:6px!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-multi-row .calendar-slot-student:has(>.status-chip) {
+    grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;
+    column-gap:5px!important;padding:2px 5px 2px 0!important;min-height:44px!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-slot-student:has(>.status-chip) .calendar-student-contact {
+    grid-area:1/1!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-slot-student:has(>.status-chip) .calendar-student-contact .calendar-slot-student-name {
+    display:block!important;flex:1 1 0%!important;white-space:nowrap!important;overflow:hidden!important;
+    text-overflow:ellipsis!important;font-size:clamp(13px,3.82vw,15px)!important;min-height:38px!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-today-panel .calendar-slot-student>.status-chip {
+    grid-area:1/2!important;justify-self:end!important;display:inline-flex!important;align-items:center!important;
+    position:relative!important;overflow:visible!important;box-sizing:border-box!important;
+    margin:0!important;border:0!important;padding:0 8px!important;height:23px!important;min-height:23px!important;
+    border-radius:999px!important;white-space:nowrap!important;letter-spacing:-.015em!important;
+    font:700 clamp(10.5px,2.95vw,12px)/1.15 system-ui!important;color:#4c611d!important;background:#eff6d6!important;
+    box-shadow:none!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-today-panel .calendar-slot-student>.status-chip.absent {
+    color:#973e35!important;background:#fce7e4!important
+  }
+  /* A pílula tem 23 px, mas o toque continua com 44 px de altura. */
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-slot-student>button.status-chip::after {
+    content:"";position:absolute;inset:50% 0 auto;height:44px;transform:translateY(-50%)
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-slot-student:not(:has(>.status-chip)) {
+    padding-bottom:5px!important
+  }
+  main:is(#dmp-home-modern,main)[data-m53=today] .calendar-today-panel .calendar-slot-student button.home-workouts-open {
+    grid-area:2/1!important
+  }
+
+  /* Turmas do próprio dia, usando a mesma lista e a mesma ação da Agenda. */
+  main[data-m53=today] .today-summary-card .kids-summary63 {
+    display:grid;gap:6px;border-top:1px solid var(--edge);padding-top:7px;min-width:0
+  }
+  main[data-m53=today] .kids-heading63 {
+    display:flex;align-items:center;gap:6px;font:700 14px/1.2 system-ui;color:var(--pine)
+  }
+  main[data-m53=today] .kids-heading63 span {
+    display:inline-grid!important;place-items:center;min-width:19px;height:19px;border-radius:12px;padding:0 5px;
+    font:700 11px/1 system-ui!important;color:#264c31!important;background:#e5f6b9!important
+  }
+  main[data-m53=today] .kids-grid63 {
+    display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))
+  }
+  main[data-m53=today] .kids-grid63:is([data-count="2"],[data-count="4"]) {
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+  main[data-m53=today] .kids-grid63[data-count="1"] {grid-template-columns:minmax(0,1fr)}
+  main[data-m53=today] .kids-grid63 button {
+    --stripe:#e1b824;--tint:#fff8d9;
+    display:grid!important;justify-items:center!important;align-content:center!important;gap:1px!important;
+    border-radius:10px!important;border:0!important;border-left:4px solid var(--stripe)!important;
+    background:var(--tint)!important;box-shadow:none!important;color:#15362d!important;
+    padding:6px 3px!important;margin:0!important;min-width:0!important;min-height:52px!important;
+    white-space:normal!important;text-align:center!important
+  }
+  main[data-m53=today] .kids-grid63 button[data-ball=ORANGE] {--stripe:#ee8b29;--tint:#fff0df}
+  main[data-m53=today] .kids-grid63 button[data-ball=RED] {--stripe:#df5758;--tint:#fdeae9}
+  main[data-m53=today] .kids-grid63 button[data-ball=GREEN] {--stripe:#2f9969;--tint:#e5f6eb}
+  main[data-m53=today] .kids-grid63 button b {
+    color:inherit!important;font:750 17px/1.2 system-ui!important;font-variant-numeric:tabular-nums!important
+  }
+  main[data-m53=today] .kids-grid63 button span {
+    color:inherit!important;font:550 clamp(10.5px,2.95vw,12px)/1.2 system-ui!important;
+    letter-spacing:-.02em!important;white-space:normal!important
+  }
+}
+}

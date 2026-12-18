@@ -1,3 +1,4 @@
+import { activeKidsSemester, kidsSemesterDay, protectKidsSemester, currentKidsOnly } from "@/lib/kids/semesters";
 import { preserveExternalReplacements, ExternalReplacementError } from "@/lib/kids/external-replacement";
 import {teachingMetadataPreserved} from "@/lib/kids/personal-teaching";
 import { applyKidsClassChange } from "@/lib/kids/class-history";
@@ -29,11 +30,13 @@ export async function GET(request: NextRequest) {
       [DATA_ID]
     );
 
+    const active=result.rows[0]?.payload ? activeKidsSemester(result.rows[0].payload) : null;
+    const history=request.headers?.get?.("x-dmp-kids-history")==="1";
     return NextResponse.json({
       ok: true,
-      data: result.rows[0]?.payload || null,
+      data: active&&!history ? currentKidsOnly(active) : active,
       updatedAt: iso(result.rows[0]?.updated_at),
-    });
+    },{headers:{"Cache-Control":"private, no-store","Vary":"x-dmp-kids-history"}});
   } catch (error) {
     console.error("Erro ao ler Aulas Kids:", error);
 
@@ -82,7 +85,9 @@ export async function PUT(request: NextRequest) {
       [DATA_ID]
     );
 
+    const today=kidsSemesterDay();
     if (current.rows.length > 0) {
+      current.rows[0].payload=activeKidsSemester(current.rows[0].payload,today);
       const currentUpdatedAt = iso(current.rows[0].updated_at);
 
       if (!expected || expected !== currentUpdatedAt) {
@@ -115,9 +120,9 @@ export async function PUT(request: NextRequest) {
 
     if(classChange){
       if(!current.rows.length) throw new AbsenceError("CLASS_BASE","Carregue o cadastro antes de editar a turma.");
-      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       body=applyKidsClassChange({...body,classes:current.rows[0].payload.classes},classChange,today);
     }
+    body=protectKidsSemester(current.rows[0]?.payload||null,body,today);
     if (!current.rows.length) delete body.automaticAttendanceAudit;
     if (current.rows.length) {
       // Automatic audit is also server-owned; old clients cannot erase or forge it.

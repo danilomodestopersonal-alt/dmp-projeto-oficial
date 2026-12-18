@@ -1,3 +1,4 @@
+import {kidsClassAt} from "./class-history";
 import type { KidsData } from "../../types/kids";
 import { absenceKey, absenceState, AbsenceError, reconcileAbsenceRights } from "./individual-absence";
 export type DsAbsenceRequest={studentId:string;classId:string;lessonId:string;date:string;sourceEventId:string;revision:number;expectedRevision:number;attendance:"PRESENT"|"ABSENT";replacementRight:boolean};
@@ -14,7 +15,7 @@ export function validateDsAbsence(input:unknown):DsAbsenceRequest {
 export function applyDsAbsence(data:KidsData,input:DsAbsenceRequest,now=new Date().toISOString()) {
   const groups=data.classes.filter(item=>item.id===input.classId);
   const candidates=data.lessons.filter(item=>item.id===input.lessonId && item.classId===input.classId && item.date===input.date);
-  const group=groups[0],lesson=candidates[0];
+  const lesson=candidates[0],group=lesson&&groups[0]?(lesson.classSnapshot||kidsClassAt(groups[0],input.date)):groups[0];
   if(groups.length!==1 || candidates.length!==1 || !group.active || !group.students.some(item=>item.id===input.studentId && item.active && (!item.startDate || item.startDate<=input.date)) || lesson.kind==="REPLACEMENT" || ["CANCELLED","HOLIDAY"].includes(lesson.status) || (lesson.replacementStudentIds||[]).includes(input.studentId) || input.date<data.semesterStart || input.date>data.semesterEnd || input.date>new Date(now).toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})) throw new AbsenceError("INVALID_OCCURRENCE","Aluno, turma ou aula incompatíveis.");
   const key=absenceKey(lesson,input.studentId);
   const history=(data.absenceAudit||[]).filter(item=>item.key===key && item.origin==="DS" && item.revision);

@@ -1,3 +1,4 @@
+import { activeKidsSemester, currentKidsOnly } from "@/lib/kids/semesters";
 import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
       [DATA_ID]
     );
 
-    const data = (result.rows[0]?.payload || null) as KidsData | null;
+    const data:KidsData|null = result.rows[0]?.payload ? currentKidsOnly(activeKidsSemester(result.rows[0].payload)) : null;
 
     const studentIds = data
       ? [...new Set(

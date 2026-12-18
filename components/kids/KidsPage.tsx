@@ -1,4 +1,7 @@
 "use client";
+import { SemesterPanel, ArchivedClasses } from "./SemesterPanel";
+import { activeKidsSemester, kidsSemesterDay, currentKidsOnly, kidsPeriodReport } from "@/lib/kids/semesters";
+import { KIDS_FIRST_BREAK_DAY, KIDS_LAST_BREAK_DAY, KIDS_RETURN, kidsInRecess } from "@/lib/kids/calendar";
 import KidsImage59 from "./KidsImage59";
 import png59 from "./KidsImage59.module.css";
 import Kids52,{KidsPreview52} from "../desktop/Kids52";
@@ -37,6 +40,7 @@ import type { FinanceData } from "@/types/financeiro";
 import { reconcileKidsFinance } from "@/lib/financeiro/kids-sync";
 import {
   KIDS_REPLACEMENT_INTEGRITY_VERSION,
+  activeStudentIdsForCategory,
   recordCompletedReplacement,
   replacementRosterIsValid,
 } from "@/lib/kids/replacement-integrity";
@@ -111,9 +115,17 @@ function whatsappNumber(phone?:string){
   return {href:"",missingDdd:false};
 }
 
+// This request is intentionally separate from shared Home reads.
+function fetchKidsWithHistory(){
+  return fetch("/api/kids",{cache:"no-store",headers:{"x-dmp-kids-history":"1"}});
+}
+
 export default function KidsPage({ onBack, openRequest, openStudentId }: { onBack: () => void; openRequest?:KidsLessonOpenRequest|null; openStudentId?:string|null }) {
   const [data, setData] = useState<KidsData | null>(null);
   const wide52=useWideWorkspace();
+  const [selectedPeriod,selectPeriod]=useState("");
+  const [historicalKind,setHistoricalKind]=useState<"student"|"class">("student");
+  const [historicalId,setHistoricalId]=useState("");
   const latestAttendance=useRef<KidsData|null>(null);
   const [tab, setTab] = useState<KidsTab>(openRequest?.widgetEventId!==undefined?"agenda":"dashboard");
   const [loading, setLoading] = useState(true);
@@ -178,6 +190,20 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
   useEffect(() => {
     void load();
   }, []);
+  // Also turn the semester on a long-lived tab, without discarding an open edit.
+  useEffect(()=>{
+    if(data?.semesterEnd!==KIDS_LAST_BREAK_DAY||saving||loading||lessonId||studentId||classId||showReplacementForm||showNewStudentForm||tab==="events")return;
+    const refresh=()=>{
+      const day=kidsSemesterDay();
+      const requiresSeal=kidsInRecess(day)&&data.classes.some(group=>!group.history?.some(entry=>entry.from===KIDS_FIRST_BREAK_DAY));
+      if(document.visibilityState==="visible"&&(day>=KIDS_RETURN||requiresSeal)){
+        setMonth(day.slice(0,7));void load();
+      }
+    };
+    const timer=window.setInterval(refresh,60000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[data,saving,loading,lessonId,studentId,classId,showReplacementForm,showNewStudentForm,tab]);
   useEffect(()=>{
     if(!data||!openRequest)return;
     if(widgetEntry){
@@ -191,7 +217,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
     }
     const target=data.lessons.find(lesson=>{
       if(openRequest.lessonId)return lesson.id===openRequest.lessonId;
-      const lessonClass=data.classes.find(group=>group.id===lesson.classId);
+      const lessonClass=kidsLessonClass(data,lesson);
       const category=lesson.replacementCategory||lessonClass?.category;
       const time=lesson.replacementStartTime||lessonClass?.startTime;
       return lesson.date===openRequest.date&&category===openRequest.category&&time===openRequest.time;
@@ -218,7 +244,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
   async function load() {
     setLoading(true);
     try {
-      const response = await fetch("/api/kids", { cache: "no-store" });
+      const response = await fetchKidsWithHistory();
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error);
 
@@ -234,7 +260,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
       }
       // Opening a widget is read-only. Absences still go through the normal editor and version check.
       if(widgetEntry&&!payload.data)throw new Error("A agenda Kids ainda não está disponível.");
-      let next = normalizeKidsData(payload.data || createKidsSeed());
+      let next = normalizeKidsData(payload.data || activeKidsSemester(createKidsSeed()));
       try {
         const financeResponse = await fetch("/api/finance", {
           cache: "no-store",
@@ -306,19 +332,18 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
         headers["X-DMP-Expected-Updated-At"] = expected;
       }
 
+      const active=currentKidsOnly(stamped);
       const response = await fetch("/api/kids", {
         method: "PUT",
         headers,
-        body: JSON.stringify(classChange?{...stamped,_classChange:classChange}:stamped),
+        body: JSON.stringify(classChange?{...active,_classChange:classChange}:active),
       });
 
       const saved = await response.json().catch(() => ({}));
 
       if(response.status === 409){
         setData(data);
-        setNotice(
-          "As Aulas Kids foram alteradas em outra aba ou dispositivo. Atualize a página antes de continuar."
-        );
+        setNotice(saved.code?saved.error:"As Aulas Kids foram alteradas em outra aba ou dispositivo. Atualize a página antes de continuar.");
         return false;
       }
 
@@ -336,7 +361,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
     } catch {
       if(confirmation||classChange){
         try{
-          const check=await fetch("/api/kids",{cache:"no-store"});
+          const check=await fetchKidsWithHistory();
           const confirmed=await check.json();
           if(check.ok&&confirmed.data&&confirmed.updatedAt&&(!confirmation||chamadaSaveMatches(confirmation,confirmed.data.lessons?.find((item:KidsLesson)=>item.id===confirmation.id)))&&(!classChange||kidsClassChangeConfirmed(confirmed.data,classChange))){
             window.sessionStorage.setItem("dmp_kids_cloud_updated_at",String(confirmed.updatedAt));setData(confirmed.data);setNotice(message);return true;
@@ -507,7 +532,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
   }
   function replacementRosterIds(lesson:KidsLesson){
     if(lesson.kind==="REPLACEMENT")return [...new Set(lesson.replacementStudentIds||[])];
-    const related=group(lesson.classId);
+    const related=lessonGroup(lesson);
     return related?.students
       .filter(student=>student.active&&(!student.startDate||student.startDate<=lesson.date))
       .map(student=>student.id)||[];
@@ -613,7 +638,12 @@ const relatedGroup = lessonGroup(next);
   }
   function createReplacementLesson(input:{date:string;startTime:string;endTime:string;category:KidsCategory;studentIds:string[];classId?:string;rosterMode:"LEVEL_ALL"|"CUSTOM"}) {
     if(!data)return;
-    const destinationClass=input.classId?data.classes.find(item=>item.id===input.classId):undefined;
+    if((data.semesterEnd===KIDS_LAST_BREAK_DAY&&input.date>=KIDS_RETURN)||(data.semesterStart===KIDS_RETURN&&input.date<KIDS_RETURN)){
+      setNotice("Escolha uma data do semestre atual. Reposições do recesso pertencem ao segundo semestre de 2026.");
+      return;
+    }
+    const destination=input.classId?data.classes.find(item=>item.id===input.classId):undefined;
+    const destinationClass=destination?kidsClassAt(destination,input.date):undefined;
     const id=`replacement-lesson-${crypto.randomUUID()}`;
     const category=destinationClass?.category||input.category;
     const startTime=destinationClass?.startTime||input.startTime;
@@ -650,7 +680,13 @@ const relatedGroup = lessonGroup(next);
   }
   function updateClass(next: KidsClass) {
     if (!data) return;
-    if(data.classes.find(group=>group.id===next.id)?.history?.length){setNotice("Esta turma possui alterações com vigência. Use a aba Turma dentro de uma aula para preservar o histórico.");return;}
+    const raw=data.classes.find(group=>group.id===next.id);
+    if(raw?.history?.length&&kidsInRecess(kidsSemesterDay())&&data.semesterEnd===KIDS_LAST_BREAK_DAY){
+      const day=kidsSemesterDay();
+      if(raw.history.some(entry=>entry.from>day)){setNotice("Há uma alteração futura. Faça o ajuste de alunos pelo cadastro da criança.");return;}
+      const history=[...raw.history.filter(entry=>entry.from<day),{from:day,value:classDefinition(next)}];
+      next={...next,history};
+    }else if(raw?.history?.length){setNotice("Esta turma possui alterações com vigência. Use a aba Turma dentro de uma aula para preservar o histórico.");return;}
     void persist(
       {
         ...data,
@@ -692,7 +728,7 @@ const relatedGroup = lessonGroup(next);
     setStudentId(id);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kidsSemesterDay();
   const todayLessons = lessons
     .filter((item) => item.date === today)
     .sort((a, b) => lessonTime(a).localeCompare(lessonTime(b)));
@@ -754,6 +790,26 @@ const relatedGroup = lessonGroup(next);
       </section>
     );
 
+  const archived=data.archivedSemesters?.find(period=>period.semesterStart===selectedPeriod);
+  const selector=<SemesterPanel data={data} selected={archived} disabled={saving} onChange={value=>{
+    selectPeriod(value);setHistoricalKind("student");setHistoricalId("");
+  }}/>;
+  if(archived)return <div className={styles.page} data-kids52={wide52||undefined}>
+    <header className={styles.hero}>
+      <div><BackButton onClick={onBack}>Voltar ao DMP</BackButton><h1>Histórico Kids</h1></div>
+      <img src="/logo-ctds.png" alt="CT DS Tennis" />
+    </header>
+    {selector}
+    <ArchivedClasses key={archived.semesterStart} data={archived} openReport={(kind,id)=>{
+      setHistoricalKind(kind);setHistoricalId(id);
+      window.requestAnimationFrame(()=>document.getElementById("kids-historical-report")?.scrollIntoView({block:"start"}));
+    }}/>
+    <div id="kids-historical-report" style={{scrollMarginTop:100}}>
+      <Reports historical desktop={wide52} data={archived} kind={historicalKind} setKind={kind=>{if(kind!=="financial")setHistoricalKind(kind);}}
+        reportId={historicalId} setReportId={setHistoricalId} financeData={null}/>
+    </div>
+    <KidsReplacementOperationSummary historical data={archived}/>
+  </div>;
   const semesterLessons=lessons.filter(item=>item.date>=data.semesterStart&&item.date<=data.semesterEnd&&item.status!=="HOLIDAY");
   const semesterCompleted=semesterLessons.filter(item=>item.status==="COMPLETED"||(item.status==="SCHEDULED"&&lessonHasPassed(item,classes))).length;
   const semesterCancelled=semesterLessons.filter(item=>item.status==="CANCELLED").length;
@@ -787,6 +843,7 @@ const relatedGroup = lessonGroup(next);
         </div>
         <img src="/logo-ctds.png" alt="CT DS Tennis" />
       </header>
+      {selector}
       <nav className={styles.tabs}>
         {(
           [
@@ -826,7 +883,7 @@ const relatedGroup = lessonGroup(next);
           setData(updated);
           // A quick mark has its own write protocol. Only adopt a cloud token
           // alongside the exact fresh snapshot it describes.
-          void fetch("/api/kids",{cache:"no-store"}).then(async res=>{
+          void fetchKidsWithHistory().then(async res=>{
             const body=await res.json();
             if(!res.ok||!body.updatedAt||body.data?.version!==1)throw Error();
             if(latestAttendance.current!==updated)return;
@@ -1261,7 +1318,7 @@ const relatedGroup = lessonGroup(next);
 function NewStudentForm({classes,semesterStart,onClose,onSave}:{classes:KidsClass[];semesterStart:string;onClose:()=>void;onSave:(input:{name:string;classId:string;startDate:string})=>void}){
   const [name,setName]=useState("");
   const [classId,setClassId]=useState(classes[0]?.id||"");
-  const [startDate,setStartDate]=useState(semesterStart);
+  const [startDate,setStartDate]=useState(kidsInRecess(kidsSemesterDay())?KIDS_RETURN:semesterStart);
   return <div className={styles.modalBackdrop}><section className={styles.modal}>
     <div className={styles.modalHead}><div><h2>Novo aluno</h2><p>Cadastre a criança na DS e escolha a turma inicial.</p></div><button onClick={onClose}>×</button></div>
     <div className={styles.formGrid}>
@@ -1460,17 +1517,16 @@ function ReplacementLessonForm({
   const [showOtherStudents,setShowOtherStudents]=useState(false);
   const [otherStudentSearch,setOtherStudentSearch]=useState("");
 
-  const activeClasses=classes.filter(item=>item.active).sort((a,b)=>localeCompare(a.name,b.name));
+  const datedClasses=classes.map(group=>kidsClassAt(group,date));
+  const activeClasses=datedClasses.filter(item=>item.active).sort((a,b)=>localeCompare(a.name,b.name));
   const activeStudents=Array.from(new Map(
-    classes.flatMap(group=>group.students).filter(item=>item.active).map(item=>[item.id,item] as const)
+    datedClasses.flatMap(group=>group.students).filter(item=>item.active).map(item=>[item.id,item] as const)
   ).values()).sort((a,b)=>localeCompare(a.name,b.name));
   const destinationClass=activeClasses.find(item=>item.id===classId);
   const selectedCategory=destinationClass?.category||category;
-  const levelStudentIds=Array.from(new Set(
-    classes
-      .filter(group=>group.active&&group.category===selectedCategory)
-      .flatMap(group=>group.students.filter(student=>student.active).map(student=>student.id))
-  ));
+  // A February enrollment must not be invited automatically to a January lesson.
+  // Explicit individual selections (including transfers) remain available.
+  const levelStudentIds=activeStudentIdsForCategory({classes},selectedCategory,date);
   const levelStudentIdSet=new Set(levelStudentIds);
   const levelStudents=activeStudents.filter(student=>levelStudentIdSet.has(student.id));
   const selectedOtherStudents=activeStudents.filter(student=>selected.includes(student.id)&&!levelStudentIdSet.has(student.id));
@@ -1482,7 +1538,7 @@ function ReplacementLessonForm({
   const selectedLevelCount=levelStudentIds.filter(id=>selected.includes(id)).length;
 
   function studentLevels(id:string){
-    return Array.from(new Set(classes.filter(group=>group.active&&group.students.some(student=>student.id===id&&student.active)).map(group=>categoryLabel[group.category]))).join(" / ")||"Outro nível";
+    return Array.from(new Set(datedClasses.filter(group=>group.active&&group.students.some(student=>student.id===id&&student.active)).map(group=>categoryLabel[group.category]))).join(" / ")||"Outro nível";
   }
 
   function toggleStudent(id:string) {
@@ -1534,7 +1590,7 @@ function ReplacementLessonForm({
         </label>
         <label>
           Data
-          <input type="date" value={date} onChange={event=>setDate(event.target.value)}/>
+          <input type="date" value={date} onChange={event=>{setDate(event.target.value);setSelected([]);}}/>
         </label>
         {!destinationClass?<label>
           Bola
@@ -2223,7 +2279,7 @@ function LessonEditor({
           </>
         )}
         <section id="kids-panel-TURMA" role="tabpanel" aria-labelledby="kids-tab-TURMA" hidden={activeTab!=="TURMA"}>
-          {permanentGroup&&onSaveClass?<PermanentClassForm key={permanentGroup.id} group={permanentGroup} students={allStudents} semesterEnd={data?.semesterEnd||""} disabled={editorSaving} onChange={setClassChange} onSave={async change=>{if(saveInFlight.current)return false;saveInFlight.current=true;setEditorSaving(true);try{return await onSaveClass(change);}finally{saveInFlight.current=false;setEditorSaving(false);}}}/>:<p>A administração permanente está disponível nas aulas de uma turma cadastrada.</p>}
+          {permanentGroup&&onSaveClass?<PermanentClassForm key={permanentGroup.id} group={permanentGroup} students={allStudents} semesterEnd={data?.semesterEnd===KIDS_LAST_BREAK_DAY?KIDS_RETURN:data?.semesterEnd||""} disabled={editorSaving} onChange={setClassChange} onSave={async change=>{if(saveInFlight.current)return false;saveInFlight.current=true;setEditorSaving(true);try{return await onSaveClass(change);}finally{saveInFlight.current=false;setEditorSaving(false);}}}/>:<p>A administração permanente está disponível nas aulas de uma turma cadastrada.</p>}
         </section>
         </fieldset></div>
         {exitPrompt?<div className={styles.lessonExitPrompt} role="alertdialog" aria-label="Edições não salvas"><strong>Há alterações não salvas.</strong><p>{classChange?"Salvar inclui a alteração permanente da turma, após confirmação.":"Escolha como deseja sair da aula."}</p><div><button disabled={editorSaving} onClick={()=>void saveDraft(true)}>Salvar e sair</button><button disabled={editorSaving} onClick={onClose}>Descartar e sair</button><button disabled={editorSaving} onClick={()=>setExitPrompt(false)}>Continuar editando</button></div></div>:null}
@@ -2269,7 +2325,7 @@ function ClassEditor({
     })),
   });
   const [name, setName] = useState("");
-  const [startDate, setStartDate] = useState(semesterStart);
+  const [startDate, setStartDate] = useState(kidsInRecess(kidsSemesterDay())?KIDS_RETURN:semesterStart);
   const [lessonSummary,setLessonSummary]=useState<"COMPLETED"|"CANCELLED"|null>(null);
   const classLessons=lessons
     .filter(lesson=>lesson.classId===group.id&&lesson.kind!=="REPLACEMENT"&&lesson.date>=semesterStart&&lesson.date<=semesterEnd)
@@ -2535,6 +2591,7 @@ function StudentEditor({
   );
   const source = classes
     .flatMap((group) => group.students)
+    .sort((a,b)=>Number(b.active)-Number(a.active))
     .find((student) => student.id === studentId);
   const [profile, setProfile] = useState<KidsStudent>({
     ...source!,
@@ -2550,7 +2607,7 @@ function StudentEditor({
     window.history.replaceState({...window.history.state,dmpKidsHistoryFilter:{studentId,start:data.semesterStart,end:data.semesterEnd,filter:historyFilter}},"",window.location.href);
   },[historyFilter,studentId,data.semesterStart,data.semesterEnd]);
   const [newClassId, setNewClassId] = useState("");
-  const [newStartDate, setNewStartDate] = useState(semesterStart);
+  const [newStartDate, setNewStartDate] = useState(kidsInRecess(kidsSemesterDay())?KIDS_RETURN:semesterStart);
   const memberships = draft.filter((group) =>
     group.students.some(
       (student) => student.id === studentId && student.active,
@@ -2623,6 +2680,7 @@ function StudentEditor({
               ...student,
               ...profile,
               name: profile.name.trim() || student.name,
+              startDate:student.startDate,
               active:profile.active ? student.active : false,
             }
           : student,
@@ -3007,14 +3065,14 @@ function StudentEditor({
 }
 
 function Reports({
-  desktop, data,
+  desktop, data, historical=false,
   kind,
   setKind,
   reportId,
   setReportId,
   financeData,
 }: {
-  desktop?:boolean; data: KidsData;
+  desktop?:boolean; data: KidsData; historical?:boolean;
   kind: "student" | "class" | "financial";
   setKind: (value: "student" | "class" | "financial") => void;
   reportId: string;
@@ -3023,13 +3081,13 @@ function Reports({
 }) {
   const students = useMemo(() => {
     const map = new Map<string, string>();
-    data.classes.forEach((group) =>
-      group.students
-        .filter((item) => item.active)
-        .forEach((item) => map.set(item.id, item.name)),
-    );
+    data.classes.forEach((group) => {
+      if(historical)group.history?.forEach(h=>h.value.students.forEach(s=>map.set(s.id,s.name)));
+      group.students.filter(item=>historical||item.active).forEach(item=>map.set(item.id,item.name));
+    });
+    if(historical)for(const row of data.externalReplacements||[])if(!map.has(row.studentId))map.set(row.studentId,row.studentName);
     return [...map].sort((a, b) => localeCompare(a[1], b[1]));
-  }, [data.classes]);
+  }, [data.classes,data.externalReplacements,historical]);
   const options =
     kind === "student"
       ? students
@@ -3072,7 +3130,7 @@ function Reports({
         >
           <option value="student">Relatório individual</option>
           <option value="class">Relatório da turma</option>
-          <option value="financial">Conferência financeira Kids</option>
+          {historical?null:<option value="financial">Conferência financeira Kids</option>}
         </select>
         {kind!=="financial"?<select
           value={selected}
@@ -3188,6 +3246,7 @@ function buildReport(
   kind: "student" | "class",
   id: string,
 ): Report {
+  data=kidsPeriodReport(data);
   if (kind === "class") {
     const group = data.classes.find((item) => item.id === id);
     if (!group) return { title: "Relatório", subtitle: "", body: "", text: "" };
@@ -3204,7 +3263,11 @@ function buildReport(
       .sort((a, b) => localeCompare(a.name, b.name))
       .map((student) => {
         const eligibleLessons = completed.filter(
-          (item) => !student.startDate || student.startDate <= item.date,
+          item=>{
+            if(item.kind==="REPLACEMENT")return item.replacementStudentIds?.includes(student.id);
+            const member=kidsLessonClass(data,item)?.students.find(s=>s.id===student.id);
+            return Boolean(item.attendance[student.id]||(member?.active&&(!member.startDate||member.startDate<=item.date)));
+          },
         );
         const present = eligibleLessons.filter(
           (item) => item.attendance[student.id] !== "ABSENT",
@@ -3229,7 +3292,7 @@ function buildReport(
     const body = `${kidsReplacementBalanceReportHtml(classReplacementBalance)}${baseBody}`;
     return {
       title: group.name,
-      subtitle: `Bola ${categoryLabel[group.category]} · ${weekdayLabel[group.weekday]}, ${group.startTime}`,
+      subtitle: `Bola ${categoryLabel[group.category]} · ${weekdayLabel[group.weekday]}, ${group.startTime} · ${formatDate(data.semesterStart)} a ${formatDate(data.semesterEnd)}`,
       body,
       text: `${group.name}: ${completed.length} aulas dadas, ${cancelled.length} canceladas e ${holiday.length} feriados.`,
     };
@@ -3239,7 +3302,9 @@ function buildReport(
       .filter((student) => student.id === id)
       .map((student) => ({ group, student })),
   );
-  const name = occurrences[0]?.student.name || "Aluno";
+  const name = occurrences[0]?.student.name ||
+    data.classes.flatMap(group=>group.history?.flatMap(entry=>entry.value.students)||[]).find(student=>student.id===id)?.name ||
+    data.externalReplacements?.find(entry=>entry.studentId===id)?.studentName || "Aluno";
   const history=kidsStudentHistory(data,id);
   const {present,absent,cancelled,pending,replaced}=history.metrics;
   const rate=present+absent?Math.round(present/(present+absent)*100):0;

@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import type {PoolClient} from 'pg';
+import {activeKidsSemester} from '@/lib/kids/semesters';
 import type {KidsData} from '@/types/kids';
 import {isAuthorized} from '@/lib/auth';
 import {sameOrigin} from '@/lib/widget/devices';
@@ -13,7 +14,7 @@ const failure=(e:unknown)=>NextResponse.json({ok:false,message:e instanceof Erro
 async function read(db:{query:PoolClient['query']},lock=false){
  const r=await db.query('SELECT id,payload FROM dmp_data WHERE id=ANY($1::text[])'+(lock?' FOR SHARE':''),[['students','kids_v1']]);
  const students=decode(r.rows.find(x=>x.id==='students')?.payload),kids=decode(r.rows.find(x=>x.id==='kids_v1')?.payload) as KidsData|null;
- if(!Array.isArray(students))throw new MaintenanceError('Cadastro Personal indisponível.',503);return {students,kids};
+ if(!Array.isArray(students))throw new MaintenanceError('Cadastro Personal indisponível.',503);return {students,kids:kids?activeKidsSemester(kids):null};
 }
 async function recent(db:{query:PoolClient['query']}){return (await db.query("SELECT payload FROM dmp_data WHERE id LIKE 'dmp_agenda_ops:%' ORDER BY updated_at DESC LIMIT 100")).rows.map(r=>decode(r.payload) as AgendaJournal);}
 export async function GET(request:NextRequest){
@@ -59,7 +60,7 @@ export async function POST(request:NextRequest){
   });
   if(complete&&journal.plan.command.kind==='kids-substitute'){
    await client.query('BEGIN');transaction=true;
-   const r=await client.query('SELECT payload FROM dmp_data WHERE id=$1 FOR UPDATE',['kids_v1']),data=decode(r.rows[0]?.payload) as KidsData,k=kidsBinding(data,journal.plan.lessonId!);
+   const r=await client.query('SELECT payload FROM dmp_data WHERE id=$1 FOR UPDATE',['kids_v1']),data=activeKidsSemester(decode(r.rows[0]?.payload) as KidsData),k=kidsBinding(data,journal.plan.lessonId!);
    if(k.hash!==journal.plan.binding)throw new MaintenanceError('A aula Kids mudou. A agenda já confirmada foi preservada; consulte a operação pendente.');
    if(k.lesson.teacherSubstitution&&k.lesson.teacherSubstitution.operationId!==journal.operationId)throw new MaintenanceError('Esta aula já possui outra substituição.');
    if(!k.lesson.teacherSubstitution){const recordedAt=new Date().toISOString(),teacherSubstitution={operationId:journal.operationId,date:k.date,recordedAt,googleEventIds:journal.plan.maintenance.steps.map(s=>s.before.id),...(journal.plan.command.teacherName?{teacherName:journal.plan.command.teacherName}:{})};

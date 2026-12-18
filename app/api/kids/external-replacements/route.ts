@@ -1,3 +1,4 @@
+import { activeKidsSemester } from "@/lib/kids/semesters";
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,7 +20,11 @@ export async function POST(request:NextRequest){
     const row=(await client.query('SELECT payload, updated_at FROM dmp_data WHERE id = $1 FOR UPDATE',['kids_v1'])).rows[0];
     if(!row?.payload)throw new ExternalReplacementError('BASE','Carregue Aulas Kids antes de continuar.');
     const updatedAt=new Date(row.updated_at).toISOString();
+    row.payload=activeKidsSemester(row.payload);
     const plan=planExternalReplacement(row.payload as KidsData,body.command);
+    if(row.payload.archivedSemesters?.length&&plan.audit.after.date<row.payload.semesterStart){
+      throw new ExternalReplacementError('CLOSED_PERIOD','O semestre anterior está disponível somente para consulta.');
+    }
     // A committed request can be replayed even if its response or local version was lost.
     if(plan.replay){await client.query('COMMIT');return reply({ok:true,confirmed:true,replayed:true,data:row.payload,updatedAt,audit:plan.audit});}
     const expected=request.headers.get('x-dmp-expected-updated-at');

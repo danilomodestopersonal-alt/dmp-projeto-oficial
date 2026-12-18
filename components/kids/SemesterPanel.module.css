@@ -1,0 +1,15 @@
+.bar,.archive{background:#fff;border:1px solid #d6e5dd;color:#173f38;border-radius:16px;padding:14px 18px;margin:12px 0;line-height:1.5}
+.bar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;font-size:14px}
+.bar label{font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}
+.bar span{flex:1 1 280px;color:#395b53}
+.bar select,.archive input,.bar button,.archive button{font:inherit;border:1px solid #b4cec1;color:inherit;background:white;border-radius:10px;padding:9px 12px;max-width:100%;min-height:42px}
+.bar button,.archive button{background:#174d40;color:white;border:0;font-weight:700;cursor:pointer}
+.archive h2,.archive h3{margin:6px 0 12px;color:#174d40}
+.archive input{width:100%}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+.archive details{border-top:1px solid #d6e5dd;padding:2px 0;overflow-wrap:anywhere}
+.archive summary{cursor:pointer;padding:12px 0;font-weight:700}
+.archive details[open]{padding-bottom:10px}
+.archive p{margin:0 0 12px}
+.record{font-size:14px;margin-top:12px;border-left:3px solid #dfa461;padding-left:10px}
+@media(max-width:720px){.columns{grid-template-columns:1fr}.archive,.bar{padding:12px}}

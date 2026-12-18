@@ -1,3 +1,4 @@
+import { kidsClassAt } from "./class-history";
 import type {
   KidsAttendanceStatus,
   KidsCategory,
@@ -25,6 +26,7 @@ export function activeStudentIdsForCategory(
 ) {
   return unique(
     data.classes
+      .map(group=>kidsClassAt(group,date))
       .filter((group) => group.active && group.category === category)
       .flatMap((group) =>
         group.students

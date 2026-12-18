@@ -1,3 +1,4 @@
+import { activeKidsSemester } from "@/lib/kids/semesters";
 import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
@@ -32,7 +33,7 @@ export async function POST(request:NextRequest) {
     await client.query("BEGIN");
     const result=await client.query("SELECT payload, updated_at FROM dmp_data WHERE id=$1 FOR UPDATE",["kids_v1"]);
     if(!result.rows.length) throw new AbsenceError("NO_KIDS_DATA","Dados Kids não encontrados.",409);
-    const applied=applyDsAbsence(result.rows[0].payload as KidsData,input);
+    const applied=applyDsAbsence(activeKidsSemester(result.rows[0].payload as KidsData),input);
     let updatedAt=new Date(result.rows[0].updated_at).toISOString();
     if(!applied.duplicate) {
       const saved=await client.query("UPDATE dmp_data SET payload=$2, updated_at=clock_timestamp() WHERE id=$1 RETURNING updated_at",["kids_v1",JSON.stringify(applied.data)]);

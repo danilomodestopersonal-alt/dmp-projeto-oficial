@@ -281,7 +281,7 @@ function OperationProgress({value}:{value:number}){
   </div>;
 }
 
-export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpenStudent,studentTarget,onCloseDetail,exportPeriod}:{exportPeriod?:OperationPeriod;studentTarget?:string;onCloseDetail?:()=>void;data:KidsData|null;compact?:boolean;onOpen?:()=>void;onOpenStudent?:(studentId:string)=>void}) {
+export function KidsReplacementOperationSummary({data,historical=false,compact=false,onOpen,onOpenStudent,studentTarget,onCloseDetail,exportPeriod}:{historical?:boolean;exportPeriod?:OperationPeriod;studentTarget?:string;onCloseDetail?:()=>void;data:KidsData|null;compact?:boolean;onOpen?:()=>void;onOpenStudent?:(studentId:string)=>void}) {
   const [chosenPeriod,setPeriod]=useState<OperationPeriod>("semester");
   const period=exportPeriod||chosenPeriod;
   const [detail,setDetail]=useState<OperationDetail|null>(studentTarget?"generated":null);
@@ -290,8 +290,8 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
   const detailRef=useMemo(()=>({current:null as HTMLElement|null}),[]);
   function closeDetail(){setDetail(null);onCloseDetail?.();}
   useEffect(()=>{if(studentTarget)detailRef.current?.querySelector<HTMLButtonElement>('[aria-label="Fechar detalhamento"]')?.focus();},[studentTarget]);
-  const metric=useMemo(()=>data?computeKidsReplacementOperationMetrics(data,period):null,[data,period]);
-  const allMetric=useMemo(()=>data?computeKidsReplacementOperationMetrics(data,period,Boolean(studentTarget)):null,[data,period,studentTarget]);
+  const metric=useMemo(()=>data?computeKidsReplacementOperationMetrics(data,period,historical):null,[data,period,historical]);
+  const allMetric=useMemo(()=>data?computeKidsReplacementOperationMetrics(data,period,historical||Boolean(studentTarget)):null,[data,period,studentTarget,historical]);
   useEffect(()=>{if(detail===null)return;return bindReplacementModalBack(closeDetail);},[detail!==null]);
   if(!data||!metric||!allMetric)return null;
   const reportData=data;
@@ -405,10 +405,10 @@ export function KidsReplacementOperationSummary({data,compact=false,onOpen,onOpe
           <p>Consulte pendências, reposições com falta e o histórico real de cada criança.</p>
         </div>
         <div className={styles.operationActions}>
-          <div className={styles.periodSwitch} aria-label="Período do painel">
+          {historical?null:<div className={styles.periodSwitch} aria-label="Período do painel">
             <button type="button" className={period==="semester"?styles.periodActive:""} onClick={()=>setPeriod("semester")}>Semestre</button>
             <button type="button" className={period==="month"?styles.periodActive:""} onClick={()=>setPeriod("month")}>Este mês</button>
-          </div>
+          </div>}
           <button type="button" className={styles.exportButton} onClick={()=>exportPanelReport("pdf")}>Exportar PDF</button>
           <button type="button" className={styles.exportButton} onClick={()=>exportPanelReport("png")}>Exportar imagem</button>
           {onOpen?<button type="button" className={styles.openKidsButton} onClick={onOpen}>Abrir Aulas Kids</button>:null}

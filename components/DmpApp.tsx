@@ -20,6 +20,7 @@ import LastPresence from "@/components/home/LastPresence";
 import {lastConfirmedPresence} from "@/lib/home/last-presence";
 import "./desktop/p51.css";
 import "./mobile/mobile.css";
+import "./home/phone63.css";
 import "./desktop/p54.css";
 import {dayWorkouts,lessonTones,railDate,showLessonColors} from "./desktop/day54";
 import {MobileWeek} from "./mobile/MobileWeek";
@@ -40,6 +41,7 @@ import SpotifyPanelLink from "./home/SpotifyPanelLink";
 import {pauseLabel} from "@/lib/students/lifecycle";
 import {useBirthdayWhatsApp} from "@/components/home/BirthdayWhatsApp";
 import PersonalAgendaTools from "./calendar/PersonalAgendaTools";
+import {visibleDuringKidsBreak} from "@/lib/kids/regular-break";
 import {projectHomeKidsEvents} from "@/lib/kids/home-calendar";
 import WidgetOccurrenceHistory from "./WidgetOccurrenceHistory";
 import EvolutionReport from "@/components/evolution/EvolutionReport";
@@ -1033,7 +1035,7 @@ fetch("/api/google/status")
       const data=await response.json();
       if(loadSequence!==calendarLoadSequence.current)return;
       if(!Array.isArray(data.events))throw Error("calendar_invalid_response");
-      setCalendarEvents(matchCalendarEvents(data.events,currentStudents.current).filter(event=>!(event.calendarRoster?.single?.op.startsWith("absence-")&&event.matchedStudentIds?.length===0&&event.summary==="Aula · sem participantes")));
+      setCalendarEvents(matchCalendarEvents(data.events,currentStudents.current).filter(visibleDuringKidsBreak).filter(event=>!(event.calendarRoster?.single?.op.startsWith("absence-")&&event.matchedStudentIds?.length===0&&event.summary==="Aula · sem participantes")));
       setCoverage(range);
       setCalendarLoaded(true);
       const now=new Date().toISOString();
@@ -1624,6 +1626,7 @@ fetch("/api/google/status")
     const consume=()=>{widgetNavigationHandled.current=widgetQuery;window.history.replaceState(window.history.state,"","/app");};
     if(target.kind==="home"){consume();setView("today");return;}
     if(target.kind==="student"){const student=students.find(s=>s.id===target.id);consume();if(student)openStudent(student.id);else alert("Aluno não encontrado. O registro pode ter sido removido.");return;}
+    if(target.kind==="finance"||target.kind==="kids-home"){consume();void navigateMain(target.kind==="finance"?"finance":"kids");return;}
     if(target.kind==="performance"){consume();setSelectedPerformanceActivityId(target.id||null);setView("performance");return;}
     if(target.kind==="kids"&&target.kids){consume();setKidsStudentRequest(null);setKidsLessonRequest({...target.kids,widgetEventId:target.id});setKidsEntryKey(current=>current+1);setView("kids");return;}
     if(target.kind==="commitment"){const note=notes.find(n=>n.id===target.id);if(!note)return;consume();setView("today");startEditingNote(note);return;}
@@ -2144,7 +2147,7 @@ function CalendarTodayPanel({desktopUpdated,wide=false,desktopTone=false,mobileC
       window.open(`https://wa.me/${whatsappPhone}`,"_blank","noopener,noreferrer");
     }}
   ><svg viewBox="0 0 24 24" aria-hidden="true" className="calendar-whatsapp-icon"><path fill="currentColor" d="M12.04 2a9.84 9.84 0 0 0-8.39 14.98L2 22l5.18-1.62A9.96 9.96 0 1 0 12.04 2Zm0 17.93a8.02 8.02 0 0 1-4.09-1.12l-.29-.17-3.07.96 1-2.99-.19-.31a7.91 7.91 0 1 1 6.64 3.63Zm4.4-5.93c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19-.71-.63-1.19-1.42-1.33-1.66-.14-.24-.02-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.51.1.46-.07 1.43-.58 1.63-1.15.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg></button>:null}
-  <button className="calendar-slot-student-name" onClick={()=>onOpenStudent(student.id)}>{student.name}</button>{wide?<span className="last52">Última presença {lastConfirmedPresence(student.sessions,localDay())?.slice(5).split("-").reverse().join("/")||"—"}</span>:<LastPresence sessions={student.sessions}/>}
+  <button className="calendar-slot-student-name" title={student.name} onClick={()=>onOpenStudent(student.id)}>{student.name}</button>{wide?<span className="last52">Última presença {lastConfirmedPresence(student.sessions,localDay())?.slice(5).split("-").reverse().join("/")||"—"}</span>:<LastPresence sessions={student.sessions}/>}
 </span><span className={latestAssessment?(assessmentExpired?"home-assessment-badge expired":"home-assessment-badge ok"):"home-assessment-badge none"}>{wide?(latestAssessment?"Avaliação "+formatDate(latestAssessment.date):"Sem avaliação"):latestAssessment?`📏 ${formatDate(latestAssessment.date)}`:"📏 Sem avaliação"}</span>{done?<button type="button" className="status-chip ok home-completed-workout" onClick={()=>onOpenStudent(student.id,"history")} title="Abrir treino realizado">✓ {completedWorkoutStatusLabel(student,completedSession)}</button>:absent?(()=>{const absence=todaySessions.find(item=>item.student.id===student.id&&item.session.source==="ABSENCE"&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id))?.session;return absence?<AttendanceCorrection studentId={student.id} session={absence} onCorrected={onCorrected}/>:<span className="status-chip absent">Ausente</span>;})():null}<HomeStudentActions settled={done||absent} onHistory={()=>onOpenStudent(student.id,"history")} onRegister={()=>onStartStudent(student.id,"free")} onPresence={()=>onStartStudent(student.id,"attendance")} onAbsence={()=>void onAbsence(student,event)}/></div>})}</div>:null}</div>{label&&<span data-past={wide&&label==="Horário passou"||undefined} className="status-chip">{label}</span>}</article>})}</div> : !status.configured ? <div className="calendar-empty"><strong>Integração pronta no aplicativo</strong><span>Falta apenas configurar as credenciais do Google para conectar sua agenda.</span></div> : !status.connected ? <div className="calendar-empty"><strong>Google Agenda ainda não conectado</strong><span>Abra a aba Agenda e toque em “Conectar Google”.</span></div> : loading ? <div className="calendar-empty"><span>Carregando compromissos...</span></div> : <div className="calendar-empty"><strong>Nenhum compromisso hoje</strong><span>Sua agenda Google está conectada.</span></div>}
     {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
     {(!wide||mobileCorrections)&&<AbsenceDateCorrections students={students} onCorrected={onCorrected}/>}
@@ -2173,16 +2176,26 @@ function CalendarAgenda({desktop,previewWeek,phoneLayout,correctMobile,widgetOcc
   const [addingEvent,setAddingEvent]=useState<CalendarEvent|null>(null);
   const [appointmentEvent,setAppointmentEvent]=useState<CalendarEvent|null>(null);
   const [widgetEditingEvent,setWidgetEditingEvent]=useState<CalendarEvent|null>(null);
+  const widgetRoster=useRef<CalendarEvent|null>(null);
+  const [returnToPhone,setReturnToPhone]=useState(false);
+  const closeRoster=()=>{widgetRoster.current=null;setAddingEvent(null);};
+  function confirmedWidgetRoster(){
+    // Consume just the originally opened occurrence. Other editors keep their normal navigation.
+    if(!addingEvent||widgetRoster.current!==addingEvent||!widgetOccurrence||widgetOccurrence.id!==addingEvent.id||widgetOccurrence.date!==calendarEventDate(addingEvent))return;
+    widgetRoster.current=null;
+    setReturnToPhone(true);
+    try{window.location.assign("dmp-widget://refresh");}catch{/* keep the explicit link for browsers that require a tap */}
+  }
   const widgetEventOpened=useRef<WidgetOccurrence|null>(null);
   const widgetEvent=widgetOccurrence?events.find(e=>widgetOccurrenceDestination(e,students,widgetOccurrence)!=="history"):undefined;
-  useEffect(()=>{setAddingEvent(null);setTimeEvent(null);setAppointmentEvent(null);setWidgetEditingEvent(null);},[widgetOccurrence]);
+  useEffect(()=>{widgetRoster.current=null;setReturnToPhone(false);setAddingEvent(null);setTimeEvent(null);setAppointmentEvent(null);setWidgetEditingEvent(null);},[widgetOccurrence]);
   useEffect(()=>{
     if(!widgetOccurrence||widgetEventOpened.current===widgetOccurrence||loading||!widgetEvent)return;
     widgetEventOpened.current=widgetOccurrence;
     setAddingEvent(null);setTimeEvent(null);setAppointmentEvent(null);setWidgetEditingEvent(null);
     const destination=widgetOccurrenceDestination(widgetEvent,students,widgetOccurrence);
     if(destination==="kids")onOpenKids(widgetEvent);
-    else if(destination==="students")setAddingEvent(widgetEvent);
+    else if(destination==="students"){widgetRoster.current=widgetEvent;setAddingEvent(widgetEvent);}
     else if(destination==="appointment")setAppointmentEvent(widgetEvent);
   },[widgetOccurrence,widgetEvent,students,loading,onOpenKids]);
   async function disconnect(){await fetch("/api/google/disconnect",{method:"POST"});onStatusChange({...status,connected:false});}
@@ -2199,7 +2212,8 @@ function CalendarAgenda({desktop,previewWeek,phoneLayout,correctMobile,widgetOcc
   const desktopWeek=desktop&&range==="week";
   const openEvent=(event:CalendarEvent)=>{const own=fixedById.get(event.id);if(own){setSelectedFixed(own);return;}const kids=kidsCalendarRequest(event);if(kids){onOpenKids(event);return;}if(!getCalendarEventStudents(event,students).length){setAppointmentEvent(event);return;}setAddingEvent(event);};
   return <>
-    {widgetOccurrence&&!loading&&!widgetEvent?<WidgetOccurrenceHistory eventId={widgetOccurrence.id} date={widgetOccurrence.date} students={students} onOpenStudent={onOpenStudent}/>:null}
+    {returnToPhone?<div role="status" className="panel">Alteração salva. <a className="secondary" href="dmp-widget://refresh">Voltar à tela inicial do celular</a> <button type="button" className="secondary" onClick={()=>setReturnToPhone(false)}>Ficar na agenda</button></div>:null}
+    {widgetOccurrence&&!returnToPhone&&!loading&&!widgetEvent?<WidgetOccurrenceHistory eventId={widgetOccurrence.id} date={widgetOccurrence.date} students={students} onOpenStudent={onOpenStudent}/>:null}
     <FixedAppointmentsManager anchor={anchor} events={events} selection={selectedFixed} onSelectionClose={()=>setSelectedFixed(null)} renderTrigger={onFixed=>desktop?<div data-fullweek={full}>
       <AgendaHead52 range={range} onRange={onRange} date={anchor} period={agendaPeriodLabel(anchor,range)} count={desktopWeek?weekEvents.length:visible.length}
         change={onAnchor} move={navigate} newEvent={onNewEvent} fixed={onFixed} connect={status.connected} refresh={onRefresh} disconnect={disconnect}
@@ -2225,11 +2239,11 @@ function CalendarAgenda({desktop,previewWeek,phoneLayout,correctMobile,widgetOcc
     {showMobileEncaixe?<GoogleEventForm students={students} onClose={()=>setShowMobileEncaixe(false)} onSaved={()=>{setShowMobileEncaixe(false);onRefresh();}}/>:null}
     {timeEvent?<CalendarTimeEditor event={timeEvent} onClose={()=>setTimeEvent(null)} onSaved={()=>{setTimeEvent(null);setAddingEvent(null);onRefresh();}}/>:null}
     {appointmentEvent?<CalendarAppointmentDetails event={appointmentEvent} onClose={()=>setAppointmentEvent(null)} onSaved={onRefresh}/>:null}
-    {addingEvent&&!timeEvent?<AddStudentsToCalendarEventModal event={addingEvent} students={students} onClose={()=>setAddingEvent(null)} onSaved={()=>{setAddingEvent(null);onRefresh();}} onChangeTime={!addingEvent.allDay&&!kidsCalendarRequest(addingEvent)?()=>setTimeEvent(addingEvent):undefined} onDetails={widgetOccurrence&&addingEvent.id===widgetOccurrence.id&&!addingEvent.allDay?()=>{setWidgetEditingEvent(addingEvent);setAddingEvent(null);}:undefined}/>:null}
+    {addingEvent&&!timeEvent?<AddStudentsToCalendarEventModal event={addingEvent} students={students} onClose={closeRoster} onSaved={()=>{closeRoster();onRefresh();}} onRosterConfirmed={widgetRoster.current===addingEvent?confirmedWidgetRoster:undefined} onChangeTime={!addingEvent.allDay&&!kidsCalendarRequest(addingEvent)?()=>{widgetRoster.current=null;setTimeEvent(addingEvent);}:undefined} onDetails={widgetOccurrence&&addingEvent.id===widgetOccurrence.id&&!addingEvent.allDay?()=>{setWidgetEditingEvent(addingEvent);closeRoster();}:undefined}/>:null}
   </>;
 }
 
-function AddStudentsToCalendarEventModal(props:{event:CalendarEvent;students:Student[];onClose:()=>void;onSaved:()=>void;onChangeTime?:()=>void;onDetails?:()=>void}){const wide=useWideWorkspace();return <CalendarRosterEditor wide={wide} {...props}/>;}
+function AddStudentsToCalendarEventModal(props:{event:CalendarEvent;students:Student[];onClose:()=>void;onSaved:()=>void;onRosterConfirmed?:()=>void;onChangeTime?:()=>void;onDetails?:()=>void}){const wide=useWideWorkspace();return <CalendarRosterEditor wide={wide} {...props}/>;}
 
 function AgendaRangeContent({range,anchor,events,fixed=[],students,onOpenEvent,onOpenStudent,onStartStudent,onOpenKids,onAddStudent,onRemoveEvent,onSelectDate,onSelectMonth}:{range:AgendaRange;anchor:string;events:CalendarEvent[];fixed?:FixedOccurrence[];students:Student[];onOpenEvent:(event:CalendarEvent)=>void;onOpenStudent:(id:string)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onOpenKids:(event:CalendarEvent)=>void;onAddStudent:(event:CalendarEvent)=>void;onRemoveEvent:(id:string)=>void;onSelectDate:(date:string)=>void;onSelectMonth:(date:string)=>void}){
   const fixedById=new Map(fixed.map(o=>[o.id,o]));
@@ -2414,7 +2428,7 @@ function FinancePinModal({trust,onTrustChange,pin,error,busy,onChange,onClose,on
 function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,onStudent,onKidsStudent,onMobileQuick,onMobileVoice}:{refined?:boolean;modern?:boolean;current:View;onNavigate:(view:View)=>void;logout:()=>void;students:Student[];onStudent:(id:string)=>void;onKidsStudent:(id:string)=>void;onMobileQuick:()=>void;onMobileVoice:()=>void}) {
   const [mobile, setMobile] = useState(false);
   const wideScreen=useWideWorkspace();
-  const wideMenu=wideScreen&&!mobile;
+  const wideMenu=wideScreen;
   const compactNav=!wideScreen && !["data","settings","weather"].includes(current);
 
   const [studentSearch,setStudentSearch]=useState("");
@@ -2439,10 +2453,10 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
       .catch(()=>{if(!cancelled)setKidsSearchStudents([]);});
     return()=>{cancelled=true;};
   },[mobile]);
-  const items:{view:View;icon:string;label:string}[]=[{view:"today",icon:"🏠",label:"Hoje"},{view:"finance",icon:"💰",label:"Financeiro"},{view:"performance",icon:"\u{1F4C8}",label:"Performance"},{view:"students",icon:"👥",label:"Alunos"},{view:"assessments-overview",icon:"📏",label:"Avaliações"},{view:"workouts-overview",icon:"🏋️",label:"Treinos"},{view:"agenda",icon:"📅",label:"Agenda"},{view:"reports",icon:"📊",label:"Relatórios"},{view:"kids",icon:"🎾",label:"Aulas Kids"},{view:"data",icon:"💾",label:"Dados"},{view:"settings",icon:"⚙️",label:"Configurações"}];
+  const items:{view:View;icon:string;label:string}[]=[{view:"today",icon:"🏠",label:"Hoje"},{view:"finance",icon:"💰",label:"Financeiro"},{view:"performance",icon:"\u{1F4C8}",label:"Performance"},{view:"kids",icon:"🎾",label:"Aulas Kids"},{view:"students",icon:"👥",label:"Alunos"},{view:"assessments-overview",icon:"📏",label:"Avaliações"},{view:"workouts-overview",icon:"🏋️",label:"Treinos"},{view:"agenda",icon:"📅",label:"Agenda"},{view:"reports",icon:"📊",label:"Relatórios"},{view:"data",icon:"💾",label:"Dados"},{view:"settings",icon:"⚙️",label:"Configurações"}];
   const mobileOrder:View[]=["today","kids","finance","performance","agenda","reports","students","workouts-overview","assessments-overview","data","settings"];
   const priority:View[]=["today","finance","performance","agenda","kids","students","assessments-overview","workouts-overview","reports","data","settings"];
-  const orderedItems = compactNav?priority.map(view=>items.find(item=>item.view===view)!):mobile ? mobileOrder.map(view=>items.find(item=>item.view===view)!).filter(Boolean) : items;
+  const orderedItems = compactNav?priority.map(view=>items.find(item=>item.view===view)!):mobile && !wideMenu ? mobileOrder.map(view=>items.find(item=>item.view===view)!).filter(Boolean) : items;
   const normalizedSearch=normalizeName(studentSearch);
   const quickStudents=studentSearch.trim()?students.filter(student=>student.status==="ACTIVE"&&normalizeName(student.name).includes(normalizedSearch)).slice(0,6):[];
   const quickKids=studentSearch.trim()?kidsSearchStudents.filter(student=>normalizeName(`${student.name} ${student.fatherName||""} ${student.motherName||""} ${student.financialResponsible||""} ${student.notes||""}`).includes(normalizedSearch)).slice(0,6):[];
@@ -2452,16 +2466,24 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
         <a href="/app?home=1" aria-label="Ir para a Home do DMP" onClick={event=>{event.preventDefault();onNavigate("today");}}><img src={wideMenu?"/dmp-symbol.svg":"/logo-danilo.jpg"} alt="Danilo Modesto Personal Trainer" className="dashboard-sidebar-logo" /></a>
       </div>
       {(compactNav||mobile)&&current==="today"?<div className="sidebar-mobile-actions"><button className="mobile-quick-launch" onClick={onMobileQuick} aria-label="Abrir ações rápidas">＋</button><button className="mobile-voice-launch" onClick={onMobileVoice} aria-label="Falar lançamento financeiro">🎤</button></div>:null}
-      {!compactNav&&!mobile?<button className={`sidebar-kids-special ${current==="kids"?"active":""}`} onClick={()=>onNavigate("kids")}><img src="/logo-ctds.png" alt="CT DS Tennis"/><span><strong>Aulas Kids</strong></span></button>:null}
       <NavigationStrip enabled={refined||compactNav} current={current}>
         {compactNav?<>{orderedItems.map((item,i)=>
           <button type="button" key={item.view} aria-label={item.label}
             className={"dashboard-nav-item"+(current===item.view?" active":"")}
             aria-current={item.view===current?"page":undefined} onClick={()=>onNavigate(item.view)}>
-            {item.view==="finance"?<b aria-hidden>$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>}
-            <span>{(["Hoje","Finanças","Atividade","Agenda","Kids"] as string[])[i]||item.label}</span>
+            {item.view==="kids"?<img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>:<>
+              {item.view==="finance"?<b aria-hidden>$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>}
+              <span>{(["Hoje","Finanças","Atividade","Agenda"] as string[])[i]||item.label}</span>
+            </>}
           </button>)}
-          </>:orderedItems.filter(item=>mobile||item.view!=="kids").map(item=><button key={item.view} aria-label={wideMenu?item.label:undefined} className={`dashboard-nav-item ${current===item.view?"active":""}`} aria-current={current===item.view?"page":undefined} onClick={()=>onNavigate(item.view)}>{wideMenu?(item.view==="finance"?<b aria-hidden="true">$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>):modern?<HomeIcon name={item.view}/>:item.icon} {wideMenu?<span>{item.label}</span>:item.label}</button>)}
+          </>:orderedItems.map(item=>
+            <button type="button" key={item.view} aria-label={item.label}
+              className={`dashboard-nav-item ${current===item.view?"active":""}`}
+              aria-current={current===item.view?"page":undefined} onClick={()=>onNavigate(item.view)}>
+              {item.view==="kids"?<img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>:
+                wideMenu?(item.view==="finance"?<b aria-hidden="true">$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>):modern?<HomeIcon name={item.view}/>:item.icon}
+              {wideMenu?<span>{item.label}</span>:item.view==="kids"?null:item.label}
+            </button>)}
       </NavigationStrip>
       {!compactNav&&!mobile?<div className="sidebar-student-search"><div className="sidebar-student-search-box"><span>⌕</span><input aria-label="Buscar aluno" id="sidebar-student-search" value={studentSearch} onChange={event=>setStudentSearch(event.target.value)} placeholder="Buscar aluno..." autoComplete="off"/></div>{quickStudents.length||quickKids.length?<div className="sidebar-student-search-results">{quickStudents.map(student=><button key={`personal-${student.id}`} onClick={()=>{setStudentSearch("");onStudent(student.id);}}><strong>{student.name}</strong><small>Personal · Abrir Dashboard</small></button>)}{quickKids.map(student=><button key={`kids-${student.id}`} onClick={()=>{setStudentSearch("");onKidsStudent(student.id);}}><strong>{student.name}</strong><small>Kids · Abrir ficha</small></button>)}</div>:studentSearch.trim()?<div className="sidebar-student-search-empty">Nenhum aluno encontrado.</div>:null}</div>:null}
       {!mobile?<span className="sidebar-resize-handle" onPointerDown={event=>beginPanelResize(event,"sidebar")}/>:null}
@@ -3038,7 +3060,20 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
 
           <i><b style={{width:`${progress}%`}}/></i>
 
-          {kids.length?
+          {kids.length===0?null:!wide?
+            <div className="kids-summary63" role="group" aria-label="Aulas Kids de hoje">
+              <div className="kids-heading63">Aulas Kids <span>{kids.length}</span></div>
+              <div className="kids-grid63" data-count={kids.length}>
+                {kids.map(({event,kids:item})=>
+                  <button type="button" key={event.id} data-ball={item.category}
+                    aria-label={`Abrir aula das ${formatCalendarTime(event)} · ${kidsCategoryName(item.category)}`}
+                    onClick={e=>{e.stopPropagation();onKids(event);}}>
+                    <b>{formatCalendarTime(event)}</b>
+                    <span>{kidsCategoryName(item.category)}</span>
+                  </button>
+                )}
+              </div>
+            </div>:
             <span className="today-kids-inline" data-list58={wide&&kids.length<=3?kids.length:undefined}>
               {wide&&kids.length<=3&&<span className="title58"><HomeIcon58 name="kids"/>Aulas<br/>Kids</span>}
               {kids.map(({event,kids:item})=>
@@ -3059,8 +3094,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                   {desktop?null:<span>{` · ${kidsCategoryName(item.category)}`}</span>}
                 </span>
               )}
-            </span>
-          :null}
+            </span>}
         </div>
       </section>
 

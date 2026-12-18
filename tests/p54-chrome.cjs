@@ -205,7 +205,7 @@ async function run(){
     await resize(1536,864);
    }
    phase="Kids";
-   await click('.sidebar-kids-special');await visible('[data-kids52] .kid52');await click('[data-kids52]>nav button',4);
+   await menu('Aulas Kids');await visible('[data-kids52] .kid52');await click('[data-kids52]>nav button',4);
    await visible('.kid52 table');await delay(250);
    await shot('Kids');await resize(1000,700);await delay(180);await shot('Kids1000');await resize(1536,864);
    {

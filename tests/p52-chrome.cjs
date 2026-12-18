@@ -178,7 +178,7 @@ async function run(){
    await hit('.modal button','Fechar');
    await click('.event52 .person52');await visible('.student-profile-page');await hit('button','Voltar');await visible('.week52');
    console.log('PASS Agenda, Mais, contextos, painel, descarte, teclado e encaixe');
-   await click('.sidebar-kids-special');await visible('[data-kids52] .kid52');
+   await menu('Aulas Kids');await visible('[data-kids52] .kid52');
    const kids=async i=>click('[data-kids52]>nav button',i);
    for(let i=0;i<7;i++){
      await kids(i);await all("Kids-"+i);await shot("Kids-"+i);
