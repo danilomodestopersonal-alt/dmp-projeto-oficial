@@ -22,10 +22,9 @@ import PermanentClassForm from "./PermanentClassForm";
 import { KidsReplacementOperationSummary, KidsStudentReplacementBalance } from "./KidsReplacementBalance";
 import { computeKidsClassReplacementBalance, computeKidsStudentReplacementBalance, isKidsFifthMonthlyLesson, kidsBalanceSigned, type KidsReplacementBalance } from "@/lib/kids/replacement-balance";
 import {
-  createKidsSeed,
   kidsClassName,
   normalizeKidsData,
-} from "@/lib/kids/seed";
+} from "@/lib/kids/seed-core";
 import type {
   KidsAttendanceStatus,
   KidsCategory,
@@ -37,7 +36,7 @@ import type {
   KidsStudent,
 } from "@/types/kids";
 import type { FinanceData } from "@/types/financeiro";
-import { reconcileKidsFinance } from "@/lib/financeiro/kids-sync";
+import { reconcileKidsFinance } from "@/lib/financeiro/kids-sync-core";
 import {
   KIDS_REPLACEMENT_INTEGRITY_VERSION,
   activeStudentIdsForCategory,
@@ -260,7 +259,8 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
       }
       // Opening a widget is read-only. Absences still go through the normal editor and version check.
       if(widgetEntry&&!payload.data)throw new Error("A agenda Kids ainda não está disponível.");
-      let next = normalizeKidsData(payload.data || activeKidsSemester(createKidsSeed()));
+      if(!payload.data&&!payload.initialData)throw new Error("Dados Kids indisponíveis.");
+      let next = normalizeKidsData(payload.data || activeKidsSemester(payload.initialData));
       try {
         const financeResponse = await fetch("/api/finance", {
           cache: "no-store",
@@ -268,7 +268,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
         if (financeResponse.ok) {
           const financePayload = await financeResponse.json();
           if (financePayload.data){
-            const reconciled=reconcileKidsFinance(financePayload.data as FinanceData,next);
+            const reconciled=reconcileKidsFinance(financePayload.data as FinanceData,next,{},financePayload.reconciliation?.kids||[]);
             setFinanceData(reconciled.data);
             next=mergeFinanceProfiles(next,reconciled.data);
             if(reconciled.changed&&!widgetEntry){
@@ -386,6 +386,7 @@ export default function KidsPage({ onBack, openRequest, openStudentId }: { onBac
          finance,
          {...data,classes:studentClasses},
          {createMissing:true,updateFromProfile:true,onlyStudentId:student.id},
+         payload.reconciliation?.kids||[],
        );
       setFinanceData(reconciled.data);
       if(reconciled.changed){

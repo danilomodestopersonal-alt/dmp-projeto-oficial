@@ -1,0 +1,65 @@
+{
+  "base": "0db93385ea904c6e880565917d846a0110d826a3",
+  "files": {
+    "app/api/finance/route.ts": {
+      "before": "4e29c7c4c667fa3cdb4a4748b355f20a198129ae91452c582ada2e07f1c6478e",
+      "after": "567a69af358c3241d21f83ebd1b2748586e5e4cc5c537970ae9ab16c580bf1bc"
+    },
+    "app/api/kids/route.ts": {
+      "before": "378785075743cd3bed455e2779c9f1079b375448766f312bb49ea8e2c95e0d51",
+      "after": "16064b14353eaeb812fcaf28b12e49efa273777f775cb64f3b6e2033bde16ba0"
+    },
+    "components/DmpApp.tsx": {
+      "before": "e18686c8adaf07a58205a9a451d41d46214f0e12e51885a65edf90de3af36735",
+      "after": "b054e401a183a88112fea336ebbe685834cbb6523b7415c87c308c66eef78bcd"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "b7fccebdceac054c77acacbf206bad02dbcc7e8d6cc8ca92eafeacfd8d57e1f1",
+      "after": "1c10ca1238777e605985489a875ef6dfc7a1d46b0e8b1ccc8bfc378b54279d40"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "36583e18facaec163a80a74cdf1fbdffe7b3e87ab2d8c11f1d815495c07aa432",
+      "after": "781abeef41c59bae9f66dd7fcbf2632b1519ee978ecb9f5dcf76b7f8fcbc2dd8"
+    },
+    "lib/financeiro/kids-sync.ts": {
+      "before": "013a024f741feb09cda784ad1235ff97102a500e14bf0cc44d084fa8d425fb3a",
+      "after": "ca144014b3445e501cb636dce81d1e637de11fb0ce01f719379119c6fca6ef24"
+    },
+    "lib/financeiro/personal-sync.ts": {
+      "before": "a09aec093de804c23a51b7fa5a8b2878d15fb1b26f2a32e443b7d4b009d62c85",
+      "after": "945a73a438a785e367368b3fea5e5fa76c346f4d2787c1f7a470e1f031068038"
+    },
+    "lib/financeiro/storage.ts": {
+      "before": "acf53c94c0e8702407f3a20f80612b8feb74131d56c9e65e0b3295963d8082f4",
+      "after": "171c00b4f48ca0a0c8a897d687d5921ebedaf8cabd1ebb03c5c51cd9f785e312"
+    },
+    "lib/kids/seed.ts": {
+      "before": "e6d935f3eca68d0f2e32a478fa3c3a28631f0563549c93dbd7a2dc9a5ce37916",
+      "after": "e7c717024fb37568278352c676d921ca4d0132c4ded3bbb448e1928086c09cb2"
+    },
+    "package-lock.json": {
+      "before": "5876e33b32d79f9dd307a3ea6a381fa002fe292fc1dc935f60a6236be64981dc",
+      "after": "435508b64ff66fb2ee72998d53b90fd9377d03b79b5c265d2e3343322f9ac736"
+    },
+    "package.json": {
+      "before": "5e2f2507419621ed4c1b2498db15a54204ab3fc1b27c97a1a1054da002e6ff1e",
+      "after": "6830b5905965787a12b30d204ef0242569ab94ccc9362c5d379eb2435c6ada86"
+    },
+    "lib/financeiro/empty-view.ts": {
+      "before": null,
+      "after": "e6f689c70e4e4f17993d026266546d8eed5e51beaa6560c96f3c7fd3cb3d27ac"
+    },
+    "lib/financeiro/personal-sync-core.ts": {
+      "before": null,
+      "after": "0dccaf041290833e0224a39291d806346a74680be62cc12237c242d2ba50aeeb"
+    },
+    "lib/financeiro/kids-sync-core.ts": {
+      "before": null,
+      "after": "fcca951e971c14c142b06c98bb98e7690c2394f662f25ccf997e04c145400a4d"
+    },
+    "lib/kids/seed-core.ts": {
+      "before": null,
+      "after": "5b124986dbdd6c768bba0a22808f4728b9ea671d4a53f9cb4daa6b27d48af5e2"
+    }
+  }
+}

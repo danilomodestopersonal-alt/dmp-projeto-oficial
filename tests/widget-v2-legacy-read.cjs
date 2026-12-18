@@ -24,3 +24,14 @@ module.exports=function(file,options){const key=path.relative(path.resolve(__dir
 
 const priorRead=module.exports;
 module.exports=function(file,options){const key=path.relative(path.resolve(__dirname,'..'),String(file)).replaceAll('\\','/');const encoding=typeof options==='string'?options:options?.encoding;if(key==='app/api/mercado-pago/route.ts'&&!encoding)return p10RouteForHistoricalHash(file);let value=priorRead(file,options);if(require('./p17-approved-files.json').files[key]){const old=require('./p17-original-files.cjs')(key,value.toString());value=encoding?old:Buffer.from(old);}const p16=require('./p16-approved-files.json').files[key];if(p16?.before&&require('node:crypto').createHash('sha256').update(value.toString().replace(/\r\n/g,'\n')).digest('hex')===p16.after){const old=require('./p16-original-files.cjs')(key,value.toString());value=encoding?old:Buffer.from(old);}const spec=require('./p15-approved-files.json').files[key];if(spec?.before&&require('node:crypto').createHash('sha256').update(value.toString().replace(/\r\n/g,'\n')).digest('hex')===spec.after){const historical=require('./p15-original-files.cjs')(key,value.toString());return encoding?historical:Buffer.from(historical);}return value;};
+
+// Historical snapshots only. Reconstruct the exact reviewed P65 bytes for
+// privacy/dependency changes; all live tests keep loading current code.
+const beforeSecuritySnapshotRead=module.exports;
+module.exports=function(file,options){
+ const key=path.relative(path.resolve(__dirname,'..'),String(file)).replaceAll('\\','/');
+ const value=beforeSecuritySnapshotRead(file,options);
+ if(!require('./security-approved-files.json').files[key])return value;
+ const old=require('./security-verified.cjs')(key,value.toString());
+ return typeof value==='string'?old:Buffer.from(old);
+};

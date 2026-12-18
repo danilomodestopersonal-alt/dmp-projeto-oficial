@@ -1,5 +1,11 @@
+import type {SeptemberMigrationPlan} from "./personal-sync-core";
+import type {KidsAliases} from "./kids-sync-core";
 import { initializeDsOpeningBalances } from "./operacoes";
 import type { FinanceData, FinanceHistoryEntry } from "@/types/financeiro";
+
+type FinanceReconciliation = {personal:readonly SeptemberMigrationPlan[];kids:KidsAliases};
+const reconciliationRules = new WeakMap<FinanceData,FinanceReconciliation>();
+export function readFinanceReconciliation(data:FinanceData):FinanceReconciliation {return reconciliationRules.get(data) || {personal:[],kids:[]};}
 
 const pendingDsOpeningInitialization = new WeakSet<FinanceData>();
 export function hasPendingDsOpeningInitialization(data: FinanceData) { return pendingDsOpeningInitialization.has(data); }
@@ -129,7 +135,10 @@ export async function fetchFinanceCloud(fallback: FinanceData): Promise<FinanceD
 
   if (!hasCurrentShape(result?.data)) return null;
 
-  return normalizeFinanceData(result.data, fallback);
+  const authorizedFallback = Array.isArray(result.legacyHistory) ? {...fallback,history:result.legacyHistory} : fallback;
+  const data = normalizeFinanceData(result.data, authorizedFallback);
+  reconciliationRules.set(data,{personal:Array.isArray(result.reconciliation?.personal)?result.reconciliation.personal:[],kids:Array.isArray(result.reconciliation?.kids)?result.reconciliation.kids:[]});
+  return data;
 }
 
 export async function saveFinanceCloud(data: FinanceData) {

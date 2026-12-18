@@ -24,7 +24,8 @@ import type {
   FinanceExpenseKind,
   PersonalInvoice,
 } from "@/types/financeiro";
-import { financeSeedAugust2026 } from "@/lib/financeiro/agosto2026";
+import {readFinanceReconciliation} from "@/lib/financeiro/storage";
+import { emptyFinanceView } from "@/lib/financeiro/empty-view";
 import {
   expenseStatus,
   dueDateFor,
@@ -57,9 +58,9 @@ import { hasPendingDsOpeningInitialization, fetchFinanceCloud, loadFinanceData, 
 import { parseFinanceVoice, parseMoney, suggestCategory, type VoicePreview } from "@/lib/financeiro/voz";
 import styles from "./FinanceiroPage.module.css";
 import type { KidsData } from "@/types/kids";
-import { reconcileKidsFinance, type KidsFinanceAudit } from "@/lib/financeiro/kids-sync";
+import { reconcileKidsFinance, type KidsFinanceAudit } from "@/lib/financeiro/kids-sync-core";
 import type { Student } from "@/types/models";
-import { preparePersonalRenewalForNextMonth, reconcilePersonalFinance, type PersonalFinanceAudit } from "@/lib/financeiro/personal-sync";
+import { preparePersonalRenewalForNextMonth, reconcilePersonalFinance, type PersonalFinanceAudit } from "@/lib/financeiro/personal-sync-core";
 
 import MercadoPagoTestPage from "@/components/mercado-pago/MercadoPagoTestPage";
 
@@ -143,7 +144,7 @@ function ensureCalendarCompetence(base: FinanceData, students: Student[] = []): 
 }
 
 export default function FinanceiroPage({wideWorkspace=false,students=[],onStudentsChange}:{wideWorkspace?:boolean;students?:Student[];onStudentsChange?:(next:Student[])=>void}) {
-  const [storedData, setData] = useState<FinanceData>(financeSeedAugust2026);
+  const [storedData, setData] = useState<FinanceData>(emptyFinanceView);
   const [selectedCompetence, setSelectedCompetence] = useState<string | null>(null);
   const competence = selectedCompetence || storedData.currentCompetence;
   const futureReadOnly = competence > today().slice(0, 7);
@@ -187,7 +188,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   },[financeNavReady,tab,listFilter,competence]);
   const summary = useMemo(() => financeSummary(data, competence), [data, competence]);
   const pendencies = useMemo(() => financialPendencies(data, competence), [data, competence]);
-  const editable = !futureReadOnly && isCompetenceEditable(data, competence);
+  const editable = loaded && Boolean(data.competences[competence]) && !futureReadOnly && isCompetenceEditable(data, competence);
   const competences = useMemo(() => {
     const values = new Set([...Object.keys(storedData.competences), competence]);
     let month = today().slice(0, 7);
@@ -196,7 +197,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   }, [storedData.competences, competence]);
   async function refreshFinanceAfterMercadoPago() {
     try {
-      const cloud = await fetchFinanceCloud(financeSeedAugust2026);
+      const cloud = await fetchFinanceCloud(emptyFinanceView);
       if (!cloud) return;
       const next = ensureCalendarCompetence(cloud, students);
       setData(next);
@@ -255,10 +256,10 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
     }
 
     async function load() {
-      const local = loadFinanceData(financeSeedAugust2026);
+      const local = loadFinanceData(emptyFinanceView);
 
       try {
-        const cloud = await fetchFinanceCloud(financeSeedAugust2026);
+        const cloud = await fetchFinanceCloud(emptyFinanceView);
         if (cancelled) return;
 
         if (!cloud) {
@@ -268,6 +269,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
         }
 
         const base = cloud;
+        const reconciliation = readFinanceReconciliation(base);
         const originalStudents = students.map(student => ({...student}));
         const target = today().slice(0,7);
 
@@ -296,6 +298,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
           next,
           originalStudents,
           next.currentCompetence,
+          reconciliation.personal,
         );
         next = personal.data;
         let nextStudents = personal.students;
@@ -318,6 +321,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
               const reconciled = reconcileKidsFinance(
                 next,
                 kidsData,
+                {},reconciliation.kids,
               );
               next = reconciled.data;
               setKidsAudit(reconciled.audit);
@@ -389,7 +393,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || storedData === emptyFinanceView) return;
     saveFinanceData(storedData);
     if (!cloudWritable || payerSaving) return;
     // Ending an invoice request is not a local edit. Never echo a stale document after a lost response.
@@ -624,13 +628,13 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   }
 
   return (
-    <PixPayerProvider revision={financeCloudRevision} disabled={futureReadOnly||!loaded||!cloudWritable||syncing||!payerMetadataReady} onSavingChange={setPayerSaving} onSaved={async()=>{const cloud=await fetchFinanceCloud(financeSeedAugust2026);if(!cloud)throw new Error("Não foi possível recarregar o Financeiro.");const next={...cloud,currentCompetence:data.currentCompetence};setData(next);saveFinanceData(next);setFinanceCloudRevision(value=>value+1);}}>
+    <PixPayerProvider revision={financeCloudRevision} disabled={futureReadOnly||!loaded||!cloudWritable||syncing||!payerMetadataReady} onSavingChange={setPayerSaving} onSaved={async()=>{const cloud=await fetchFinanceCloud(emptyFinanceView);if(!cloud)throw new Error("Não foi possível recarregar o Financeiro.");const next={...cloud,currentCompetence:data.currentCompetence};setData(next);saveFinanceData(next);setFinanceCloudRevision(value=>value+1);}}>
     <>
       <header className={`dashboard-topbar ${styles.topbar} ${tab === "summary" && !futureView.unavailable ? styles.approvedTopbar : ""}`}>
         <div>
           <p className="dashboard-eyebrow">Gestão financeira</p>
           <h1>Financeiro</h1>
-          <p>{competenceLabel(competence)} · <strong>{futureReadOnly ? "Consulta futura" : competenceStatusLabel(data.competences[competence]?.status)}</strong> · {syncing ? "sincronizando..." : cloudWritable ? "nuvem ativa" : "backup local"}</p>
+          <p>{competenceLabel(competence)} · <strong>{futureReadOnly ? "Consulta futura" : competenceStatusLabel(data.competences[competence]?.status)}</strong> · {syncing ? "sincronizando..." : cloudWritable ? "nuvem ativa" : !loaded ? "carregando" : storedData === emptyFinanceView ? "dados indisponíveis" : "backup local"}</p>
         </div>
         <div className={styles.topActions}>
           <label className={styles.competencePicker}>

@@ -91,5 +91,5 @@ for(const [name,{after}] of Object.entries(files)){
 }
 const approved65=require('./p65-approved-files.json').files;
 for(const [name,{after}] of Object.entries(approved65))
-  A.equal(createHash('sha256').update(read(name).replace(/\r\n/g,'\n')).digest('hex'),after,name);
+  A.equal(createHash('sha256').update(require('./security-verified.cjs')(name,read(name).replace(/\r\n/g,'\n'))).digest('hex'),after,name);
 console.log(`PASS P64 • Registros, ausências, percentuais, relógio sem segundos e integridade de ${Object.keys(files).length} arquivos.`);

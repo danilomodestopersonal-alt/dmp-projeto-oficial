@@ -1,3 +1,4 @@
+import {createKidsSeed} from "@/lib/kids/seed";
 import { activeKidsSemester, kidsSemesterDay, protectKidsSemester, currentKidsOnly } from "@/lib/kids/semesters";
 import { preserveExternalReplacements, ExternalReplacementError } from "@/lib/kids/external-replacement";
 import {teachingMetadataPreserved} from "@/lib/kids/personal-teaching";
@@ -35,6 +36,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       data: active&&!history ? currentKidsOnly(active) : active,
+      ...(!active && history ? {initialData:createKidsSeed()} : {}),
       updatedAt: iso(result.rows[0]?.updated_at),
     },{headers:{"Cache-Control":"private, no-store","Vary":"x-dmp-kids-history"}});
   } catch (error) {

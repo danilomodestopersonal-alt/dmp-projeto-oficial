@@ -1,3 +1,5 @@
+import {SEPTEMBER_MIGRATION_PLANS} from "@/lib/financeiro/personal-sync";
+import {aliasPairs} from "@/lib/financeiro/kids-sync";
 import {pausedBillingPreserved} from "@/lib/students/lifecycle";
 import {newMonthOpeningPreserved} from "@/lib/financeiro/rollover-policy";
 import {settlementLinksPreserved} from "@/lib/financeiro/ds-bank-return";
@@ -6,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import {otherReceiptsPreserved} from "@/lib/financeiro/other-receipts";
 
+import {financeSeedAugust2026} from "@/lib/financeiro/agosto2026";
 import {cancellationsPreserved} from "@/lib/financeiro/invoice-cancellation";
 
 export const runtime = "nodejs";
@@ -34,14 +37,17 @@ export async function GET(request: NextRequest) {
         ok: true,
         data: null,
         updatedAt: null,
-      });
+      }, {headers:{"Cache-Control":"no-store, private"}});
     }
 
     return NextResponse.json({
       ok: true,
       data: result.rows[0].payload,
+      // Historical fallback is delivered only after server-side authorization.
+      legacyHistory: financeSeedAugust2026.history || [],
+      reconciliation: {personal:SEPTEMBER_MIGRATION_PLANS,kids:aliasPairs},
       updatedAt: iso(result.rows[0].updated_at),
-    });
+    }, {headers:{"Cache-Control":"no-store, private"}});
   } catch (error) {
     console.error("Erro ao ler Financeiro do DMP:", error);
 

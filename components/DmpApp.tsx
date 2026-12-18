@@ -88,7 +88,7 @@ import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from
 import { restoredNavigation, moveDraftExercise, draftExercisesForReuse } from "../lib/navigation";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Assessment, CalendarEvent, Exercise, Measurements, Session, Student, TennisCategory, Workout, WorkoutProtocol, WorkoutSlot } from "@/types/models";
-import { importedStudents2026 } from "@/lib/imported-data";
+
 import { loadStudents, saveStudents } from "@/lib/storage";
 import { exportStudentSessionsCsv } from "@/lib/export";
 import { exportWorkoutJpeg, exportWorkoutPdf } from "@/lib/workout-export";
@@ -106,10 +106,10 @@ import BackupCenter from "@/components/backup/BackupCenter";
 import KidsPage, {type KidsLessonOpenRequest} from "@/components/kids/KidsPage";
 import HomeKidsLessonCard from "@/components/home/HomeKidsLessonCard";
 import type {KidsCategory,KidsData,KidsStudent} from "@/types/kids";
-import {normalizeKidsData} from "@/lib/kids/seed";
+import {normalizeKidsData} from "@/lib/kids/seed-core";
 import {isKidsFifthMonthlyLesson} from "@/lib/kids/replacement-balance";
 import type {FinanceData} from "@/types/financeiro";
-import { financeSeedAugust2026 } from "@/lib/financeiro/agosto2026";
+import { emptyFinanceView } from "@/lib/financeiro/empty-view";
 import { fetchFinanceCloud, loadFinanceData, saveFinanceCloud } from "@/lib/financeiro/storage";
 import { financeSummary } from "@/lib/financeiro/calculos";
 import type { PerformanceActivity, PerformanceGear } from "@/types/performance";
@@ -178,7 +178,8 @@ export default function DmpApp() {
   const moduleAppearance=useModuleAppearance();
   const router = useRouter();
   const widgetQuery=useSearchParams().toString();
-  const [students, setStudents] = useState<Student[]>(importedStudents2026);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentsUnavailable, setStudentsUnavailable] = useState(false);
   const [studentsLoaded, setStudentsLoaded] = useState(false);
 const [cloudWritable, setCloudWritable] = useState(false);
   const [navigationReady,setNavigationReady]=useState(false);
@@ -527,16 +528,20 @@ const [cloudWritable, setCloudWritable] = useState(false);
   workoutTemplatesLoaded
 ]);
 
-  useEffect(() => setStudents(loadStudents(importedStudents2026)), []);
 useEffect(() => {
   let cancelled = false;
 
   async function loadStudentsFromCloud() {
-    const localStudents = loadStudents(importedStudents2026);
+    const noCache:Student[] = [];
+    const localStudents = loadStudents(noCache);
 
     try {
       const response = await fetch("/api/data", { cache: "no-store" });
 
+      if (response.status === 401 || response.status === 403) {
+        if (!cancelled) { setStudents([]); setCloudWritable(false); setStudentsUnavailable(true); }
+        return;
+      }
       if (!response.ok) {
         throw new Error("Falha ao carregar dados da nuvem");
       }
@@ -558,6 +563,7 @@ useEffect(() => {
       if (cancelled) return;
 
       setStudents(localStudents);
+      setStudentsUnavailable(localStudents === noCache);
       setCloudWritable(false);
     } finally {
       if (!cancelled) {
@@ -574,61 +580,7 @@ useEffect(() => {
 }, []);
 
 useEffect(() => {
-  if (!studentsLoaded || today() !== "2026-09-23") return;
-
-  // Recuperação pontual das duas ausências de hoje que foram perdidas pelo
-  // antigo fluxo automático de restauração. É idempotente e só roda nesta data.
-  const repairs = [
-    {name:"Poeira",start:"2026-09-23T07:30:00-03:00",end:"2026-09-23T08:30:00-03:00"},
-    {name:"Pedro Eroles",start:"2026-09-23T09:00:00-03:00",end:"2026-09-23T10:00:00-03:00"}
-  ];
-
-  setStudents(current=>{
-    let changed=false;
-    const next=current.map(student=>{
-      const repair=repairs.find(item=>normalizeName(item.name)===normalizeName(student.name));
-      if(!repair)return student;
-
-      const existingIndex=student.sessions.findIndex(session=>session.source==="ABSENCE"&&session.date==="2026-09-23");
-      const calendarEvent:CalendarEvent={
-        id:`dmp-recovered-absence:2026-09-23:${student.id}`,
-        summary:calendarStudentDisplayName(student),
-        description:"Ausência recuperada pelo DMP.",
-        start:repair.start,
-        end:repair.end,
-        allDay:false,
-        matchedStudentId:student.id,
-        matchedStudentIds:[student.id]
-      };
-
-      if(existingIndex>=0){
-        const existing=student.sessions[existingIndex];
-        if(existing.calendarEvent)return student;
-        const sessions=[...student.sessions];
-        sessions[existingIndex]={...existing,calendarEvent};
-        changed=true;
-        return {...student,sessions};
-      }
-
-      const absence:Session={
-        id:crypto.randomUUID(),
-        date:"2026-09-23",
-        workoutName:"Ausência",
-        notes:"Ausência informada.",
-        completedExercises:[],
-        source:"ABSENCE",
-        finishedAt:new Date().toISOString(),
-        calendarEvent
-      };
-      changed=true;
-      return {...student,sessions:[absence,...student.sessions]};
-    });
-    return changed?next:current;
-  });
-},[studentsLoaded]);
-
-useEffect(() => {
-  if (!studentsLoaded) return;
+  if (!studentsLoaded || studentsUnavailable) return;
 
   saveStudents(students);
 
@@ -647,7 +599,7 @@ useEffect(() => {
   }, 300);
 
   return () => window.clearTimeout(timer);
-}, [students, studentsLoaded, cloudWritable]);
+}, [students, studentsLoaded, cloudWritable, studentsUnavailable]);
 
 useEffect(() => {
   if (!studentsLoaded || deepLinkHandled.current) return;
@@ -1665,7 +1617,8 @@ fetch("/api/google/status")
     finally{financeSubmitting.current=false;setFinanceBusy(false);}
   }
 
-  if(!navigationReady)return <main className="app-page" aria-busy="true">Carregando DMP...</main>;
+  if(!navigationReady||!studentsLoaded)return <main className="app-page" aria-busy="true">Carregando DMP...</main>;
+  if(studentsUnavailable)return <main className="app-page"><p role="alert">Dados do DMP indisponíveis. Nenhum cadastro foi alterado.</p><button onClick={()=>window.location.reload()}>Tentar novamente</button><a href="/login">Entrar novamente</a></main>;
 
   if (["today","students","workouts-overview","history-overview","assessments-overview","agenda","finance","reports","kids","performance","data","settings","weather"].includes(view)) {
     const activeCount = students.filter(student => student.status === "ACTIVE").length;
@@ -2624,7 +2577,7 @@ function buildAttendanceLedger(students:Student[],_events:CalendarEvent[],key:st
 }function monthStudentStats(student:Student,ledger:AttendanceLedgerRow[]){const rows=ledger.filter(item=>item.student.id===student.id);const done=rows.filter(item=>item.source!=="ABSENCE").length;const absences=rows.filter(item=>item.source==="ABSENCE").length;return{done,absences,total:done+absences,presence:done+absences?Math.round(done/(done+absences)*100):0};}
 function PersonalReportsPage({students,calendarEvents,onStudent,desktop}:{students:Student[];calendarEvents:CalendarEvent[];onStudent:(id:string)=>void;desktop?:{month:string;choose:(v:string)=>void;query:Query;set:(q:Query)=>void}}){
   const [mobileMonth,setMonth]=useState(today().slice(0,7));const [finance,setFinance]=useState<FinanceData|null>(null);
-  useEffect(()=>{let cancelled=false;const local=loadFinanceData(financeSeedAugust2026);setFinance(local);fetchFinanceCloud(financeSeedAugust2026).then(d=>{if(!cancelled&&d)setFinance(d)}).catch(error=>{console.error("Relatórios: falha ao carregar Financeiro da nuvem.",error);});return()=>{cancelled=true}},[]);
+  useEffect(()=>{let cancelled=false;const local=loadFinanceData(emptyFinanceView);setFinance(local);fetchFinanceCloud(emptyFinanceView).then(d=>{if(!cancelled&&d)setFinance(d)}).catch(error=>{console.error("Relatórios: falha ao carregar Financeiro da nuvem.",error);});return()=>{cancelled=true}},[]);
   const month=desktop?.month||mobileMonth;
   const previous=monthKeyOffset(month,-1);const active=students.filter(s=>s.status==="ACTIVE"&&normalizeName(s.name)!=="daniela lima");
     const dated=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
@@ -2645,7 +2598,7 @@ function PersonalReportsPage({students,calendarEvents,onStudent,desktop}:{studen
 }
 function ReportMetric({label,value,compare}:{label:string;value:string;compare:string}){return <article className="report-metric"><small>{label}</small><strong>{value}</strong><span>{compare}</span></article>}
 
-function StudentTimeline({student}:{student:Student}){const [filter,setFilter]=useState<"ALL"|"SESSION"|"ASSESSMENT"|"FINANCE"|"NOTE">("ALL");const [finance,setFinance]=useState<FinanceData|null>(null);useEffect(()=>{const local=loadFinanceData(financeSeedAugust2026);setFinance(local);fetchFinanceCloud(financeSeedAugust2026).then(d=>d&&setFinance(d)).catch(error=>{console.error("Linha do tempo: falha ao carregar Financeiro da nuvem.",error);})},[]);const items:any[]=[...student.sessions.map(x=>({type:"SESSION",date:x.date,title:x.source==="ABSENCE"?"Falta registrada":`Treino · ${x.workoutName||"Sessão"}`,detail:x.notes||x.focus||sessionSourceLabel(x)})),...student.assessments.map(x=>({type:"ASSESSMENT",date:x.date,title:"Avaliação física",detail:[x.weight!=null?`${x.weight} kg`:"",x.bodyFatPercent!=null?`${x.bodyFatPercent}% gordura`:""].filter(Boolean).join(" · ")})),...(student.notes?[{type:"NOTE",date:student.notesUpdatedAt?.slice(0,10)||student.startDate,title:"Observação do aluno",detail:student.notes}]:[]),...(finance?.personalInvoices||[]).filter(i=>i.studentId===student.id||normalizeName(i.studentName)===normalizeName(student.name)).flatMap(i=>[{type:"FINANCE",date:`${i.competence}-${String(i.dueDay||1).padStart(2,"0")}`,title:`Financeiro · ${i.competence}`,detail:`Previsto ${formatStudentMoney(i.expectedAmount)}`},...i.payments.map(p=>({type:"FINANCE",date:p.date,title:"Pagamento registrado",detail:formatStudentMoney(p.amount)}))])].sort((a,b)=>b.date.localeCompare(a.date));const shown=filter==="ALL"?items:items.filter(x=>x.type===filter);const labels:any={ALL:"Tudo",SESSION:"Treinos e presença",ASSESSMENT:"Avaliações",FINANCE:"Financeiro",NOTE:"Observações"};return <section className="panel student-timeline-panel"><div className="panel-head"><div><h2>Linha do tempo</h2><p className="muted">A história do aluno reunida em um só lugar.</p></div></div><div className="timeline-filters">{Object.keys(labels).map(k=><button key={k} className={filter===k?"active":""} onClick={()=>setFilter(k as any)}>{labels[k]}</button>)}</div><div className="timeline-list">{shown.map((item,index)=><article key={`${item.type}-${item.date}-${index}`}><div className={`timeline-dot ${item.type.toLowerCase()}`}/><time>{formatDate(item.date)}</time><div><strong>{item.title}</strong><p>{item.detail||"Sem observações adicionais."}</p></div></article>)}{!shown.length?<p className="muted">Nenhum registro neste filtro.</p>:null}</div></section>}
+function StudentTimeline({student}:{student:Student}){const [filter,setFilter]=useState<"ALL"|"SESSION"|"ASSESSMENT"|"FINANCE"|"NOTE">("ALL");const [finance,setFinance]=useState<FinanceData|null>(null);useEffect(()=>{const local=loadFinanceData(emptyFinanceView);setFinance(local);fetchFinanceCloud(emptyFinanceView).then(d=>d&&setFinance(d)).catch(error=>{console.error("Linha do tempo: falha ao carregar Financeiro da nuvem.",error);})},[]);const items:any[]=[...student.sessions.map(x=>({type:"SESSION",date:x.date,title:x.source==="ABSENCE"?"Falta registrada":`Treino · ${x.workoutName||"Sessão"}`,detail:x.notes||x.focus||sessionSourceLabel(x)})),...student.assessments.map(x=>({type:"ASSESSMENT",date:x.date,title:"Avaliação física",detail:[x.weight!=null?`${x.weight} kg`:"",x.bodyFatPercent!=null?`${x.bodyFatPercent}% gordura`:""].filter(Boolean).join(" · ")})),...(student.notes?[{type:"NOTE",date:student.notesUpdatedAt?.slice(0,10)||student.startDate,title:"Observação do aluno",detail:student.notes}]:[]),...(finance?.personalInvoices||[]).filter(i=>i.studentId===student.id||normalizeName(i.studentName)===normalizeName(student.name)).flatMap(i=>[{type:"FINANCE",date:`${i.competence}-${String(i.dueDay||1).padStart(2,"0")}`,title:`Financeiro · ${i.competence}`,detail:`Previsto ${formatStudentMoney(i.expectedAmount)}`},...i.payments.map(p=>({type:"FINANCE",date:p.date,title:"Pagamento registrado",detail:formatStudentMoney(p.amount)}))])].sort((a,b)=>b.date.localeCompare(a.date));const shown=filter==="ALL"?items:items.filter(x=>x.type===filter);const labels:any={ALL:"Tudo",SESSION:"Treinos e presença",ASSESSMENT:"Avaliações",FINANCE:"Financeiro",NOTE:"Observações"};return <section className="panel student-timeline-panel"><div className="panel-head"><div><h2>Linha do tempo</h2><p className="muted">A história do aluno reunida em um só lugar.</p></div></div><div className="timeline-filters">{Object.keys(labels).map(k=><button key={k} className={filter===k?"active":""} onClick={()=>setFilter(k as any)}>{labels[k]}</button>)}</div><div className="timeline-list">{shown.map((item,index)=><article key={`${item.type}-${item.date}-${index}`}><div className={`timeline-dot ${item.type.toLowerCase()}`}/><time>{formatDate(item.date)}</time><div><strong>{item.title}</strong><p>{item.detail||"Sem observações adicionais."}</p></div></article>)}{!shown.length?<p className="muted">Nenhum registro neste filtro.</p>:null}</div></section>}
 
 function AssessmentTrendChart({student}:{student:Student}){const [period,setPeriod]=useState<"ALL"|"3"|"6"|"12">("ALL");const sorted=[...student.assessments].sort((a,b)=>a.date.localeCompare(b.date));const cutoff=period==="ALL"?"":dateOffset(today(),-(Number(period)*30));const data=cutoff?sorted.filter(a=>a.date>=cutoff):sorted;const metrics=[{label:"Peso",unit:"kg",value:(a:Assessment)=>assessmentNumber(a.weight)},{label:"Gordura corporal",unit:"%",value:(a:Assessment)=>assessmentNumber(a.bodyFatPercent)},{label:"Massa muscular (kg)",unit:"kg",value:(a:Assessment)=>assessmentNumber(a.muscleMass)},{label:"Massa magra (kg)",unit:"kg",value:(a:Assessment)=>assessmentLeanMassKg(a)}];return <section className="assessment-trends"><div className="assessment-trends-head"><div><h3>Histórico visual</h3><p>Evolução de peso e composição corporal.</p></div><select value={period} onChange={e=>setPeriod(e.target.value as any)}><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">1 ano</option><option value="ALL">Todo histórico</option></select></div><div className="assessment-trend-grid">{metrics.map(metric=><MiniTrend key={metric.label} label={metric.label} unit={metric.unit} points={data.flatMap(a=>{const value=metric.value(a);return value===null?[]:[{date:a.date,value}]})}/>)}</div></section>}
 function MiniTrend({label,unit,points}:{label:string;unit:string;points:{date:string;value:number}[]}){if(points.length<2)return <article className="mini-trend"><strong>{label}</strong><p className="muted">Dados insuficientes para gráfico.</p></article>;const vals=points.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1;const coords=points.map((p,i)=>`${(i/(points.length-1))*100},${90-((p.value-min)/span)*70}`).join(" ");const last=points[points.length-1],first=points[0],diff=last.value-first.value;return <article className="mini-trend"><div><strong>{label}</strong><span>{last.value.toFixed(1)} {unit} <small>{diff>0?"+":""}{diff.toFixed(1)}</small></span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points={coords} fill="none" stroke="currentColor" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg><footer><span>{formatDate(first.date)}</span><span>{formatDate(last.date)}</span></footer></article>}
@@ -2732,7 +2685,7 @@ function GlobalSearch({value,onChange,students,events,onStudent,onAgenda,onKidsS
   const q=normalizeName(value.trim());
   const [finance,setFinance]=useState<FinanceData|null>(null);
   const [kids,setKids]=useState<KidsStudent[]>([]);
-  useEffect(()=>{if(!q){setKids([]);return;}let cancelled=false;const local=loadFinanceData(financeSeedAugust2026);setFinance(local);fetchFinanceCloud(financeSeedAugust2026).then(data=>{if(!cancelled&&data)setFinance(data);}).catch(()=>{});fetch("/api/kids",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(payload=>{if(cancelled)return;const groups=(payload?.data?.classes||[]) as {students?:KidsStudent[]}[];const unique=new Map<string,KidsStudent>();groups.flatMap(group=>group.students||[]).forEach(student=>{if(student?.id&&!unique.has(student.id))unique.set(student.id,student);});setKids([...unique.values()]);}).catch(()=>{if(!cancelled)setKids([]);});return()=>{cancelled=true};},[q]);
+  useEffect(()=>{if(!q){setKids([]);return;}let cancelled=false;const local=loadFinanceData(emptyFinanceView);setFinance(local);fetchFinanceCloud(emptyFinanceView).then(data=>{if(!cancelled&&data)setFinance(data);}).catch(()=>{});fetch("/api/kids",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(payload=>{if(cancelled)return;const groups=(payload?.data?.classes||[]) as {students?:KidsStudent[]}[];const unique=new Map<string,KidsStudent>();groups.flatMap(group=>group.students||[]).forEach(student=>{if(student?.id&&!unique.has(student.id))unique.set(student.id,student);});setKids([...unique.values()]);}).catch(()=>{if(!cancelled)setKids([]);});return()=>{cancelled=true};},[q]);
   if(!q)return <div className="global-search"><span>⌕</span><input value={value} onChange={e=>onChange(e.target.value)} placeholder="Buscar no DMP..."/></div>;
   const studentHits=students.map(student=>{const session=student.sessions.find(x=>normalizeName(`${x.date} ${x.workoutName} ${x.focus||""} ${x.notes} ${x.completedExercises.map(e=>e.name).join(" ")}`).includes(q));const assessment=student.assessments.find(a=>normalizeName(`${a.date} ${a.weight??""} ${a.bodyFatPercent??""} ${a.muscleMass??""} ${a.notes}`).includes(q));const base=normalizeName(`${student.name} ${student.phone} ${student.email||""} ${student.goal} ${student.notes} ${student.restrictions} ${student.profession||""}`);if(base.includes(q))return{student,label:"Personal",detail:student.goal||"Abrir cadastro"};if(session)return{student,label:"Personal · Treino / histórico",detail:`${formatDate(session.date)} · ${session.workoutName}`};if(assessment)return{student,label:"Personal · Avaliação",detail:`${formatDate(assessment.date)} · ${assessment.weight??"—"} kg`};return null;}).filter(Boolean).slice(0,8) as {student:Student;label:string;detail:string}[];
   const kidsHits=kids.filter(student=>student.active!==false&&normalizeName(`${student.name} ${student.fatherName||""} ${student.motherName||""} ${student.financialResponsible||""} ${student.notes||""}`).includes(q)).slice(0,8);
@@ -3458,10 +3411,10 @@ function useStudentFinanceSnapshot(student:Student){
   const [error,setError]=useState("");
   async function reload(){
     setLoading(true);setError("");
-    const local=loadFinanceData(financeSeedAugust2026);
+    const local=loadFinanceData(emptyFinanceView);
     setFinance(local);
     try{
-      const cloud=await fetchFinanceCloud(financeSeedAugust2026);
+      const cloud=await fetchFinanceCloud(emptyFinanceView);
       if(cloud)setFinance(cloud);
     }catch{
       // No localhost, a API pode não ter acesso ao banco da produção.
@@ -3593,7 +3546,7 @@ function StudentFinancePaymentModal({invoice,payment,onClose,onSaved}:{invoice:F
     if(numeric>available+0.005){alert(`O valor informado ultrapassa o saldo disponível de ${formatStudentMoney(available)}.`);return;}
     setSaving(true);
     try{
-      const latest=await fetchFinanceCloud(financeSeedAugust2026);if(!latest)throw new Error();let finance=latest;
+      const latest=await fetchFinanceCloud(emptyFinanceView);if(!latest)throw new Error();let finance=latest;
       if(finance.competences[invoice.competence]?.status==="CLOSED"){alert("Esta competência está fechada. Reabra o mês no Financeiro geral antes de alterar pagamentos históricos.");return;}
       const occurredAt=new Date().toISOString();
       if(payment){
@@ -3639,7 +3592,7 @@ function StudentFinancePanel({student,onEditProfile}:{student:Student;onEditProf
     )return;
 
     try{
-      const latest=await fetchFinanceCloud(financeSeedAugust2026);
+      const latest=await fetchFinanceCloud(emptyFinanceView);
 
       if(!latest)throw new Error();
 
