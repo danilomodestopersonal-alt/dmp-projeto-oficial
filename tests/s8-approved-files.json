@@ -1,0 +1,9 @@
+{
+  "base": "509ff1a7b40d290bf013422baa8953678e558a74",
+  "files": {
+    "scripts/backup-daily.mjs": {
+      "before": "291fac5d7ee6c3cec7ec98291fe807b298bd7bd6b9a4890ab36e3f0ffdf0424a",
+      "after": "d97c64ac7b61d5d1cf731ea173c272432c7510088d26c897dc8c1d7ad9b7e7aa"
+    }
+  }
+}
