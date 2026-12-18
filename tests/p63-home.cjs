@@ -21,13 +21,13 @@ function scenarios(mode){
  db['/api/students/attendance-correction']={studentName:students[0].name,date:today,revision:'case63',eventEtag:'ev0',parentEtag:'parent',googleAction:'ALREADY_PRESENT'};
  window.open=url=>{window.opened63=url};
 }
-async function run(){
+async function run(extension,extra){
  const timeoutMs=300000;
  const executable=[process.env.DMP_CHROME_PATH,...['PROGRAMFILES','PROGRAMFILES(X86)','LOCALAPPDATA'].map(k=>process.env[k]&&path.join(process.env[k],'Google','Chrome','Application','chrome.exe')),'/usr/bin/google-chrome','/usr/bin/chromium'].find(x=>x&&fs.existsSync(x));
  A.ok(executable,'Chrome não encontrado.');
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'dmp-p63-chrome-'));
  const args=['--headless','--no-first-run','--no-default-browser-check','--enable-logging=stderr','--remote-debugging-pipe','--user-data-dir='+profile,...(process.platform==='linux'?['--no-sandbox','--disable-dev-shm-usage']:[]),'about:blank'];
- fs.mkdirSync(path.dirname(logPath),{recursive:true});fs.writeFileSync(logPath,JSON.stringify({revision:'P63',executable,args,startedAt:new Date().toISOString(),file:url})+'\n');
+ fs.mkdirSync(path.dirname(logPath),{recursive:true});fs.writeFileSync(logPath,JSON.stringify({revision:extension?'P64':'P63',executable,args,startedAt:new Date().toISOString(),file:url})+'\n');
  let logBytes=0;const log=s=>{if(logBytes<2e6){const b=Buffer.from(String(s)),part=b.subarray(0,2e6-logBytes);fs.appendFileSync(logPath,part);logBytes+=part.length;}};
  const child=cp.spawn(executable,args,{stdio:['ignore','ignore','pipe','pipe','pipe'],windowsHide:true});
  let exited=false,exitCode=null,launchError='',buffer=Buffer.alloc(0),sequence=0,closing=false;const pending=new Map(),started=Date.now(),deadline=started+timeoutMs;
@@ -92,7 +92,8 @@ async function run(){
     if(lastInit)await commands('Page.removeScriptToEvaluateOnNewDocument',{identifier:lastInit});
     const source='('+fixture.toString()+')('+JSON.stringify(mode)+');('+require('./p51-fixture.cjs').toString()+')('+JSON.stringify(mode)+');';
     const enhanced=source+'('+require('./p52-fixture.cjs').toString()+')('+JSON.stringify(mode)+');';
-    lastInit=(await commands('Page.addScriptToEvaluateOnNewDocument',{source:enhanced+'('+require('./p55-fixture.cjs').toString()+')('+JSON.stringify(mode)+');('+scenarios.toString()+')('+JSON.stringify(mode)+');'})).identifier;
+    const configure=extra?'('+extra.toString()+')('+JSON.stringify(mode)+');':'';
+    lastInit=(await commands('Page.addScriptToEvaluateOnNewDocument',{source:enhanced+'('+require('./p55-fixture.cjs').toString()+')('+JSON.stringify(mode)+');('+scenarios.toString()+')('+JSON.stringify(mode)+');'+configure})).identifier;
     const query='?test='+mode+'&r='+(++revision);
     await commands('Page.navigate',{url:url+query});
     await wait('location.search==="'+query+'" && !!document.querySelector(".today-summary-card")');
@@ -106,6 +107,7 @@ async function run(){
   const visible=async selector=>wait('document.querySelector('+JSON.stringify(selector)+')?.getBoundingClientRect().width>0');
   const inspect=(fn,arg)=>runJS('('+fn.toString()+')('+JSON.stringify(arg)+')');
   const shot=async name=>fs.writeFileSync(path.join(out,name+'.png'),Buffer.from((await commands('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  if(extension)return await extension({start,resize,visible,click,wait,runJS,delay,inspect,shot});
   const inspectHome=()=>inspect(()=>{
     const all=s=>Array.from(document.querySelectorAll(s)),q=s=>all(s)[0],box=e=>e.getBoundingClientRect();
     const errors=[...window.errors],check=(v,label)=>{if(!v)errors.push(label)};
@@ -183,4 +185,5 @@ async function run(){
   console.log('PASS P63 · Home, marca DS, WhatsApp, histórico, correção, turmas e chamada. 320 a 1536 px. Menu do computador e do celular.');
  }finally{await shutdown()}
 }
-run().catch(e=>{console.error(e.stack?.slice(0,1800)||String(e));process.exitCode=1});
+module.exports=run;
+if(require.main===module)run().catch(e=>{console.error(e.stack?.slice(0,1800)||String(e));process.exitCode=1});

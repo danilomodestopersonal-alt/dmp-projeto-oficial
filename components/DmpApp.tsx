@@ -21,7 +21,10 @@ import {lastConfirmedPresence} from "@/lib/home/last-presence";
 import "./desktop/p51.css";
 import "./mobile/mobile.css";
 import "./home/phone63.css";
+import "./home/summary64.css";
+import {DayProgress64} from "./home/DayProgress64";
 import "./desktop/p54.css";
+import "./home/header64.css";
 import {dayWorkouts,lessonTones,railDate,showLessonColors} from "./desktop/day54";
 import {MobileWeek} from "./mobile/MobileWeek";
 import {Fragment} from "react";
@@ -68,6 +71,7 @@ import homeTools from "./home/HomeTools.module.css";
 import homeRefinements from "./home/HomeRefinements.module.css";
 import {useSharedAppearance} from "./navigation/appearance";
 import NavigationStrip from "./navigation/NavigationStrip";
+import MenuIcon64 from "./navigation/MenuIcon64";
 import ModuleSurface,{useModuleAppearance} from "./visual-modules/ModuleSurface";
 import {moduleFor} from "./visual-modules/defaults";
 import ModuleMetricIcon from "./visual-modules/MetricIcon";
@@ -2453,7 +2457,14 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
       .catch(()=>{if(!cancelled)setKidsSearchStudents([]);});
     return()=>{cancelled=true;};
   },[mobile]);
-  const items:{view:View;icon:string;label:string}[]=[{view:"today",icon:"🏠",label:"Hoje"},{view:"finance",icon:"💰",label:"Financeiro"},{view:"performance",icon:"\u{1F4C8}",label:"Performance"},{view:"kids",icon:"🎾",label:"Aulas Kids"},{view:"students",icon:"👥",label:"Alunos"},{view:"assessments-overview",icon:"📏",label:"Avaliações"},{view:"workouts-overview",icon:"🏋️",label:"Treinos"},{view:"agenda",icon:"📅",label:"Agenda"},{view:"reports",icon:"📊",label:"Relatórios"},{view:"data",icon:"💾",label:"Dados"},{view:"settings",icon:"⚙️",label:"Configurações"}];
+  const items:{view:View;icon?:string;label:string}[]=[{view:"today",icon:"🏠",label:"Hoje"},{view:"finance",label:"Financeiro"},{view:"performance",icon:"\u{1F4C8}",label:"Performance"},{view:"kids",label:"Aulas Kids"},{view:"students",icon:"👥",label:"Alunos"},{view:"assessments-overview",label:"Avaliações"},{view:"workouts-overview",label:"Treinos"},{view:"agenda",icon:"📅",label:"Agenda"},{view:"reports",icon:"📊",label:"Relatórios"},{view:"data",icon:"💾",label:"Dados"},{view:"settings",icon:"⚙️",label:"Configurações"}];
+  const menuIcon=(item:typeof items[number])=>{
+    const {view}=item;
+    if(view==="kids")return <img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>;
+    if(view==="finance"||view==="assessments-overview"||view==="workouts-overview")return <MenuIcon64 name={view}/>;
+    if(view==="performance"&&(compactNav||wideMenu))return <Bike/>;
+    return compactNav||wideMenu||modern?<HomeIcon name={view}/>:item.icon;
+  };
   const mobileOrder:View[]=["today","kids","finance","performance","agenda","reports","students","workouts-overview","assessments-overview","data","settings"];
   const priority:View[]=["today","finance","performance","agenda","kids","students","assessments-overview","workouts-overview","reports","data","settings"];
   const orderedItems = compactNav?priority.map(view=>items.find(item=>item.view===view)!):mobile && !wideMenu ? mobileOrder.map(view=>items.find(item=>item.view===view)!).filter(Boolean) : items;
@@ -2467,23 +2478,15 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
       </div>
       {(compactNav||mobile)&&current==="today"?<div className="sidebar-mobile-actions"><button className="mobile-quick-launch" onClick={onMobileQuick} aria-label="Abrir ações rápidas">＋</button><button className="mobile-voice-launch" onClick={onMobileVoice} aria-label="Falar lançamento financeiro">🎤</button></div>:null}
       <NavigationStrip enabled={refined||compactNav} current={current}>
-        {compactNav?<>{orderedItems.map((item,i)=>
+        {orderedItems.map((item,i)=>
           <button type="button" key={item.view} aria-label={item.label}
             className={"dashboard-nav-item"+(current===item.view?" active":"")}
             aria-current={item.view===current?"page":undefined} onClick={()=>onNavigate(item.view)}>
-            {item.view==="kids"?<img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>:<>
-              {item.view==="finance"?<b aria-hidden>$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>}
-              <span>{(["Hoje","Finanças","Atividade","Agenda"] as string[])[i]||item.label}</span>
-            </>}
+            {menuIcon(item)}
+            {wideMenu?<span>{item.label}</span>:
+              item.view==="kids"||item.view==="assessments-overview"?null:
+              compactNav?<span>{["Hoje","Finanças","Atividade","Agenda"][i]||item.label}</span>:item.label}
           </button>)}
-          </>:orderedItems.map(item=>
-            <button type="button" key={item.view} aria-label={item.label}
-              className={`dashboard-nav-item ${current===item.view?"active":""}`}
-              aria-current={current===item.view?"page":undefined} onClick={()=>onNavigate(item.view)}>
-              {item.view==="kids"?<img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>:
-                wideMenu?(item.view==="finance"?<b aria-hidden="true">$</b>:item.view==="performance"?<Bike/>:<HomeIcon name={item.view}/>):modern?<HomeIcon name={item.view}/>:item.icon}
-              {wideMenu?<span>{item.label}</span>:item.view==="kids"?null:item.label}
-            </button>)}
       </NavigationStrip>
       {!compactNav&&!mobile?<div className="sidebar-student-search"><div className="sidebar-student-search-box"><span>⌕</span><input aria-label="Buscar aluno" id="sidebar-student-search" value={studentSearch} onChange={event=>setStudentSearch(event.target.value)} placeholder="Buscar aluno..." autoComplete="off"/></div>{quickStudents.length||quickKids.length?<div className="sidebar-student-search-results">{quickStudents.map(student=><button key={`personal-${student.id}`} onClick={()=>{setStudentSearch("");onStudent(student.id);}}><strong>{student.name}</strong><small>Personal · Abrir Dashboard</small></button>)}{quickKids.map(student=><button key={`kids-${student.id}`} onClick={()=>{setStudentSearch("");onKidsStudent(student.id);}}><strong>{student.name}</strong><small>Kids · Abrir ficha</small></button>)}</div>:studentSearch.trim()?<div className="sidebar-student-search-empty">Nenhum aluno encontrado.</div>:null}</div>:null}
       {!mobile?<span className="sidebar-resize-handle" onPointerDown={event=>beginPanelResize(event,"sidebar")}/>:null}
@@ -2492,12 +2495,46 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
 }
 
 type WeatherData={temperature:number;wind:number;rainChance:number;code:number;hours:{time:string;rain:number}[]};
+// Segmentos a–f em sentido horário, a partir do topo. g é a barra central.
+const clockDigits=["abcdef","bc","abdeg","abcdg","bcfg","acdfg","acdefg","abc","abcdefg","abcdfg"];
+const clockSegments=[
+  "M1.15 0H14.85L12 2.85H4Z",
+  "M16 1L13.05 3.95V11.4L16 13.7Z",
+  "M16 27L13.05 24.05V16.6L16 14.3Z",
+  "M1.15 28H14.85L12 25.15H4Z",
+  "M0 27L2.95 24.05V16.6L0 14.3Z",
+  "M0 1L2.95 3.95V11.4L0 13.7Z",
+  "M1 14L4 12.5H12L15 14L12 15.5H4Z"
+];
 function DigitalClock(){
-  const [now,setNow]=useState<Date|null>(null);
-  useEffect(()=>{setNow(new Date());const timer=window.setInterval(()=>setNow(new Date()),1000);return()=>window.clearInterval(timer);},[]);
-  const hours=now?.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})||"--:--";
-  const seconds=now?.toLocaleTimeString("pt-BR",{second:"2-digit"})||"--";
-  return <div className="header-clock" aria-label={`Horário atual ${hours}`}><span>◷</span><div><small>Horário atual</small><strong>{hours}<em>:{seconds}</em></strong></div></div>;
+  const [hours,setHours]=useState("--:--");
+  useEffect(()=>{
+    let timer:number;
+    const refresh=()=>{
+      window.clearTimeout(timer);
+      if(document.hidden)return;
+      const now=new Date();
+      const two=(value:number)=>String(value).padStart(2,"0");
+      setHours(two(now.getHours())+":"+two(now.getMinutes()));
+      timer=window.setTimeout(refresh,60000-now.getTime()%60000);
+    };
+    refresh();
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[]);
+  const digits=hours.replace(":","");
+  return <div className="header-clock" aria-label={`Horário atual ${hours}`}>
+    <time dateTime={hours==="--:--"?undefined:hours} aria-label={hours}>
+      <svg className="clock64" viewBox="0 0 84 28" width="86" height="29" fill="#d4f577" aria-hidden="true">
+        {[0,20,48,68].map((x,index)=>{
+          const lit=clockDigits[Number(digits[index])]||"g";
+          const path=clockSegments.filter((_,i)=>lit.includes("abcdefg"[i])).join("");
+          return <path key={x} transform={`translate(${x} 0)`} d={path}/>;
+        })}
+        <circle cx="42" cy="9" r="1.95"/><circle cx="42" cy="19" r="1.95"/>
+      </svg>
+    </time>
+  </div>;
 }
 function WeatherWidget({onOpen}:{onOpen:()=>void}){
   const [weather,setWeather]=useState<WeatherData|null>(null);
@@ -2519,7 +2556,18 @@ function WeatherWidget({onOpen}:{onOpen:()=>void}){
     return()=>{cancelled=true;};
   },[]);
   const icon=weather?weatherIcon(weather.code):"🌦️";
-  return <section className="header-weather" role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen();}}} title="Abrir previsão completa"><span className="header-weather-icon">{icon}</span><div>{status==="loading"?<small>Carregando clima...</small>:status==="denied"?<small>Permita a localização para ver o clima.</small>:status==="error"?<small>Previsão indisponível.</small>:weather?<><div className="header-weather-main"><b>{Math.round(weather.temperature)}°C</b><span>{weatherDescription(weather.code)}</span></div><div className="header-weather-meta"><span>Chuva {Math.round(weather.rainChance)}%</span><span>💨 {Math.round(weather.wind)} km/h</span></div></>:null}</div></section>;
+  return <section className="header-weather" role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen();}}} title="Abrir previsão completa">
+    <span className="header-weather-icon" aria-hidden="true">{icon}</span>
+    <div>{status==="loading"?<small>Carregando clima...</small>:status==="denied"?<small>Permita a localização para ver o clima.</small>:status==="error"?<small>Previsão indisponível.</small>:weather?<><div className="header-weather-main"><b>{Math.round(weather.temperature)}°C</b><span>{weatherDescription(weather.code)}</span></div>
+      <div className="header-weather-meta">
+        <span>Chuva {Math.round(weather.rainChance)}%</span>
+        <span className="wind64">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" role="img" aria-label="Vento"><path d="M2 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3"/></svg>
+          {Math.round(weather.wind)} km/h
+        </span>
+      </div>
+    </>:null}</div>
+  </section>;
 }
 function weatherIcon(code:number){if(code===0)return"☀️";if(code<=3)return"⛅";if(code<=48)return"🌫️";if(code<=67)return"🌧️";if(code<=77)return"🌨️";if(code<=82)return"🌦️";return"⛈️";}
 function weatherDescription(code:number){if(code===0)return"Céu limpo";if(code<=3)return"Parcialmente nublado";if(code<=48)return"Neblina";if(code<=67)return"Chuva";if(code<=77)return"Granizo/neve";if(code<=82)return"Pancadas";return"Temporal";}
@@ -2764,7 +2812,6 @@ function TodayHighlights({wide=false,gears=[],events,monthEvents,monthKidsCount,
   const remaining=[...programmedStudents.values()].filter(student=>!attendedIds.has(student.id)&&!absentIds.has(student.id));
 
   const programmed=programmedStudents.size;
-  const progress=programmed?Math.round(((attended.length+absent.length)/programmed)*100):0;
 
   const kids=timed
     .map(event=>({event,kids:kidsCalendarRequest(event)}))
@@ -3041,9 +3088,9 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
         className="today-highlight-card today-summary-card"
       >
         <div>
-          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showSummary} aria-controls={wide&&showSummary?"desk-home-details":undefined} onClick={()=>{setShowMonthClosing(false);setSelectedMetric(null);setShowSummary(value=>!value);}}>{wide&&<span className="glyph58"><HomeIcon58 name="summary"/></span>}Resumo do dia</button></strong>
+          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showSummary} aria-controls={wide&&showSummary?"desk-home-details":undefined} onClick={()=>{setShowMonthClosing(false);setSelectedMetric(null);setShowSummary(value=>!value);}}>{wide?<><span className="glyph58"><HomeIcon58 name="summary"/></span><span className="summary-title64">Resumo<br/>do dia</span></>:"Resumo do dia"}</button></strong>
 
-          <span className="highlight-lines">
+          <span className="highlight-lines summary-metrics64">
             <small {...metricAction("programmed")}><b>{programmed}</b><span className="home-metric-label">alunos programados</span></small>
             <small {...metricAction("attended")}><b>{attended.length}</b><span className="home-metric-label">atendidos</span></small>
             <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">ausências</span></small>
@@ -3056,9 +3103,8 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                 {workouts.length>2&&<span>+{workouts.length-2} {workouts.length===3?"treino":"treinos"}</span>}
               </span>
             </small>}
+            <DayProgress64 total={programmed} attended={attended.length} remaining={remaining.length}/>
           </span>
-
-          <i><b style={{width:`${progress}%`}}/></i>
 
           {kids.length===0?null:!wide?
             <div className="kids-summary63" role="group" aria-label="Aulas Kids de hoje">
@@ -3074,11 +3120,12 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                 )}
               </div>
             </div>:
-            <span className="today-kids-inline" data-list58={wide&&kids.length<=3?kids.length:undefined}>
-              {wide&&kids.length<=3&&<span className="title58"><HomeIcon58 name="kids"/>Aulas<br/>Kids</span>}
+            <span className="today-kids-inline kids64" style={{gridTemplateRows:`repeat(${kids.length},auto)`}} role="group" aria-label="Aulas Kids de hoje">
+              <span className="kids64-title"><span aria-hidden="true"/>Aulas<br/>Kids</span>
               {kids.map(({event,kids:item})=>
                 <span
                   className="today-kids-inline-row"
+                  data-ball={item.category}
                   title={wide?event.summary:undefined}
                   aria-label={wide?formatCalendarTime(event)+" "+kidsCategoryName(item.category):undefined}
                   role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onKids(event);}}}
@@ -3088,10 +3135,8 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                     onKids(event);
                   }}
                 >
-                  <span className={`kids-category-dot kids-category-${item.category.toLowerCase()}`}/>
                   <b>{desktop?formatCalendarTime(event).replace(":","h"):formatCalendarTime(event)}</b>
-                  {wide&&kids.length<=3&&<span className="group58"><span>Bola </span>{categoryLabelForHome(item.category)}</span>}
-                  {desktop?null:<span>{` · ${kidsCategoryName(item.category)}`}</span>}
+                  <span>{categoryLabelForHome(item.category)}</span>
                 </span>
               )}
             </span>}
@@ -3115,7 +3160,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                 </span>
               )}
             </span>
-          :<span className="highlight-lines"><small>Nenhum treino pessoal registrado hoje.</small></span>}
+          :<span className="empty-training64">Nenhum treino pessoal registrado hoje.</span>}
         </div>
       </button>}
 

@@ -1,0 +1,37 @@
+{
+  "base": "fe95339d57d8891a0f568a75b9dac7506473979f",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "c5e3c6e2c6968e0ca42d1a49174278f4242d7a426ab3718908ee24da41faeb5b",
+      "after": "981b85de1082ea655a8f0f3c8150829de500ecc05384cd62cc3f945ec7d4d9d4"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "4a64748ca0b8a16f25129466a050a5e068a5ecaeeb5c9b0e640f91f1956b776f",
+      "after": "b7fccebdceac054c77acacbf206bad02dbcc7e8d6cc8ca92eafeacfd8d57e1f1"
+    },
+    "components/financeiro/PriorPlanning.tsx": {
+      "before": "e890dc8dd172b48d3123c622d1a4d3be8cf1e866d7b4c0de252c03476434febb",
+      "after": "76cc47cf34df36d895ed80508c3848440c8040217c93a0af0592121003de4e20"
+    },
+    "components/home/DayProgress64.tsx": {
+      "before": null,
+      "after": "332d4223ced9a26098d7883d856598402e34769677defbe047a382fc63ba905e"
+    },
+    "components/home/header64.css": {
+      "before": null,
+      "after": "a19aae65c7839e945f9123bf68743d2b271026ad92b6258922447feb10d62ac1"
+    },
+    "components/home/summary64.css": {
+      "before": null,
+      "after": "c1810185b8cbd98832c5e866d59f6ebffba14759c73b8e84ec8024f483a70543"
+    },
+    "components/navigation/MenuIcon64.tsx": {
+      "before": null,
+      "after": "2620afa01815d51a84453cbea7c7b3a21ed5d9a05b1d8f5d603154c5ab7f6ccd"
+    },
+    "components/navigation/menu64.css": {
+      "before": null,
+      "after": "619511d61dc5cc542630569b53ce3c797cf0db695e93bcf5a7b4eaa41a5cfe55"
+    }
+  }
+}

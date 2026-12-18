@@ -5,9 +5,10 @@ import {changePlanning,planningAmount} from '@/lib/financeiro/prior-planning';
 import {financeSummary} from '@/lib/financeiro/calculos';
 const money=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const names:Record<Row['kind'],string>={DS_CREDIT:'DS a receber',DS_DEBT:'DS a devolver',PERSONAL:'Mensalidade atrasada',EXPENSE:'Conta não paga',OTHER_CREDIT:'Outro ajuste a receber',OTHER_DEBT:'Outro ajuste a pagar'};
-export function PriorPlanning({data,competence,disabled,onSaved}:{data:FinanceData;competence:string;disabled:boolean;onSaved:()=>Promise<void>}) {
+export function PriorPlanning({visible,data,competence,disabled,onSaved}:{visible:boolean;data:FinanceData;competence:string;disabled:boolean;onSaved:()=>Promise<void>}) {
   const [id,setId]=useState(''),[action,setAction]=useState<'ADD'|'EDIT'|'REVERSE'>('ADD'),[origin,setOrigin]=useState(''),[kind,setKind]=useState<Row['kind']>('PERSONAL'),[source,setSource]=useState(''),[amount,setAmount]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   const pending=useRef(false),operation=useRef('');
+  if(!visible||competence<'2026-11')return null;
   const editable=['OPEN','REOPENED'].includes(data.competences[competence]?.status);
   const rows=(data.priorPlanning||[]).filter(r=>r.competence===competence);
   function change(){setConfirmed(false);operation.current='';setMessage('');}
@@ -24,8 +25,8 @@ export function PriorPlanning({data,competence,disabled,onSaved}:{data:FinanceDa
       await onSaved();setAction('ADD');setId('');setSource('');setAmount('');setReason('');change();setMessage('Inclusão manual atualizada com histórico. Nenhum movimento bancário foi criado.');
     }catch(e){setMessage(e instanceof Error?e.message:'Atualize e confira o resultado.');setConfirmed(false);}finally{pending.current=false;setBusy(false);}
   }
-  if(competence<'2026-11')return null;
-  return <details><summary>Adicionar pendência anterior / consultar inclusões manuais</summary>
+  return <details data-prior-planning="" style={{minWidth:0,overflowWrap:'anywhere'}}>
+    <summary style={{cursor:'pointer',padding:'12px 0',fontSize:13,fontWeight:600,color:'#386356'}}>Pendências e inclusões manuais</summary>
     <p>O mês começa sem transporte automático da DS ou de dívidas antigas. As recorrências próprias do mês continuam. Esta inclusão altera somente o planejamento.</p>
     <fieldset disabled={disabled||busy||!editable} style={{minWidth:0}}>
       {action!=='ADD'?<p>{action==='REVERSE'?'Desfazer':'Editar'} inclusão existente <button type="button" onClick={()=>{setAction('ADD');setId('');change();}}>Nova inclusão</button></p>:null}

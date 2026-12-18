@@ -1,0 +1,24 @@
+@layer dmpDesktop52 {
+  /* Keep the wide BIA mark out of the legacy square SVG flex sizing. */
+  main .dashboard-nav-item > svg[data-menu64] {
+    display: block;
+    flex: none !important;
+  }
+  main .dashboard-nav-item:not([aria-current="page"]) > svg[data-menu64] {
+    color: #fff;
+  }
+  main .dashboard-nav-item > svg[data-menu64="assessments-overview"] {
+    width: 38px !important;
+    height: 15px !important;
+  }
+  @media screen and (min-width:1000px) {
+    main .dashboard-nav-item > svg[data-menu64] {
+      width: 21px !important;
+      height: 21px !important;
+    }
+    main .dashboard-nav-item > svg[data-menu64="assessments-overview"] {
+      width: 31px !important;
+      height: 12.2px !important;
+    }
+  }
+}

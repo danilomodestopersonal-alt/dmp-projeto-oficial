@@ -1,0 +1,84 @@
+@layer dmpDesktop52 {
+  /* Os limites seguem a largura livre no cabeçalho após redimensionar a agenda. */
+  @media screen and (min-width:1000px) {
+    main[data-desk=today] .today-tools .header-clock {
+      width:113px!important; min-width:0!important;
+      padding:0!important; border:0!important; border-radius:11px!important;
+      justify-content:center!important; align-items:center!important;
+      background:#183a30!important;
+    }
+    main[data-desk=today] .header-clock time {
+      display:block; width:min(86px,88%);
+    }
+    main[data-desk=today] .header-clock .clock64 {
+      display:block; width:100%; height:auto;
+    }
+    main[data-desk=today] .today-tools .header-weather {
+      --icon64:32px;
+      grid-template-columns:max-content max-content minmax(0,max-content)!important;
+      grid-template-rows:auto auto!important;
+      place-content:center!important;
+      padding:2px 4px!important; gap:2px 7px!important;
+    }
+    main[data-desk=today] .today-tools .header-weather .header-weather-icon {
+      width:1.25em!important; font-size:var(--icon64)!important;
+      display:grid; place-items:center;
+    }
+    main[data-desk=today] .today-tools .header-weather:has(small) {
+      grid-template-columns:max-content minmax(0,max-content)!important;
+    }
+    main[data-desk=today] .today-tools .header-weather small {
+      grid-column:2!important; white-space:normal!important; min-width:0!important;
+    }
+    main[data-desk=today] .today-tools .header-weather .header-weather-main b {
+      font-size:21px!important; font-weight:730; color:#1a292d;
+    }
+    main[data-desk=today] .today-tools .header-weather .header-weather-main span {
+      font-weight:640!important; color:#2e5447!important;
+    }
+    main[data-desk=today] .today-tools .header-weather .header-weather-meta {
+      color:#435d50!important; font-size:11px!important; gap:5px!important; flex-wrap:nowrap!important;
+    }
+    main[data-desk=today] .header-weather-meta .wind64 {
+      display:inline-flex; align-items:center; gap:3px; min-width:0;
+    }
+    @container topline (max-width:785px) {
+      main[data-desk=today] .today-tools .header-clock {width:80px!important}
+      main[data-desk=today] .today-tools .header-weather {
+        --icon64:27px; gap:2px 3px!important; padding-inline:2px!important;
+      }
+      main[data-desk=today] .today-tools .header-weather .header-weather-main b {font-size:17px!important}
+      main[data-desk=today] .today-tools .header-weather .header-weather-main span {font-size:11px!important}
+      main[data-desk=today] .today-tools .header-weather .header-weather-meta {
+        gap:3px!important; font-size:10px!important; letter-spacing:-.26px;
+      }
+      main[data-desk=today] .header-weather-meta .wind64 {gap:2px}
+      main[data-desk=today] .header-weather-meta .wind64 svg {width:11px}
+    }
+    @container topline (max-width:650px) {
+      main[data-desk=today] .today-tools .header-clock {width:68px!important}
+      main[data-desk=today] .today-tools .header-weather {
+        --icon64:24px; flex-basis:195px!important; gap:2px 3px!important;
+      }
+      main[data-desk=today] .today-tools .header-weather .header-weather-main b {
+        font-size:14px!important; letter-spacing:-.5px!important;
+      }
+      main[data-desk=today] .today-tools .header-weather .header-weather-main span {font-size:10.5px!important}
+      main[data-desk=today] .today-tools .header-weather .header-weather-meta {font-size:10px!important}
+    }
+    /* O contorno mede 20px de altura. O clique continua usando toda a área de 28px. */
+    main[data-desk=today] .desktop-agenda-rail .agenda-rail-day button.agenda-rail-encaixe {
+      position:relative!important; width:69px!important; padding:0!important;
+      height:28px!important; min-height:28px!important;
+      font-size:10.8px!important; letter-spacing:-.12px; font-weight:600!important;
+      background:transparent!important; color:#e0f2d1!important; box-shadow:none!important;
+    }
+    main[data-desk=today] .agenda-rail-day button.agenda-rail-encaixe::before {
+      content:""; position:absolute; inset:4px 3px;
+      border:1px solid #81ac98; border-radius:10px; pointer-events:none;
+    }
+    main[data-desk=today] .agenda-rail-day button.agenda-rail-encaixe:is(:hover,:focus-visible)::before {
+      border-color:#d5f779; background:#ffffff10;
+    }
+  }
+}

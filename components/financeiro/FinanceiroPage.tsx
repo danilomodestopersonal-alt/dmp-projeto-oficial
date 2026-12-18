@@ -655,7 +655,6 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
           ))}
         </nav>
 
-        <PriorPlanning data={storedData} competence={competence} disabled={futureReadOnly||!loaded||!cloudWritable||syncing||!payerMetadataReady||payerSaving} onSaved={refreshFinanceAfterMercadoPago}/>
         {futureReadOnly ? <section className={styles.closedBanner}><strong>Consulta futura · somente leitura</strong><span>{futureView.projected ? "Prévia das recorrências e parcelas pelas regras atuais. Nenhum lançamento foi gravado. Ranking, eventos e valores variáveis ainda não informados não são previstos." : "Valores já registrados, separados entre previstos e recebidos. Nenhum lançamento é criado ao consultar."}</span>{!storedData.competences[competence] ? <span>{futureView.unavailable ? "Ainda não gerado: não há base suficiente para calcular esta competência." : "Esta competência ainda não foi aberta. Os valores previstos são estimativas, não recebimentos confirmados."}</span> : null}</section> : null}
         {!editable && !futureReadOnly ? <section className={styles.closedBanner}><strong>🔒 {competenceLabel(competence)} está fechada.</strong><span>Os dados estão em modo somente leitura. Para corrigir algo, use Reabrir na aba Fechamento.</span></section> : null}
 
@@ -811,6 +810,16 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
         {tab === "closing" && !futureReadOnly ? <ClosingTab data={data} competence={competence} summary={summary} pendencies={pendencies} editable={editable} onClose={closeCompetence} onReopen={reopenCompetence} onCreateNext={createNextCompetence} onSwitch={value => dispatch({ type: "SWITCH_COMPETENCE", competence: value })} /> : null}
 
         {tab === "reports" && !futureView.unavailable ? <ReportsTab data={data} competence={competence} onDownload={downloadReport} /> : null}
+
+        {/* Mantém o rascunho ao trocar de aba dentro da mesma competência. */}
+        <PriorPlanning
+          key={competence}
+          visible={tab === "summary" && !futureView.unavailable}
+          data={storedData}
+          competence={competence}
+          disabled={futureReadOnly||!loaded||!cloudWritable||syncing||!payerMetadataReady||payerSaving}
+          onSaved={refreshFinanceAfterMercadoPago}
+        />
       </section>
 
       {cancellation?<InvoiceCancellation key={cancellation.invoice.id+":"+cancellation.action} data={storedData} invoice={cancellation.invoice} action={cancellation.action} disabled={cancellationDisabled} onSaving={invoiceSaving} onSaved={acceptInvoiceCancellation} onClose={()=>setCancellation(null)}/>:null}

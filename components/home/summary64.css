@@ -1,0 +1,133 @@
+/* The progress track belongs to the four Personal counters, even when
+   "Meus treinos" occupies a fifth column or the Kids block moves up. */
+@layer dmpDesktop52 {
+  main .today-summary-card .summary-metrics64 .day-progress64 {
+    display:grid!important;grid-column:1/-1;grid-template-columns:1fr auto;align-self:center;
+    align-items:center;gap:4px 8px;min-width:0;width:100%;padding:2px 0 0;margin:0;
+    font-variant-numeric:tabular-nums
+  }
+  main .today-summary-card .day-progress64>span {
+    font-size:12px!important;line-height:1.15!important;text-align:left!important;
+    color:#476157!important;font-weight:500!important
+  }
+  main .today-summary-card .day-progress64>span+span {font-weight:700!important;color:#134633!important}
+  main .today-summary-card .summary-metrics64 .day-progress64>i {
+    display:flex!important;grid-column:1/-1;min-width:0;width:100%!important;
+    padding:0!important;margin:0!important;height:7px!important;border-radius:0!important;background:none!important
+  }
+  main .today-summary-card .summary-metrics64 .day-progress64>i>b {
+    display:block!important;flex:1 1 0!important;min-width:0!important;height:100%!important;
+    margin:0!important;padding:0!important;background:#e3ebe6!important;
+    border-radius:4px!important;transition:background-color .25s
+  }
+  main .today-summary-card .summary-metrics64 .day-progress64>i>b[data-status=attended] {background:#15865e!important}
+  main .today-summary-card .summary-metrics64 .day-progress64>i>b[data-status=absent] {
+    background:repeating-linear-gradient(120deg,transparent 0 4px,#ffffff40 4px 6px),#cf5560!important
+  }
+  @media(prefers-reduced-motion:reduce){
+    main .day-progress64>i>b{transition:none!important}
+  }
+  @media screen and (max-width:999.98px) {
+    main .performance-today-card .empty-training64 {
+      display:block!important;width:100%!important;max-width:100%;min-width:0;
+      padding:5px 7px!important;border-radius:8px;background:#f4f6f6;color:#374840;
+      font-size:clamp(11px,3.25vw,13px)!important;line-height:1.2!important;text-align:left;
+      white-space:normal;overflow-wrap:anywhere
+    }
+  }
+  @media screen and (min-width:1000px){
+    main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div:has(.summary-metrics64){
+      display:grid!important;align-items:center!important;
+      grid-template-columns:auto minmax(0,1fr) auto!important;gap:8px 10px!important
+    }
+    main[data-desk=today] .home-main-content .today-summary-card .summary-title64{
+      font-size:15px!important;font-weight:740!important;line-height:1.1!important;
+      color:#113f33!important;white-space:nowrap!important;text-align:left!important
+    }
+    main[data-desk=today] .today-summary-card .home-card-title-toggle {
+      align-items:center!important;min-height:36px!important
+    }
+    main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines.summary-metrics64 {
+      grid-area:1/2!important;min-width:0;align-items:center!important;
+      grid-template-columns:repeat(4,minmax(0,1fr)) minmax(175px,1.55fr)!important;gap:5px!important
+    }
+    main[data-desk=today] .today-summary-card .summary-metrics64 .day-progress64{
+      grid-area:2/1/3/5
+    }
+    main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .summary-metrics64:has(.day-progress64)>small:not([data-home-metric=workouts]){
+      height:65px!important
+    }
+    main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .summary-metrics64>[data-home-metric=workouts]{
+      grid-area:1/5/3/6!important;align-self:stretch!important;height:auto!important;min-height:80px!important
+    }
+    main[data-desk=today] .today-summary-card .today-kids-inline.kids64{
+      display:grid!important;grid-area:1/3!important;grid-template-columns:auto auto!important;
+      grid-auto-rows:auto!important;align-items:center!important;
+      align-content:center!important;justify-content:center!important;gap:4px 13px!important;
+      min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;
+      padding:0!important;overflow:visible!important;border:0!important
+    }
+    main[data-desk=today] .today-kids-inline.kids64::before {content:none!important}
+    main[data-desk=today] .kids64 .kids64-title {
+      grid-area:1/1/-1/2;display:grid!important;justify-items:center;gap:5px;
+      font-size:14px!important;line-height:1.08!important;font-weight:740!important;
+      color:#133d32!important;letter-spacing:-.24px;text-align:center!important
+    }
+    main[data-desk=today] .kids64-title>span{
+      display:block!important;background:#0f6749;width:36px;height:23px;
+      mask:url(/ds-menu63.svg) center / contain no-repeat
+    }
+    main[data-desk=today] .kids64 .today-kids-inline-row {
+      --stripe:#a4b6ad;--shade:#f5f7f5;
+      display:flex!important;grid-column:2;align-items:center!important;justify-content:flex-start!important;
+      gap:5px!important;line-height:1!important;min-height:22px!important;width:100%!important;
+      border:0!important;border-left:3px solid var(--stripe)!important;background:var(--shade)!important;
+      color:#163d32!important;border-radius:6px!important;padding:0 9px 0 4px!important;
+      white-space:nowrap!important;cursor:pointer;box-sizing:border-box
+    }
+    main[data-desk=today] .kids64 .today-kids-inline-row:last-child:nth-child(2){min-height:30px!important}
+    main[data-desk=today] .kids64 .today-kids-inline-row[data-ball=YELLOW]{--stripe:#d6b52c;--shade:#fff8d8}
+    main[data-desk=today] .kids64 .today-kids-inline-row[data-ball=RED]{--stripe:#d84e48;--shade:#ffebea}
+    main[data-desk=today] .kids64 .today-kids-inline-row[data-ball=ORANGE]{--stripe:#ed922a;--shade:#fff0da}
+    main[data-desk=today] .kids64 .today-kids-inline-row[data-ball=GREEN]{--stripe:#63963b;--shade:#ebf6db}
+    main[data-desk=today] .kids64 .today-kids-inline-row:is(:hover,:focus-visible){filter:brightness(.96)}
+    main[data-desk=today] .kids64 .today-kids-inline-row>b{
+      min-width:51px;line-height:21px!important;font-variant-numeric:tabular-nums;text-align:center!important;
+      background:transparent!important;font-size:13px!important;color:inherit!important;font-weight:700!important
+    }
+    main[data-desk=today] .kids64 .today-kids-inline-row>span{
+      font-size:13px!important;color:inherit!important;font-weight:600!important
+    }
+    @container centre (max-width:899px){
+      main[data-desk=today] .today-summary-card .today-kids-inline.kids64{
+        grid-area:1/2/2/-1!important;display:flex!important;flex-wrap:wrap!important;
+        justify-content:flex-end!important;gap:5px 7px!important
+      }
+      main[data-desk=today] .kids64 .kids64-title {
+        display:block!important;min-width:73px;text-align:left!important;
+        font-size:13px!important;line-height:1.1!important
+      }
+      main[data-desk=today] .kids64-title>span{float:left;margin:3px 6px 0 0;width:31px;height:21px}
+      main[data-desk=today] .kids64 .today-kids-inline-row {
+        min-height:28px!important;width:auto!important;padding:0 7px 0 0!important;gap:2px!important
+      }
+      main[data-desk=today] .kids64 .today-kids-inline-row>span{font-size:12px!important}
+      main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines.summary-metrics64{
+        grid-area:2/1/3/-1!important
+      }
+    }
+    @container centre (min-width:730px) and (max-width:899px){
+      main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div:not(:has(.kids64)) .highlight-lines.summary-metrics64{
+        grid-area:1/2/2/-1!important
+      }
+    }
+    @container centre (max-width:595px){
+      main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .highlight-lines.summary-metrics64{
+        grid-template-columns:repeat(4,minmax(0,1fr))!important
+      }
+      main[data-desk=today] .home-main-content .today-highlight-grid .today-summary-card>div .summary-metrics64>[data-home-metric=workouts]{
+        grid-area:3/1/4/-1!important;min-height:56px!important
+      }
+    }
+  }
+}
