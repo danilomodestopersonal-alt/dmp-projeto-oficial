@@ -1,0 +1,21 @@
+{
+  "base": "9de7d25f1be305b60f74b500bcd3e8d58f0604fb",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "be2986fc09e881bc6cc41047d2f7f5ec7ce914cb415069f2823714e2917dff73",
+      "after": "580f1c5761bcad4fa6a567987b5c851701f750bb35aab8abe8e00413f6abf2ba"
+    },
+    "lib/strava.ts": {
+      "before": "46127c6792b4ef4947294ea012c4ec6050374160bb008181034aaeba960b0f8a",
+      "after": "bbf490c12eb68370e6cb70620c6c6a481835d697d2543c8b7530cd4be4454e42"
+    },
+    "app/api/spotify/player/route.ts": {
+      "before": "52c2199eff28425b1a48e8744e514ad9fc6917b94db35a82da4f2d7e35a8e96e",
+      "after": "8ce587946cbc367f820c7f7d3f8ad067d3ec6291a5d6664624eb2faa4a758391"
+    },
+    "components/performance/StravaSyncCard.tsx": {
+      "before": "a3edf90905546fbc48de37607e24f3bb279103ca148a7ead66a594544ce3ab7c",
+      "after": "71488f5fc2d5fe9b97fef20240244286cc40cd864474faf1854f0ed7bcbc7862"
+    }
+  }
+}

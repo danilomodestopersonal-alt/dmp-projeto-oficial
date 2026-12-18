@@ -335,6 +335,8 @@ const [cloudWritable, setCloudWritable] = useState(false);
     progressMs?:number;
     durationMs?:number;
   }>({connected:false});
+  const spotifyRetryAt=useRef(0);
+  const spotifyRequest=useRef<Promise<Response>|null>(null);
   const [spotifyBusy,setSpotifyBusy]=useState(false);
   const [spotifyProgressMs,setSpotifyProgressMs]=useState(0);
   const [selectedPerformanceActivityId,setSelectedPerformanceActivityId]=useState<string|null>(null);
@@ -767,30 +769,52 @@ useEffect(()=>{
   }
 },[view,selectedStudentId]);
 
+async function requestSpotify(action?:"play"|"pause"|"next"|"previous"){
+  if(Date.now()<spotifyRetryAt.current)return null;
+  if(spotifyRequest.current){
+    if(!action)return null;
+    await spotifyRequest.current.catch(()=>null);
+    if(Boolean(spotifyRequest.current)||Date.now()<spotifyRetryAt.current)return null;
+  }
+  const pending=fetch("/api/spotify/player",action?{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})
+  }:{cache:"no-store"});
+  spotifyRequest.current=pending;
+  try{
+    const response=await pending;
+    if(!response.ok&&response.status!==401){
+      const seconds=Number(response.headers.get("Retry-After"));
+      spotifyRetryAt.current=Date.now()+1000*(Number.isFinite(seconds)&&seconds>0?seconds:30);
+    }
+    return response;
+  }catch{
+    spotifyRetryAt.current=Date.now()+30000;
+    return null;
+  }finally{spotifyRequest.current=null;}
+}
+
+async function readSpotify(cancelled:()=>boolean){
+  const response=await requestSpotify();
+  if(!response||cancelled())return;
+  if(response.status===401){
+    setSpotifyState({connected:false});
+    setSpotifyProgressMs(0);
+    return 401;
+  }
+  if(!response.ok)return;
+  const data=await response.json().catch(()=>null);
+  if(cancelled()||data?.connected!==true)return;
+  setSpotifyState(data);
+  setSpotifyProgressMs(Number(data.progressMs||0));
+}
+
 useEffect(()=>{
   if(view!=="today")return;
   let cancelled=false;
   let spotifyUnauthorized=false;
   const loadSpotify=async()=>{
-    if(spotifyUnauthorized)return;
-    try{
-      const response=await fetch("/api/spotify/player",{cache:"no-store"});
-      if(response.status===401){
-        spotifyUnauthorized=true;
-        if(!cancelled){
-          setSpotifyState({connected:false});
-          setSpotifyProgressMs(0);
-        }
-        return;
-      }
-      const data=await response.json().catch(()=>({connected:false}));
-      if(!cancelled){
-        setSpotifyState(data);
-        setSpotifyProgressMs(Number(data.progressMs||0));
-      }
-    }catch{
-      if(!cancelled)setSpotifyState({connected:false});
-    }
+    if(spotifyUnauthorized||cancelled||document.hidden)return;
+    if(await readSpotify(()=>cancelled)===401)spotifyUnauthorized=true;
   };
   void loadSpotify();
   const timer=window.setInterval(()=>{void loadSpotify();},5000);
@@ -842,18 +866,12 @@ useEffect(()=>{
   }
 
   async function controlSpotify(action:"play"|"pause"|"next"|"previous"){
-    if(spotifyBusy)return;
+    if(spotifyBusy||Date.now()<spotifyRetryAt.current)return;
     setSpotifyBusy(true);
     try{
-      await fetch("/api/spotify/player",{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action})
-      });
-      const response=await fetch("/api/spotify/player",{cache:"no-store"});
-      const data=await response.json().catch(()=>({connected:false}));
-      setSpotifyState(data);
-      setSpotifyProgressMs(Number(data.progressMs||0));
+      const command=await requestSpotify(action);
+      if(command?.status===401){setSpotifyState({connected:false});setSpotifyProgressMs(0);}
+      if(command?.ok)await readSpotify(()=>false);
     }catch{}
     finally{setSpotifyBusy(false);}
   }
@@ -2416,7 +2434,7 @@ function SettingsCenter({logout,onTrustRevoked}:{logout:()=>void;onTrustRevoked:
     Promise.allSettled([fetch("/api/data",{cache:"no-store"}),fetch("/api/backup",{cache:"no-store"}),fetch("/api/google/status",{cache:"no-store"}),fetch("/api/strava/status",{cache:"no-store"}),fetch("/api/spotify/player",{cache:"no-store"})]).then(async results=>{
       const json=await Promise.all(results.map(async r=>r.status==="fulfilled"?r.value.json().catch(()=>null):null));
       const [data,backup,google,strava,spotify]=json;
-      setHealth({database:data?.ok?"Online":"Indisponível",updatedAt:data?.updatedAt||"",backup:backup?.ok?(backup.backups?.[0]?.createdAt?`Último: ${new Date(backup.backups[0].createdAt).toLocaleString("pt-BR")}`:"Pronto"):"Indisponível",google:google?.connected?"Conectado":google?.configured?"Desconectado":"Não configurado",strava:strava?.connected?"Conectado":strava?.configured?"Desconectado":"Não configurado",spotify:spotify?.connected?"Conectado":"Desconectado"});
+      setHealth({database:data?.ok?"Online":"Indisponível",updatedAt:data?.updatedAt||"",backup:backup?.ok?(backup.backups?.[0]?.createdAt?`Último: ${new Date(backup.backups[0].createdAt).toLocaleString("pt-BR")}`:"Pronto"):"Indisponível",google:google?.connected?"Conectado":google?.configured?"Desconectado":"Não configurado",strava:strava?.connected?"Conectado":strava?.configured?"Desconectado":"Não configurado",spotify:spotify?.connected?"Conectado":spotify?.connected===false?"Desconectado":"Indisponível"});
     });
   },[]);
   async function saveProfile(next=profile){setSavingProfile(true);try{const r=await fetch("/api/settings/profile",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});if(!r.ok)throw new Error();setProfile(next);alert("Configuração de comunicação salva.");}catch{alert("Não foi possível salvar a configuração.");}finally{setSavingProfile(false);}}

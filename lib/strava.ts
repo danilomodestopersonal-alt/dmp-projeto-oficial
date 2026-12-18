@@ -15,7 +15,7 @@ const DETAIL_REQUEST_LIMIT = 80;
 
 export type StravaConnection = {
   version: 1;
-  athleteId: number;
+  athleteId: number | string;
   athleteName: string;
   accessToken: string;
   refreshToken: string;
@@ -36,7 +36,7 @@ type StravaTokenResponse = {
   expires_at: number;
   scope?: string;
   athlete?: {
-    id: number;
+    id: number | string;
     firstname?: string;
     lastname?: string;
     username?: string;
@@ -44,7 +44,7 @@ type StravaTokenResponse = {
 };
 
 type StravaSummaryActivity = {
-  id: number;
+  id: number | string;
   name: string;
   distance?: number;
   moving_time?: number;
@@ -74,6 +74,24 @@ type StravaDetailedActivity = StravaSummaryActivity & {
     name?: string;
   } | null;
 };
+
+// Keep the original decimal digits before JavaScript rounds large JSON numbers.
+async function stravaJson(response:Response){
+  return JSON.parse(await response.text(),(key:string,value:unknown,context?:{source?:string})=>{
+    if(key!=="id"||typeof value!=="number")return value;
+    const digits=context?.source??(Number.isSafeInteger(value)?String(value):"");
+    if(!/^[0-9]+$/.test(digits))throw new Error("Identificador Strava inválido.");
+    return digits;
+  });
+}
+function validStravaId(id:unknown){
+  return typeof id==="string"&&/^[1-9][0-9]{0,19}$/.test(id);
+}
+function validToken(token:StravaTokenResponse){
+  return typeof token?.access_token==="string"&&Boolean(token.access_token.trim())&&
+    Number.isSafeInteger(token.expires_at)&&token.expires_at>Math.floor(Date.now()/1000)&&
+    (token.refresh_token==null||typeof token.refresh_token==="string");
+}
 
 export function stravaConfigured() {
   return Boolean(
@@ -146,6 +164,7 @@ export async function exchangeAuthorizationCode(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body,
+      signal: AbortSignal.timeout(15000),
       cache: "no-store",
     },
   );
@@ -157,12 +176,12 @@ export async function exchangeAuthorizationCode(
   }
 
   const token =
-    (await response.json()) as StravaTokenResponse;
+    (await stravaJson(response)) as StravaTokenResponse;
 
   if (
-    !token.access_token ||
+    !validToken(token) ||
     !token.refresh_token ||
-    !token.athlete?.id
+    !token.athlete || !validStravaId(token.athlete.id)
   ) {
     throw new Error(
       "Resposta de autorização do Strava incompleta.",
@@ -230,6 +249,7 @@ export async function getValidAccessToken(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body,
+      signal: AbortSignal.timeout(15000),
       cache: "no-store",
     },
   );
@@ -241,8 +261,9 @@ export async function getValidAccessToken(
   }
 
   const token =
-    (await response.json()) as StravaTokenResponse;
+    (await stravaJson(response)) as StravaTokenResponse;
 
+  if(!validToken(token))throw new Error("Renovação do Strava incompleta.");
   const next: StravaConnection = {
     ...connection,
     accessToken: token.access_token,
@@ -518,6 +539,7 @@ async function fetchActivities(
     const response = await fetch(
       url,
       {
+        signal: AbortSignal.timeout(15000),
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -532,8 +554,10 @@ async function fetchActivities(
     }
 
     const chunk =
-      (await response.json()) as StravaSummaryActivity[];
+      (await stravaJson(response)) as StravaSummaryActivity[];
 
+    if(!Array.isArray(chunk)||chunk.some(item=>!validStravaId(item?.id)))
+      throw new Error("Lista de atividades do Strava inválida.");
     all.push(...chunk);
 
     if (chunk.length < 200) {
@@ -546,7 +570,7 @@ async function fetchActivities(
 
 async function fetchActivityDetails(
   accessToken: string,
-  activityId: number,
+  activityId: number | string,
   timeoutMs = 12000,
 ) {
   const response = await fetch(
@@ -576,7 +600,10 @@ async function fetchActivityDetails(
     );
   }
 
-  return (await response.json()) as StravaDetailedActivity;
+  const detail=(await stravaJson(response)) as StravaDetailedActivity;
+  if(!validStravaId(detail?.id)||String(detail.id)!==String(activityId))
+    throw new Error("Detalhes incompatíveis com a atividade do Strava.");
+  return detail;
 }
 
 async function enrichActivity(

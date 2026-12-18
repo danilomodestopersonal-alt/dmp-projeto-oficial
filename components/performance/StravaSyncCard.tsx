@@ -7,7 +7,7 @@ type StravaStatus = {
   ok: boolean;
   configured: boolean;
   connected: boolean;
-  athlete?: { id: number; name: string } | null;
+  athlete?: { id: number | string; name: string } | null;
   lastSyncAt?: string | null;
   lastSync?: { fetched: number; added: number; updated: number } | null;
   error?: string;

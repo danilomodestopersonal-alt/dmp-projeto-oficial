@@ -1,7 +1,7 @@
 import { isAuthorized } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
-async function spotifyFetch(request: NextRequest, url: string, init?: RequestInit) {
+async function fetchPlayer(request: NextRequest, url: string, init?: RequestInit) {
   let accessToken: string | null = request.cookies.get("spotify_access_token")?.value ?? null;
   const refreshToken: string | null = request.cookies.get("spotify_refresh_token")?.value ?? null;
 
@@ -12,7 +12,7 @@ async function spotifyFetch(request: NextRequest, url: string, init?: RequestIni
         ...(init?.headers || {}),
         Authorization: `Bearer ${token}`,
       },
-      cache: "no-store",
+      cache: "no-store", signal: AbortSignal.timeout(12000),
     });
 
   if (accessToken) {
@@ -30,7 +30,7 @@ async function spotifyFetch(request: NextRequest, url: string, init?: RequestIni
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
-    return { response: null, accessToken: null, refreshToken, refreshed: false };
+    throw new Error("Spotify indisponível");
   }
 
   const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
@@ -45,24 +45,40 @@ async function spotifyFetch(request: NextRequest, url: string, init?: RequestIni
       grant_type: "refresh_token",
       refresh_token: refreshToken,
     }),
-    cache: "no-store",
+    cache: "no-store", signal: AbortSignal.timeout(12000),
   });
 
-  const refreshData = await refreshResponse.json();
+  const refreshData = await refreshResponse.json().catch(()=>null);
 
-  if (!refreshResponse.ok || !refreshData.access_token) {
+  if (!refreshResponse.ok || typeof refreshData?.access_token!=="string" || !refreshData.access_token.trim()) {
+    if(refreshResponse.status===429)return {response:refreshResponse,accessToken:null,refreshToken,refreshed:false};
+    if(refreshResponse.status!==400||refreshData?.error!=="invalid_grant")throw new Error("Falha temporária no Spotify");
     return { response: null, accessToken: null, refreshToken, refreshed: false };
   }
 
   accessToken = refreshData.access_token;
-  const response = await callSpotify(accessToken!);
+  const response = await callSpotify(accessToken!).catch(()=>new Response(null,{status:503}));
 
   return {
     response,
     accessToken,
-    refreshToken: refreshData.refresh_token || refreshToken,
+    refreshToken: typeof refreshData.refresh_token==="string"&&refreshData.refresh_token.trim()?refreshData.refresh_token:refreshToken,
     refreshed: true,
   };
+}
+
+async function spotifyFetch(request:NextRequest,url:string,init?:RequestInit){
+  try{return await fetchPlayer(request,url,init);}
+  catch{return {response:new Response(null,{status:503}),accessToken:null,refreshToken:null,refreshed:false};}
+}
+
+function playerFailure(result:Awaited<ReturnType<typeof spotifyFetch>>,status:number){
+  const raw=result.response?.headers.get("retry-after")?.trim();
+  const seconds=raw&&/^[0-9]{1,9}$/.test(raw)?Math.max(1,Number(raw)):30;
+  const headers:Record<string,string>={"Cache-Control":"no-store"};
+  if(status===429||status===503)headers["Retry-After"]=String(seconds);
+  return applyTokens(NextResponse.json({error:"spotify_error"},{status,headers}),
+    result.accessToken,result.refreshToken,result.refreshed);
 }
 
 function applyTokens(
@@ -124,13 +140,11 @@ export async function GET(request: NextRequest) {
   }
 
   if (!result.response.ok) {
-    return NextResponse.json(
-      { connected: true, error: "spotify_error" },
-      { status: result.response.status }
-    );
+    return playerFailure(result,result.response.status);
   }
 
-  const data = await result.response.json();
+  const data = await result.response.json().catch(()=>null);
+  if(typeof data?.is_playing!=="boolean")return playerFailure(result,502);
   const item = data.item;
 
   const response = NextResponse.json({
@@ -143,7 +157,7 @@ export async function GET(request: NextRequest) {
       ? {
           name: item.name ?? "",
           artist: Array.isArray(item.artists)
-            ? item.artists.map((artist: { name?: string }) => artist.name || "").filter(Boolean).join(", ")
+            ? item.artists.map((artist: { name?: string }) => artist?.name || "").filter(Boolean).join(", ")
             : "",
           image: item.album?.images?.[0]?.url ?? "",
         }
@@ -187,7 +201,7 @@ export async function POST(request: NextRequest) {
     },
   };
 
-  const selected = actions[action];
+  const selected = typeof action==="string"&&Object.hasOwn(actions,action)?actions[action]:undefined;
 
   if (!selected) {
     return NextResponse.json({ error: "Acao invalida." }, { status: 400 });
@@ -202,10 +216,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!result.response.ok && result.response.status !== 204) {
-    return NextResponse.json(
-      { error: "spotify_error" },
-      { status: result.response.status }
-    );
+    return playerFailure(result,result.response.status);
   }
 
   const response = NextResponse.json({ ok: true });
