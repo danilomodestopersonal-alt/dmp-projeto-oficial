@@ -1,3 +1,4 @@
+import {uniqueSessions} from "@/components/desktop/modalities";
 import { isAuthorized } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
@@ -19,12 +20,26 @@ export async function GET(request: NextRequest) {
       { status: 401 }
     );
   }
+  const month=request.nextUrl?.searchParams.get("homeMonth");
+  if(month!=null&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    return NextResponse.json({ok:false},{status:400});
   try {
     const result = await pool.query(
       "SELECT payload, updated_at FROM dmp_data WHERE id = $1",
       [DATA_ID]
     );
 
+    if(month){
+      const data:PerformanceData|undefined=result.rows[0]?.payload;
+      if(result.rows.length&&(!data||!Array.isArray(data.activities)||
+        data.activities.some(a=>!a||typeof a.id!=="string"||!a.id||typeof a.date!=="string"||!/^\d{4}-\d{2}-\d{2}/.test(a.date))||
+        (data.gears!=null&&!Array.isArray(data.gears))))
+        return NextResponse.json({ok:false},{status:503});
+      // Use the same global duplicate resolution as the full history before selecting a month.
+      const activities=uniqueSessions(data?.activities??[]).filter(a=>a.date.slice(0,7)===month);
+      return NextResponse.json({ok:true,homeMonth:month,data:{activities,gears:data?.gears??[]}},
+        {headers:{"Cache-Control":"private, no-store"}});
+    }
     if (result.rows.length === 0) {
       return NextResponse.json({
         ok: true,

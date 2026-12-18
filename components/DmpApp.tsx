@@ -313,6 +313,8 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const homeKidsReadSequence=useRef(0);
   function acceptHomeKidsData(data:KidsData){homeKidsReadSequence.current++;setHomeKidsCardData(data);}
   const [showMobileActions,setShowMobileActions]=useState(false);
+  const [trainingStatus,setTrainingStatus]=useState<"loading"|"ready"|"error">("loading");
+  const [trainingRetry,setTrainingRetry]=useState(0);
   const [todayPerformanceActivities,setTodayPerformanceActivities]=useState<PerformanceActivity[]>([]);
   const [homeGears,setHomeGears]=useState<PerformanceGear[]>([]);
   const [boundary54,setBoundary54]=useState(0);
@@ -736,30 +738,32 @@ useEffect(()=>{
   if(view!=="today")return;
   let cancelled=false;
 
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),15000);
+  const day=today();
+  const month=day.slice(0,7);
+  setTrainingStatus("loading");
   const loadHomePerformance=async()=>{
     try{
-      const response=await fetch("/api/performance",{cache:"no-store"});
+      const response=await fetch("/api/performance?homeMonth="+month,{cache:"no-store",signal:controller.signal});
+      if(!response.ok)throw Error();
       const result=await response.json();
-      const activities:PerformanceActivity[]=result?.data?.activities||[];
-
-      if(!cancelled){
-        const sessions57=uniqueSessions(activities);
-        setHomePerformanceActivities(sessions57);
-        setHomeGears(Array.isArray(result?.data?.gears)?result.data.gears:[]);
-        setTodayPerformanceActivities(
-          sessions57
-            .filter(activity=>activity.date===today())
-            .sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))
-        );
-      }
+      const activities:PerformanceActivity[]=result?.data?.activities;
+      if(result?.ok===false||(result?.homeMonth!=null&&result.homeMonth!==month)||
+         !Array.isArray(activities)||activities.some(a=>!a||typeof a.id!=="string"||typeof a.date!=="string"))throw Error();
+      if(cancelled)return;
+      const rows=uniqueSessions(activities);
+      setHomePerformanceActivities(rows);
+      setHomeGears(Array.isArray(result?.data?.gears)?result.data.gears:[]);
+      setTodayPerformanceActivities(rows.filter(a=>a.date===day).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")));
+      setTrainingStatus("ready");
     }catch{
-      if(!cancelled){setTodayPerformanceActivities([]);setHomePerformanceActivities([]);setHomeGears([]);}
-    }
+      if(!cancelled)setTrainingStatus("error");
+    }finally{window.clearTimeout(timeout);}
   };
-
   void loadHomePerformance();
-  return()=>{cancelled=true;};
-},[view]);
+  return()=>{cancelled=true;window.clearTimeout(timeout);controller.abort();};
+},[view,trainingRetry]);
 
 useEffect(()=>{
   if(view==="student"){
@@ -1752,7 +1756,7 @@ fetch("/api/google/status")
               <MiniDate58 date={homeDate}/><strong>{formatWeekday(todayKey)}<small>{homeDate.getFullYear()}</small></strong>
             </h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
             <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
-              <div data-home-size-key="highlights"><TodayHighlights wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
+              <div data-home-size-key="highlights"><TodayHighlights trainingStatus={trainingStatus} retryTraining={()=>setTrainingRetry(n=>n+1)} wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
               <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               {!wideWorkspace&&<div id="month-home57" className="today-highlight-grid todoist-home-grid"/>}
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
@@ -2431,11 +2435,26 @@ function SettingsCenter({logout,onTrustRevoked}:{logout:()=>void;onTrustRevoked:
   const [savingProfile,setSavingProfile]=useState(false);
   useEffect(()=>{
     fetch("/api/settings/profile",{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d?.data){const saved=String(d.data.studentSummaryMessage||"");const legacy=/\{frequencia\}|\{evolucao\}/.test(saved);setProfile(current=>({...current,...d.data,studentSummaryMessage:legacy?DEFAULT_STUDENT_SUMMARY_MESSAGE:(saved||current.studentSummaryMessage)}));}}).catch(()=>{});
-    Promise.allSettled([fetch("/api/data",{cache:"no-store"}),fetch("/api/backup",{cache:"no-store"}),fetch("/api/google/status",{cache:"no-store"}),fetch("/api/strava/status",{cache:"no-store"}),fetch("/api/spotify/player",{cache:"no-store"})]).then(async results=>{
-      const json=await Promise.all(results.map(async r=>r.status==="fulfilled"?r.value.json().catch(()=>null):null));
-      const [data,backup,google,strava,spotify]=json;
-      setHealth({database:data?.ok?"Online":"Indisponível",updatedAt:data?.updatedAt||"",backup:backup?.ok?(backup.backups?.[0]?.createdAt?`Último: ${new Date(backup.backups[0].createdAt).toLocaleString("pt-BR")}`:"Pronto"):"Indisponível",google:google?.connected?"Conectado":google?.configured?"Desconectado":"Não configurado",strava:strava?.connected?"Conectado":strava?.configured?"Desconectado":"Não configurado",spotify:spotify?.connected?"Conectado":spotify?.connected===false?"Desconectado":"Indisponível"});
+    let active=true;
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),16000);
+    const read=async(path:string)=>{
+      try{
+        const res=await fetch(path,{cache:"no-store",signal:controller.signal});
+        if(!res.ok)return null;
+        return await res.json();
+      }catch{return null;}
+    };
+    const status=(v:{connected?:boolean;configured?:boolean;ok?:boolean}|null)=>
+      !v||v.ok===false||typeof v.connected!=="boolean"?"Indisponível":v.connected?"Conectado":v.configured===false?"Não configurado":"Desconectado";
+    void Promise.all(["/api/settings/health","/api/google/status","/api/strava/status","/api/spotify/player"].map(read)).then(([info,google,strava,spotify])=>{
+      window.clearTimeout(timeout);
+      if(!active)return;
+      setHealth({database:info?.database?"Online":"Indisponível",updatedAt:info?.updatedAt||"",
+        backup:info?.backup?(info.latestBackup?"Último: "+new Date(info.latestBackup).toLocaleString("pt-BR"):"Sem registro"):"Indisponível",
+        google:status(google),strava:status(strava),spotify:status(spotify)});
     });
+    return()=>{active=false;window.clearTimeout(timeout);controller.abort();};
   },[]);
   async function saveProfile(next=profile){setSavingProfile(true);try{const r=await fetch("/api/settings/profile",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});if(!r.ok)throw new Error();setProfile(next);alert("Configuração de comunicação salva.");}catch{alert("Não foi possível salvar a configuração.");}finally{setSavingProfile(false);}}
   function chooseImage(files:FileList|null){const file=files?.[0];if(!file)return;if(file.size>2_000_000){alert("Use uma imagem de até 2 MB.");return;}const reader=new FileReader();reader.onload=()=>setProfile(current=>({...current,birthdayImage:String(reader.result||"")}));reader.readAsDataURL(file);}
@@ -2769,7 +2788,7 @@ function GlobalSearch({value,onChange,students,events,onStudent,onAgenda,onKidsS
   const eventHits=events.filter(event=>normalizeName(`${event.summary} ${event.description||""} ${event.location||""}`).includes(q)).slice(0,5);
   return <div className="global-search global-search-open"><span>⌕</span><input autoFocus value={value} onChange={e=>onChange(e.target.value)} placeholder="Buscar Personal, Kids, treino, avaliação, financeiro..."/><div className="global-search-results">{studentHits.map(hit=><button key={`${hit.student.id}-${hit.label}`} onClick={()=>{onChange("");onStudent(hit.student.id)}}><b>{hit.student.name}</b><small>{hit.label} · {hit.detail}</small></button>)}{kidsHits.map(student=><button key={`kids-${student.id}`} onClick={()=>{onChange("");onKidsStudent(student.id)}}><b>{student.name}</b><small>Kids · Abrir ficha da criança</small></button>)}{financeHits.map(item=>{const st=students.find(s=>normalizeName(s.name)===normalizeName(item.studentName));return <button key={`fin-${item.id}`} onClick={()=>{onChange("");if(st)onStudent(st.id)}}><b>{item.studentName}</b><small>Financeiro · {item.competence} · {formatStudentMoney(item.expectedAmount)}</small></button>})}{eventHits.map(event=><button key={`ev-${event.id}`} onClick={()=>{onChange("");onAgenda(calendarEventDate(event))}}><b>{event.summary}</b><small>Agenda · {formatDate(calendarEventDate(event))}</small></button>)}{!studentHits.length&&!kidsHits.length&&!financeHits.length&&!eventHits.length?<p>Nenhum resultado encontrado.</p>:null}</div></div>;
 }
-function TodayHighlights({wide=false,gears=[],events,monthEvents,monthKidsCount,monthKidsRows,notes,students,sessions,performanceActivities,monthPerformanceActivities,onAgenda,onStudent,onKids,onKidsModule,onHistory,onAssessments,onPerformance,onOpenPerformanceActivity,onNotes,onOpenNote,onCompleteNote}:{wide?:boolean;events:CalendarEvent[];monthEvents:CalendarEvent[];monthKidsCount:number|null;monthKidsRows?:CalendarEvent[];notes:DmpNote[];students:Student[];sessions:{student:Student;session:Session}[];performanceActivities:PerformanceActivity[];monthPerformanceActivities:PerformanceActivity[];gears?:PerformanceGear[];onAgenda:(date:string)=>void;onStudent:(id:string,tab?:StudentTab)=>void;onKids:(event:CalendarEvent)=>void;onKidsModule:()=>void;onHistory:()=>void;onAssessments:()=>void;onPerformance:()=>void;onOpenPerformanceActivity:(activity:PerformanceActivity)=>void;onNotes:()=>void;onOpenNote:(note:DmpNote)=>void;onCompleteNote:(note:DmpNote)=>void}){
+function TodayHighlights({trainingStatus="ready",retryTraining,wide=false,gears=[],events,monthEvents,monthKidsCount,monthKidsRows,notes,students,sessions,performanceActivities,monthPerformanceActivities,onAgenda,onStudent,onKids,onKidsModule,onHistory,onAssessments,onPerformance,onOpenPerformanceActivity,onNotes,onOpenNote,onCompleteNote}:{trainingStatus?:"loading"|"ready"|"error";retryTraining?:()=>void;wide?:boolean;events:CalendarEvent[];monthEvents:CalendarEvent[];monthKidsCount:number|null;monthKidsRows?:CalendarEvent[];notes:DmpNote[];students:Student[];sessions:{student:Student;session:Session}[];performanceActivities:PerformanceActivity[];monthPerformanceActivities:PerformanceActivity[];gears?:PerformanceGear[];onAgenda:(date:string)=>void;onStudent:(id:string,tab?:StudentTab)=>void;onKids:(event:CalendarEvent)=>void;onKidsModule:()=>void;onHistory:()=>void;onAssessments:()=>void;onPerformance:()=>void;onOpenPerformanceActivity:(activity:PerformanceActivity)=>void;onNotes:()=>void;onOpenNote:(note:DmpNote)=>void;onCompleteNote:(note:DmpNote)=>void}){
   const [showSummary,setShowSummary]=useState(false);
   const [showMonthClosing,setShowMonthClosing]=useState(false);
   const [desktop,setDesktop]=useState(false);
@@ -2783,7 +2802,9 @@ function TodayHighlights({wide=false,gears=[],events,monthEvents,monthKidsCount,
   useEffect(()=>{
     if(wide){setShowMonthClosing(false);setShowSummary(false);setSelectedMetric(null);}
   },[wide]);
-  const workouts=wide?dayWorkouts(performanceActivities,gears):[];
+  const trainingReady=trainingStatus==="ready";
+  const trainingMessage=trainingStatus==="error"?"Treinos indisponíveis":"Carregando…";
+  const workouts=wide&&trainingReady?dayWorkouts(performanceActivities,gears):[];
   const isDay=selectedMetric?["programmed","attended","absent","remaining","workouts"].includes(selectedMetric):showSummary;
   const expanded=selectedMetric||showMonthClosing||showSummary;
   const closeDetails=()=>{
@@ -2867,7 +2888,7 @@ function TodayHighlights({wide=false,gears=[],events,monthEvents,monthKidsCount,
   const monthAttended=monthSessionRows.length;
 const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(item=>item.date.slice(0,7)===monthKey).map(assessment=>({student,assessment}))).sort((a,b)=>b.assessment.date.localeCompare(a.assessment.date));
   const monthAssessments=monthAssessmentRows.length;
-  const monthPerformance=monthPerformanceActivities.filter(item=>item.date.slice(0,7)===monthKey);
+  const monthPerformance=trainingReady?monthPerformanceActivities.filter(item=>item.date.slice(0,7)===monthKey):[];
   const monthKids=monthKidsCount??monthEvents.filter(event=>Boolean(kidsCalendarRequest(event))).length;
   const rows=monthPerformance;
   const {cards:[outdoor,,indoor]}=monthlyCards(rows,gears);
@@ -3003,7 +3024,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
           <button type="button" key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}>
             <b>{workoutLabel(activity,name)}</b><span>{activity.title}</span><strong>{details}</strong><span aria-hidden="true">›</span>
           </button>
-        ):<p>Nenhum treino registrado hoje.</p>}
+        ):<p>{trainingReady?"Nenhum treino registrado hoje.":trainingMessage}</p>}
         <button type="button" className="secondary" onClick={onPerformance}>Abrir Performance</button>
       </div>}
       {selectedMetric==="programmed"?renderPeople("Alunos programados",[...programmedStudents.values()],"Nenhum aluno programado.","programmed"):null}
@@ -3013,7 +3034,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
       {selectedMetric==="sessions"?<div className="month-closing-detail-list">{monthSessionRows.map(({student,session})=><button key={student.id+session.id} onClick={()=>onStudent(student.id)}><span>{formatDate(session.date)} · {session.workoutName||"Atendimento"}</span><strong>{student.name}</strong></button>)}{!monthSessionRows.length?<p>Nenhum atendimento neste mês.</p>:null}</div>:null}
       {selectedMetric==="assessments"?<div className="month-closing-detail-list">{monthAssessmentRows.map(({student,assessment})=><button key={student.id+assessment.id} onClick={()=>onStudent(student.id,"assessments")}><span>{formatDate(assessment.date)}</span><strong>{student.name}</strong></button>)}{!monthAssessmentRows.length?<p>Nenhuma avaliação neste mês.</p>:null}</div>:null}
       {selectedMetric==="kids"?<div className="month-closing-detail-list">{(monthKidsRows??monthEvents.filter(event=>Boolean(kidsCalendarRequest(event)))).map(event=><button key={event.id} onClick={()=>kidsCalendarRequest(event)?onKids(event):onKidsModule()}><span>{formatDate(event.start.slice(0,10))} · {formatCalendarTime(event)}</span><strong>{event.summary}</strong></button>)}{monthKids===0?<p>Nenhuma aula Kids neste mês.</p>:null}</div>:null}
-      {["cycling","strength","spinning"].includes(selectedMetric)?<div className="month-closing-detail-list">{(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthSpinning).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}{selectedMetric==="cycling"?` · ${(activity.distanceKm||0).toLocaleString("pt-BR",{maximumFractionDigits:1})} km`:""}</span><strong>{workoutLabel(activity,activity.title||activityTodayLine(activity))}</strong></button>)}{!(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthSpinning).length?<p>Nenhum registro neste mês.</p>:null}{selectedMetric==="cycling"?<p>Total: {outdoor.detail}</p>:selectedMetric==="spinning"?<p>{indoor.detail}</p>:null}</div>:null}
+      {["cycling","strength","spinning"].includes(selectedMetric)&&!trainingReady?<p>{trainingMessage}</p>:["cycling","strength","spinning"].includes(selectedMetric)?<div className="month-closing-detail-list">{(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthSpinning).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}{selectedMetric==="cycling"?` · ${(activity.distanceKm||0).toLocaleString("pt-BR",{maximumFractionDigits:1})} km`:""}</span><strong>{workoutLabel(activity,activity.title||activityTodayLine(activity))}</strong></button>)}{!(selectedMetric==="cycling"?monthCycling:selectedMetric==="strength"?monthStrength:monthSpinning).length?<p>Nenhum registro neste mês.</p>:null}{selectedMetric==="cycling"?<p>Total: {outdoor.detail}</p>:selectedMetric==="spinning"?<p>{indoor.detail}</p>:null}</div>:null}
     </section>:null}
 
     {showMonthClosing?
@@ -3042,19 +3063,19 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <button className="secondary compact-action" onClick={onKidsModule}>Abrir Aulas Kids</button>
           </article>
           <article>
-            <header><strong>Ciclismo</strong><b>{monthCycling.length}</b></header>
-            <p className="muted">{outdoor.detail}</p>
+            <header><strong>Ciclismo</strong><b>{trainingReady?monthCycling.length:"—"}</b></header>
+            <p className="muted">{trainingReady?outdoor.detail:trainingMessage}</p>
             <div className="month-closing-detail-list">{monthCycling.slice(0,5).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}</span><strong>{activity.title}</strong></button>)}</div>
             <button className="secondary compact-action" onClick={onPerformance}>Abrir Performance</button>
           </article>
           <article>
-            <header><strong>Musculação</strong><b>{monthStrength.length}</b></header>
+            <header><strong>Musculação</strong><b>{trainingReady?monthStrength.length:"—"}</b></header>
             <div className="month-closing-detail-list">{monthStrength.slice(0,5).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}</span><strong>{activity.title}</strong></button>)}</div>
             <button className="secondary compact-action" onClick={onPerformance}>Abrir Performance</button>
           </article>
           <article>
-            <header><strong><Velocity57/> Spinning</strong><b>{monthSpinning.length}</b></header>
-            <p className="muted">{indoor.detail}</p>
+            <header><strong><Velocity57/> Spinning</strong><b>{trainingReady?monthSpinning.length:"—"}</b></header>
+            <p className="muted">{trainingReady?indoor.detail:trainingMessage}</p>
             <div className="month-closing-detail-list">{monthSpinning.slice(0,5).map(activity=><button key={activity.id} onClick={()=>onOpenPerformanceActivity(activity)}><span>{formatDate(activity.date)}</span><strong>{activity.title}</strong></button>)}</div>
             <button className="secondary compact-action" onClick={onPerformance}>Abrir Performance</button>
           </article>
@@ -3094,11 +3115,11 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
             <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
             <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
-            <small {...metricAction("strength")}><b>{monthStrength.length}</b><span className="home-metric-label">musculação</span></small>
+            <small {...metricAction("strength")}><b>{trainingReady?monthStrength.length:"—"}</b><span className="home-metric-label">musculação</span></small>
             {([["cycling",outdoor],["spinning",indoor]] as const).map(([id,card])=>
               <small key={id} {...metricAction(id)} data-sport57={id}>
-                <b>{card.count}</b><span className="home-metric-label">{id==="spinning"?<Velocity57/>:"🚴"} {card.title}
-                <span className="home-metric-distance"><b>{card.detail.replace(" no total","")}</b></span></span>
+                <b>{trainingReady?card.count:"—"}</b><span className="home-metric-label">{id==="spinning"?<Velocity57/>:"🚴"} {card.title}
+                <span className="home-metric-distance"><b>{trainingReady?card.detail.replace(" no total",""):"—"}</b></span></span>
               </small>)}
           </span>
         </div>
@@ -3126,9 +3147,9 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">ausências</span></small>
             <small {...metricAction("remaining")}><b>{remaining.length}</b><span className="home-metric-label">ainda faltam</span></small>
             {wide&&<small {...metricAction("workouts")}>
-              <b>{workouts.length}</b><span className="home-metric-label">Meus treinos</span>
+              <b>{trainingReady?workouts.length:"—"}</b><span className="home-metric-label">Meus treinos</span>
               <span className="lines54">
-                {!workouts.length&&<span>Nenhum treino</span>}
+                {!workouts.length&&<span>{trainingReady?"Nenhum treino":trainingMessage}</span>}
                 {workouts.slice(0,2).map(({activity,summary})=><span key={activity.id} title={summary}>{workoutLabel(activity,summary)}</span>)}
                 {workouts.length>2&&<span>+{workouts.length-2} {workouts.length===3?"treino":"treinos"}</span>}
               </span>
@@ -3177,6 +3198,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
       </section>
 
 
+      {trainingStatus==="error"&&<div role="status" style={{gridColumn:"1 / -1"}}><button type="button" className="secondary compact-action" onClick={retryTraining}>Tentar carregar treinos</button></div>}
       {isDay?inlineDetails:null}
       {wide?closing:monthTarget?createPortal(closing,monthTarget):null}
       {!wide&&<button
@@ -3185,7 +3207,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
       >
         <div>
           <strong>Treino do dia</strong>
-          {performanceActivities.length?
+          {trainingReady&&performanceActivities.length?
             <span className="performance-today-list">
               {performanceActivities.map(activity=>
                 <span className="performance-today-row" key={activity.id} role="button" tabIndex={0} onClick={event=>{event.stopPropagation();onOpenPerformanceActivity(activity);}} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();onOpenPerformanceActivity(activity);}}}>
@@ -3193,7 +3215,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                 </span>
               )}
             </span>
-          :<span className="empty-training64">Nenhum treino pessoal registrado hoje.</span>}
+          :<span className="empty-training64">{trainingReady?"Nenhum treino pessoal registrado hoje.":trainingMessage}</span>}
         </div>
       </button>}
 

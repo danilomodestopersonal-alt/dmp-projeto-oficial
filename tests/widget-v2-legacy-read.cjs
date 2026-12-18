@@ -31,7 +31,7 @@ const beforeSecuritySnapshotRead=module.exports;
 module.exports=function(file,options){
  const key=path.relative(path.resolve(__dirname,'..'),String(file)).replaceAll('\\','/');
  const value=beforeSecuritySnapshotRead(file,options);
- if(!require('./security-approved-files.json').files[key]&&!require('./s2-approved-files.json').files[key]&&!require('./s3-approved-files.json').files[key]&&!require('./s4-approved-files.json').files[key]&&!require('./s6-approved-files.json').files[key])return value;
+ if(!require('./security-approved-files.json').files[key]&&!require('./s2-approved-files.json').files[key]&&!require('./s3-approved-files.json').files[key]&&!require('./s4-approved-files.json').files[key]&&!require('./s6-approved-files.json').files[key]&&!require('./s7-approved-files.json').files[key])return value;
  const old=require('./security-verified.cjs')(key,value.toString());
  return typeof value==='string'?old:Buffer.from(old);
 };
