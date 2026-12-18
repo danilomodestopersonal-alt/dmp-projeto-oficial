@@ -1,173 +1,48 @@
 import {hashPassword,verifyPassword} from "@/lib/password";
 import {NextRequest,NextResponse} from "next/server";
 import {pool} from "@/lib/db";
-import {isAuthorized} from "@/lib/auth";
-
+import {isAuthorized,isValidSessionToken,ensureSessionTable,createSession,sessionCookieOptions} from "@/lib/auth";
+import {reserveAuthAttempt} from "@/lib/auth-attempts";
+import type {PoolClient} from "pg";
 export const runtime="nodejs";
-
 const DATA_ID="access_v1";
-type AccessData={
-  email:string;
-  passwordHash:string;
-};
-
-async function readAccess():Promise<AccessData|null>{
-  try{
-    const result=await pool.query(
-      "SELECT payload FROM dmp_data WHERE id = $1",
-      [DATA_ID]
-    );
-
-    const payload=result.rows[0]?.payload;
-
-    if(payload?.email&&payload?.passwordHash){
-      return{
-        email:String(payload.email).toLowerCase(),
-        passwordHash:String(payload.passwordHash)
-      };
-    }
-  }catch(error){
-    console.error("Erro ao ler acesso:",error);
-    throw error;
-  }
-
-  return null;
-}
-
+const reply=(message:string,status:number,headers:Record<string,string>={})=>NextResponse.json({message},{status,headers:{"Cache-Control":"no-store",...headers}});
 export async function GET(request:NextRequest){
-  if(!(await isAuthorized(request))){
-    return NextResponse.json(
-      {message:"Sessão inválida."},
-      {status:401}
-    );
-  }
-
-  const access=await readAccess();
-
-  if(!access){
-    return NextResponse.json(
-      {message:"Acesso não configurado."},
-      {status:409}
-    );
-  }
-
-  return NextResponse.json({
-    email:access.email
-  });
+  if(!await isAuthorized(request))return reply("Sessão inválida.",401);
+  const row=(await pool.query("SELECT payload FROM dmp_data WHERE id=$1",[DATA_ID])).rows[0]?.payload;
+  if(!row?.email||!row?.passwordHash)return reply("Acesso não configurado.",409);
+  return NextResponse.json({email:String(row.email).toLowerCase()},{headers:{"Cache-Control":"no-store"}});
 }
-
 export async function PUT(request:NextRequest){
+  let db:PoolClient|undefined;
   try{
-    if(!(await isAuthorized(request))){
-      return NextResponse.json(
-        {
-          message:
-            "Sessão inválida. Entre novamente no DMP."
-        },
-        {status:401}
-      );
+    if(!await isAuthorized(request))return reply("Sessão inválida. Entre novamente no DMP.",401);
+    const body=await request.json().catch(()=>null);
+    if(!body||typeof body.email!=="string"||typeof body.currentPassword!=="string"||typeof body.newPassword!=="string")return reply("Dados de acesso inválidos.",400);
+    const email=body.email.trim().toLowerCase(),currentPassword=body.currentPassword,newPassword=body.newPassword;
+    if(!email||email.length>320||!currentPassword||Buffer.byteLength(currentPassword,"utf8")>4096||newPassword.length<12||Buffer.byteLength(newPassword,"utf8")>4096)return reply("Informe o login, a senha atual e uma nova senha de pelo menos 12 caracteres.",400);
+    if(!await reserveAuthAttempt("change-access"))return reply("Aguarde um minuto antes de tentar novamente.",429,{"Retry-After":"60"});
+    await ensureSessionTable();
+    db=await pool.connect();
+    await db.query("BEGIN");
+    // Serializes credential changes with new login sessions. Recheck the
+    // current session after locking, since another request may have revoked it.
+    const row=(await db.query("SELECT payload FROM dmp_data WHERE id=$1 FOR UPDATE",[DATA_ID])).rows[0]?.payload;
+    if(!await isValidSessionToken(request.cookies.get("dmp_session")?.value,db)){
+      await db.query("ROLLBACK");return reply("Sessão inválida.",401);
     }
-
-    const body=await request.json();
-
-    const email=
-      String(body.email||"")
-        .trim()
-        .toLowerCase();
-
-    const currentPassword=
-      String(body.currentPassword||"");
-
-    const newPassword=
-      String(body.newPassword||"");
-
-    if(!email){
-      return NextResponse.json(
-        {message:"Informe o login / e-mail."},
-        {status:400}
-      );
+    if(!row?.passwordHash||!await verifyPassword(currentPassword,row.passwordHash)){
+      await db.query("ROLLBACK");return reply("Senha atual inválida.",401);
     }
-
-    if(!currentPassword){
-      return NextResponse.json(
-        {message:"Informe a senha atual."},
-        {status:400}
-      );
-    }
-
-    if(!newPassword){
-      return NextResponse.json(
-        {message:"Defina uma nova senha."},
-        {status:400}
-      );
-    }
-
-    if(newPassword.length<8){
-      return NextResponse.json(
-        {
-          message:
-            "A nova senha deve ter pelo menos 8 caracteres."
-        },
-        {status:400}
-      );
-    }
-
-    const current=await readAccess();
-
-    if(!current){
-      return NextResponse.json(
-        {message:"Acesso não configurado."},
-        {status:409}
-      );
-    }
-
-    if(
-      !verifyPassword(
-        currentPassword,
-        current.passwordHash
-      )
-    ){
-      return NextResponse.json(
-        {message:"Senha atual inválida."},
-        {status:401}
-      );
-    }
-
-    const payload={
-      email,
-      passwordHash:hashPassword(newPassword)
-    };
-
-    await pool.query(
-      `
-        INSERT INTO dmp_data
-          (id,payload,updated_at)
-        VALUES
-          ($1,$2,NOW())
-        ON CONFLICT(id)
-        DO UPDATE SET
-          payload=EXCLUDED.payload,
-          updated_at=NOW()
-      `,
-      [DATA_ID,JSON.stringify(payload)]
-    );
-
-    return NextResponse.json({
-      ok:true,
-      email
-    });
-  }catch(error){
-    console.error(
-      "Erro ao atualizar acesso:",
-      error
-    );
-
-    return NextResponse.json(
-      {
-        message:
-          "Não foi possível atualizar o acesso."
-      },
-      {status:500}
-    );
-  }
+    await db.query("UPDATE dmp_data SET payload=payload||$2::jsonb,updated_at=NOW() WHERE id=$1",[DATA_ID,JSON.stringify({email,passwordHash:await hashPassword(newPassword)})]);
+    await db.query("DELETE FROM dmp_sessions");
+    const token=await createSession(db);
+    await db.query("COMMIT");
+    const response=NextResponse.json({ok:true,email},{headers:{"Cache-Control":"no-store"}});
+    response.cookies.set("dmp_session",token,sessionCookieOptions);
+    return response;
+  }catch{
+    if(db)await db.query("ROLLBACK").catch(()=>{});
+    return reply("Não foi possível atualizar o acesso.",503);
+  }finally{db?.release();}
 }

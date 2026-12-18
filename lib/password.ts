@@ -1,80 +1,30 @@
-import {
-  createHash,
-  randomBytes,
-  scryptSync,
-  timingSafeEqual
-} from "node:crypto";
+import {createHash,randomBytes,scrypt,timingSafeEqual} from "node:crypto";
 
-const SCRYPT_PREFIX = "scrypt";
-const KEY_LENGTH = 64;
-
-export function legacyPasswordHash(value: string) {
-  return createHash("sha256")
-    .update(value, "utf8")
-    .digest("hex");
+// Keep the existing format and parameters until a rollback-compatible
+// versioned migration is approved. Strict decoding prevents empty/truncated hashes.
+const KEY_LENGTH=64;
+const SCRYPT=/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/i;
+const LEGACY=/^[a-f0-9]{64}$/i;
+function derive(value:string,salt:Buffer):Promise<Buffer>{
+  return new Promise((resolve,reject)=>scrypt(value,salt,KEY_LENGTH,{N:16384,r:8,p:1,maxmem:32*1024*1024},(error,key)=>error?reject(error):resolve(key)));
 }
-
-export function hashPassword(value: string) {
-  const salt = randomBytes(16);
-  const derived = scryptSync(value, salt, KEY_LENGTH);
-
-  return [
-    SCRYPT_PREFIX,
-    salt.toString("hex"),
-    derived.toString("hex")
-  ].join("$");
+export function legacyPasswordHash(value:string){
+  return createHash("sha256").update(value,"utf8").digest("hex");
 }
-
-export function verifyPassword(
-  value: string,
-  storedHash: string
-) {
-  if (/^[a-f0-9]{64}$/i.test(storedHash)) {
-    const expected = Buffer.from(
-      storedHash.toLowerCase(),
-      "hex"
-    );
-
-    const actual = Buffer.from(
-      legacyPasswordHash(value),
-      "hex"
-    );
-
-    return (
-      expected.length === actual.length &&
-      timingSafeEqual(expected, actual)
-    );
+export async function hashPassword(value:string){
+  const salt=randomBytes(16);
+  const key=await derive(value,salt);
+  return "scrypt$"+salt.toString("hex")+"$"+key.toString("hex");
+}
+export async function verifyPassword(value:string,storedHash:string){
+  if(typeof value!=="string"||Buffer.byteLength(value,"utf8")>4096||typeof storedHash!=="string")return false;
+  if(LEGACY.test(storedHash)){
+    return timingSafeEqual(Buffer.from(storedHash,"hex"),Buffer.from(legacyPasswordHash(value),"hex"));
   }
-
-  const parts = storedHash.split("$");
-
-  if(
-    parts.length !== 3 ||
-    parts[0] !== SCRYPT_PREFIX
-  ){
-    return false;
-  }
-
-  try {
-    const salt = Buffer.from(parts[1], "hex");
-    const expected = Buffer.from(parts[2], "hex");
-    const actual = scryptSync(
-      value,
-      salt,
-      expected.length
-    );
-
-    return (
-      expected.length === actual.length &&
-      timingSafeEqual(expected, actual)
-    );
-  } catch {
-    return false;
-  }
+  if(!SCRYPT.test(storedHash)||!storedHash.startsWith("scrypt$"))return false;
+  try{
+    const [,salt,expected]=storedHash.split("$");
+    return timingSafeEqual(await derive(value,Buffer.from(salt,"hex")),Buffer.from(expected,"hex"));
+  }catch{return false;}
 }
-
-export function needsPasswordUpgrade(
-  storedHash: string
-) {
-  return /^[a-f0-9]{64}$/i.test(storedHash);
-}
+export function needsPasswordUpgrade(storedHash:string){return LEGACY.test(storedHash);}

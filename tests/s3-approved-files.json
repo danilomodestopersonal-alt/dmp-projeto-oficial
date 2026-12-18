@@ -1,0 +1,37 @@
+{
+  "base": "995fb92fbeb85c8c9b9cae4ce2944125af942bf2",
+  "files": {
+    "app/api/auth/login/route.ts": {
+      "before": "d4cfec4d17ccf48c0830a39713e94cb72204835c60ca0bd19a019de0fe326216",
+      "after": "b7b01c7b52415413c226bb8505050e4f2d5797146ece5f86818669c173799b5b"
+    },
+    "app/api/auth/logout/route.ts": {
+      "before": "de8689dd2649b2dc33816c7c779d4e3be0c302af8ec96713ec1dab16ceebe12c",
+      "after": "c141f7aad87c2535e915672200eaf6946aed492df3d05f4f8b7e9d18e4fc5916"
+    },
+    "app/api/settings/access/route.ts": {
+      "before": "142d15607ce31828b7b949f7614ce7a35d556358dd59a08a58e4a95108e00717",
+      "after": "ea310d848e42c8772dc35ea24c552803db11becb6c9700ab136f7c86828fac88"
+    },
+    "components/DmpApp.tsx": {
+      "before": "46f6752856daa1b9d0e5b47da74ea5a724194fe01cc80e9145befb9e0c85c072",
+      "after": "be2986fc09e881bc6cc41047d2f7f5ec7ce914cb415069f2823714e2917dff73"
+    },
+    "lib/auth.ts": {
+      "before": "615fb0fe1f00c3f709b86ebb89a8366926f5df5cb4498eb983b6d0c52d5ea8b2",
+      "after": "01b1e60b5181a01d611df0632d6cd305ee92f6c53e04a4dfb82f686b8d4a0482"
+    },
+    "lib/password.ts": {
+      "before": "9b5ca20a893d4523127cbecd04db26d842844e648d289293310408f55a02e610",
+      "after": "80a065368ba7a2ef9e6c86f6b5b6de5cb0c97286ba491187dca91573dd2b2607"
+    },
+    "next.config.ts": {
+      "before": "4b6b667431118b677b7c296fc928c77efd5714cf479861049bcf98b9ede6e5d5",
+      "after": "fc858cd7f334470038799afbeda50214093d3e88c2f1211e9b2c21654622129d"
+    },
+    "lib/auth-attempts.ts": {
+      "before": null,
+      "after": "6c8c31d7ba540e03e6300c7b050d96c3905547e3ad71b460691fadfd44072e0e"
+    }
+  }
+}
