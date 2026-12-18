@@ -138,8 +138,11 @@ function reportRequestHistory(value:unknown):ReportRequest[]{
   });
 }
 function parseState(raw:unknown):MpState{
-  if(!raw||typeof raw!=="object")return emptyState();
+  const record=(v:unknown)=>Boolean(v&&typeof v==="object"&&!Array.isArray(v));
+  if(!record(raw))throw new Error("Estado Mercado Pago indisponível.");
   const value=raw as Partial<MpState>;
+  if(value.version!==1||!record(value.rules)||!record(value.decisions)||!record(value.tasks))
+    throw new Error("Estado Mercado Pago inválido.");
   return {
     version:1,
     rules:value.rules&&typeof value.rules==="object"?value.rules:{},
@@ -153,13 +156,8 @@ function parseState(raw:unknown):MpState{
   };
 }
 async function loadState():Promise<MpState>{
-  try{
-    const result=await pool.query("SELECT payload FROM dmp_data WHERE id = $1",[STATE_ID]);
-    return result.rows.length?parseState(result.rows[0].payload):emptyState();
-  }catch(error){
-    console.error("Erro ao ler estado Mercado Pago:",error);
-    return emptyState();
-  }
+  const result=await pool.query("SELECT payload FROM dmp_data WHERE id = $1",[STATE_ID]);
+  return result.rows.length?parseState(result.rows[0].payload):emptyState();
 }
 async function deleteLearnedRule(key:string){
   const client=await pool.connect();
@@ -180,10 +178,29 @@ async function deleteLearnedRule(key:string){
     throw error;
   }finally{client.release();}
 }
+// Transaction-scoped advisory lock: shared by all app instances, without holding
+// finance row locks during provider requests. A crashed connection releases it.
+async function withReportLock<T>(work:()=>Promise<T>):Promise<T>{
+  const client=await pool.connect();
+  let discard=false;
+  try{
+    await client.query("BEGIN");
+    const lock=await client.query("SELECT pg_try_advisory_xact_lock($1,$2) AS acquired",[683125,65]);
+    if(lock.rows[0]?.acquired!==true)throw new MpUpstreamError(409,"sync_busy","Já existe uma sincronização em andamento. Aguarde a próxima leitura.");
+    const result=await work();
+    await client.query("COMMIT");
+    return result;
+  }catch(error){
+    try{await client.query("ROLLBACK");}catch{discard=true;}
+    throw error;
+  }finally{client.release(discard);}
+}
 async function saveReportTracking(source:MpState){
   const client=await pool.connect();
   try{
     await client.query("BEGIN");
+    // Establish a lockable row even on first use without replacing decisions.
+    await client.query("INSERT INTO dmp_data (id,payload,updated_at) VALUES ($1,$2,NOW()) ON CONFLICT (id) DO NOTHING",[STATE_ID,JSON.stringify(emptyState())]);
     const result=await client.query("SELECT payload FROM dmp_data WHERE id = $1 FOR UPDATE",[STATE_ID]);
     const current=result.rows.length?parseState(result.rows[0].payload):emptyState();
     current.tasks=source.tasks;
@@ -218,7 +235,7 @@ async function mpRequest(path:string,init:RequestInit={},allowMissing=false){
   headers.set("Authorization",`Bearer ${token()}`);
   if(init.body&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
   headers.set("Accept",headers.get("Accept")||"application/json");
-  const response=await fetch(`${MP_API}${path}`,{...init,headers,cache:"no-store"});
+  const response=await fetch(`${MP_API}${path}`,{...init,headers,cache:"no-store",signal:AbortSignal.timeout(20000)});
   const contentType=response.headers.get("content-type")||"";
   const text=await response.text();
   let data:unknown=text;
@@ -226,7 +243,7 @@ async function mpRequest(path:string,init:RequestInit={},allowMissing=false){
     try{data=JSON.parse(text);}catch{}
   }
   if(!response.ok){
-    if(allowMissing&&response.status!==401&&response.status!==403)return {ok:false,status:response.status,data};
+    if(allowMissing&&(response.status===404||(response.status===409&&init.method==="POST")))return {ok:false,status:response.status,data};
     const payload=data&&typeof data==="object"?data as Record<string,unknown>:{};
     const code=String(payload.error||payload.code||"mp_error");
     const message=response.status===401||response.status===403
@@ -292,18 +309,20 @@ async function ensureConfig(kind:ReportKind){
 }
 
 function asReports(data:unknown):MpReport[]{
-  if(Array.isArray(data))return data.filter(item=>item&&typeof item==="object") as MpReport[];
-  if(data&&typeof data==="object"){
+  let items:unknown=data;
+  if(data&&typeof data==="object"&&!Array.isArray(data)){
     const obj=data as Record<string,unknown>;
-    for(const key of ["results","reports","data"]){if(Array.isArray(obj[key]))return obj[key] as MpReport[];}
+    items=["results","reports","data"].map(key=>obj[key]).find(Array.isArray);
   }
-  return [];
+  if(!Array.isArray(items)||items.some(item=>!item||typeof item!=="object"||Array.isArray(item)))
+    throw new MpUpstreamError(502,"invalid_reports","Resposta de relatórios inválida. Tente novamente.");
+  return items as MpReport[];
 }
 function reportDate(report:MpReport){return String(report.generation_date||report.date_created||report.last_modified||report.end_date||report.begin_date||"");}
 function sortReports(items:MpReport[]){return items.slice().sort((a,b)=>reportDate(b).localeCompare(reportDate(a)));}
 async function listReports(kind:ReportKind){
-  const result=await mpRequest(`${reportBase(kind)}/list`,{method:"GET"},true);
-  return result.ok?sortReports(asReports(result.data)):[];
+  const result=await mpRequest(`${reportBase(kind)}/list`,{method:"GET"});
+  return sortReports(asReports(result.data));
 }
 async function taskReport(kind:ReportKind,taskId:string|undefined){
   if(!taskId)return null;
@@ -326,8 +345,8 @@ async function resolveFileName(kind:ReportKind,report:MpReport|undefined|null){
   if(id===undefined||id===null)return null;
   const found=await mpRequest(`${reportBase(kind)}/search?id=${encodeURIComponent(String(id))}`,{method:"GET"},true);
   if(!found.ok)return null;
-  const candidates=asReports(found.data);
-  if(!candidates.length&&found.data&&typeof found.data==="object")candidates.push(found.data as MpReport);
+  const single=found.data&&typeof found.data==="object"&&!Array.isArray(found.data)&&"file_name" in found.data;
+  const candidates=single?[found.data as MpReport]:asReports(found.data);
   const file=candidates.find(item=>item.file_name)?.file_name;
   return file?String(file):null;
 }
@@ -335,7 +354,7 @@ async function downloadCsv(kind:ReportKind,fileName:string){
   const headers=new Headers();
   headers.set("Authorization",`Bearer ${token()}`);
   headers.set("Accept","text/csv,application/octet-stream,*/*");
-  const response=await fetch(`${MP_API}${reportBase(kind)}/${encodeURIComponent(fileName)}`,{headers,cache:"no-store"});
+  const response=await fetch(`${MP_API}${reportBase(kind)}/${encodeURIComponent(fileName)}`,{headers,cache:"no-store",signal:AbortSignal.timeout(20000)});
   if(!response.ok){
     if(response.status===404)return null;
     if(response.status===401||response.status===403)throw new MpUpstreamError(response.status,"invalid_token","O Mercado Pago recusou a credencial de produção.");
@@ -772,11 +791,10 @@ function financeContext(data:FinanceData|null):FinanceContext{
   };
 }
 async function loadFinance():Promise<FinanceData|null>{
-  try{
-    const result=await pool.query("SELECT payload FROM dmp_data WHERE id = $1",[FINANCE_ID]);
-    const raw=result.rows[0]?.payload as FinanceData|undefined;
-    return raw?.version===1?raw:null;
-  }catch(error){console.error("Erro ao ler Financeiro para conciliação Mercado Pago:",error);return null;}
+  const result=await pool.query("SELECT payload FROM dmp_data WHERE id = $1",[FINANCE_ID]);
+  const raw=result.rows[0]?.payload as FinanceData|undefined;
+  if(result.rows.length&&raw?.version!==1)throw new Error("Financeiro indisponível.");
+  return raw?.version===1?raw:null;
 }
 
 async function migrateReserveNaming(){
@@ -866,7 +884,6 @@ type OverviewInternal={
   state:MpState;
 };
 async function buildOverview():Promise<OverviewInternal>{
-  await migrateReserveNaming();
   const state=await loadState();
   const [settlementConfig,releaseConfig,settlementReports,releaseReports,finance]=await Promise.all([
     getConfig("settlement"),getConfig("release"),listReports("settlement"),listReports("release"),loadFinance()
@@ -920,7 +937,7 @@ function dateRange(days=35){
   return {begin_date:reportUtcDate(begin),end_date:reportUtcDate(end)};
 }
 function missingDateParameter(error:unknown){
-  if(!(error instanceof MpUpstreamError))return false;
+  if(!(error instanceof MpUpstreamError)||error.status!==400)return false;
   const text=`${error.code} ${error.message}`.toLowerCase();
   return text.includes("begin_date")||text.includes("end_date")||text.includes("invalid_begin_date")||text.includes("invalid_end_date");
 }
@@ -948,7 +965,7 @@ function quotaCooldown(state:MpState){
 function reportQuotaReached(error:unknown){
   if(!(error instanceof MpUpstreamError))return false;
   const text=`${error.code} ${error.message}`.toLowerCase();
-  return text.includes("max number of reports")||text.includes("maximum number of reports")||text.includes("reports achieved");
+  return error.status===429||text.includes("max number of reports")||text.includes("maximum number of reports")||text.includes("reports achieved");
 }
 function blockReportQuota(state:MpState){
   const now=new Date();
@@ -999,6 +1016,8 @@ async function createReport(kind:ReportKind,state:MpState,force:boolean){
     return {created:false,pending:false,report:summaryReport(latest),taskId:null,reason:"daily-cap",retryAt:dailyRetryAt};
   }
   const range=dateRange();
+  recordReportRequest(state,kind);
+  await saveReportTracking(state);
   let result;
   try{
     result=await mpRequest(reportBase(kind),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(range)});
@@ -1022,7 +1041,6 @@ async function createReport(kind:ReportKind,state:MpState,force:boolean){
   const report=(result.data&&typeof result.data==="object"?result.data:{}) as MpReport;
   const id=report.id??report.report_id;
   if(id!==undefined&&id!==null)state.tasks[kind]={id:String(id),kind,createdAt:new Date().toISOString()};
-  recordReportRequest(state,kind);
   return {created:true,pending:true,report:summaryReport(report),taskId:id??null,reason:"created"};
 }
 function financeHistory(id:string,competence:string,kind:FinanceHistoryEntry["kind"],description:string,amount:number|undefined,entityId:string,pix?:PixMetadata):FinanceHistoryEntry{
@@ -1361,7 +1379,7 @@ async function processAutomatic(movements:Movement[]){
 function errorResponse(error:unknown){
   if(error instanceof DsReturnError)return NextResponse.json({ok:false,error:error.message},{status:409});
   if(error instanceof MpUpstreamError){
-    const status=error.status===401||error.status===403?502:error.status>=500?502:400;
+    const status=error.status===409?409:error.status===429?503:error.status===401||error.status===403?502:error.status>=500?502:400;
     return NextResponse.json({ok:false,error:error.message,code:error.code},{status});
   }
   console.error("Erro na integração Mercado Pago:",error instanceof Error?error.message:"erro desconhecido");
@@ -1376,8 +1394,10 @@ export async function GET(request:NextRequest){
 export async function POST(request:NextRequest){
   if(!(await isAuthorized(request)))return NextResponse.json({ok:false,error:"Sessão inválida. Entre novamente no DMP."},{status:401});
   try{
-    const body=await request.json().catch(()=>({}));
+    const body=await request.json().catch(()=>null);
+    if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({ok:false,error:"Solicitação inválida."},{status:400});
     const action=String(body?.action||"sync");
+    await migrateReserveNaming();
 
     if(action==="ds-return"){
       if(request.headers.get("x-dmp-action")!=="ds-return"||!request.headers.get("content-type")?.startsWith("application/json")||(request.headers.get("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return NextResponse.json({error:"Origem inválida."},{status:403});
@@ -1489,6 +1509,7 @@ export async function POST(request:NextRequest){
     const force=Boolean(body?.force);
     const snapshot=await buildOverview();
     const auto=await processAutomatic(snapshot.movements);
+    return await withReportLock(async()=>{
     const state=await loadState();
     const setupResults=await Promise.all([ensureConfig("settlement"),ensureConfig("release")]);
     const reports:Array<Record<string,unknown>>=[];
@@ -1500,8 +1521,8 @@ export async function POST(request:NextRequest){
         reports.push({created:false,pending:false,report:null,taskId:null,reason:"error",kind,error:error instanceof Error?error.message:"Falha ao solicitar relatório."});
       }
     }
-    if(failures.length===2)throw failures[0];
     await saveReportTracking(state);
+    if(failures.length===2)throw failures[0];
     const partial=failures.length>0;
     const protectedReason=reports.find(item=>["quota-cooldown","daily-cap","cooldown"].includes(String(item.reason||"")))?.reason;
     const message=protectedReason==="quota-cooldown"
@@ -1514,5 +1535,6 @@ export async function POST(request:NextRequest){
             ?"Sincronização parcial: um dos relatórios do Mercado Pago ainda não respondeu. O DMP continuará usando o relatório disponível e tentará o outro novamente."
             :"Sincronização solicitada. O DMP acompanhará as tarefas sem duplicar relatórios em processamento.";
     return NextResponse.json({ok:true,action,configured:true,configCreated:setupResults.some(item=>item.created),configUpdated:setupResults.some(item=>item.updated),reports,auto,partial,protected:Boolean(protectedReason),message},{status:202});
+    });
   }catch(error){return errorResponse(error);}
 }
