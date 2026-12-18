@@ -46,20 +46,35 @@ export async function exchangeCode(request: NextRequest, code: string) {
   return response.json() as Promise<{access_token:string;expires_in:number;refresh_token?:string;scope?:string;token_type?:string}>;
 }
 
-export async function refreshAccessToken(refreshToken: string) {
-  const response = await fetch(GOOGLE_TOKEN_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      refresh_token: refreshToken,
-      client_id: process.env.GOOGLE_CLIENT_ID || "",
-      client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
-      grant_type: "refresh_token"
-    }),
-    cache: "no-store"
-  });
-  if (!response.ok) throw new Error(`Falha ao renovar Google (${response.status})`);
-  return response.json() as Promise<{access_token:string;expires_in:number;scope?:string;token_type?:string}>;
+export type GoogleAccess = {access_token:string;expires_in:number;refresh_token?:string;scope?:string;token_type?:string};
+export class GoogleRefreshError extends Error {
+  constructor(public readonly status:number,public readonly reauth:boolean) {
+    // Preserve the legacy diagnostic format for existing Widget/Watch callers.
+    super(`Falha ao renovar Google (${status})`);
+  }
+}
+export async function refreshAccessToken(refreshToken:string):Promise<GoogleAccess> {
+  let response:Response;
+  try{
+    response=await fetch(GOOGLE_TOKEN_URL,{
+      method:"POST",
+      headers:{"content-type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({
+        refresh_token:refreshToken,
+        client_id:process.env.GOOGLE_CLIENT_ID||"",
+        client_secret:process.env.GOOGLE_CLIENT_SECRET||"",
+        grant_type:"refresh_token"
+      }),
+      cache:"no-store",signal:AbortSignal.timeout(15000)
+    });
+  }catch{throw new GoogleRefreshError(503,false);}
+  const token=await response.json().catch(()=>null);
+  if(!response.ok)throw new GoogleRefreshError(response.status,response.status===400&&token?.error==="invalid_grant");
+  if(typeof token?.access_token!=="string"||!token.access_token||typeof token.expires_in!=="number"||
+    !Number.isFinite(token.expires_in)||token.expires_in<=0||
+    (token.refresh_token!==undefined&&(typeof token.refresh_token!=="string"||!token.refresh_token)))
+    throw new GoogleRefreshError(502,false);
+  return token;
 }
 
 export function setGoogleCookies(response: NextResponse, token: {access_token:string;expires_in:number;refresh_token?:string}) {

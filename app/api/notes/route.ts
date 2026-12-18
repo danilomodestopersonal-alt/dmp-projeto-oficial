@@ -72,6 +72,7 @@ async function todoistRequest<T>(
   const response = await fetch(`${TODOIST_API}${path}`, {
     ...init,
     cache: "no-store",
+    signal:init.signal||(!init.method||init.method==="GET"?AbortSignal.timeout(15000):undefined),
     headers: {
       Authorization: `Bearer ${todoistToken()}`,
       ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -91,11 +92,7 @@ async function todoistRequest<T>(
   }
 
   if (!response.ok) {
-    console.error(
-      "Erro Todoist:",
-      response.status,
-      typeof data === "string" ? data.slice(0, 300) : data
-    );
+    console.error("Erro Todoist:",response.status);
 
     if (response.status === 401 || response.status === 403) {
       throw new TodoistError(
@@ -119,6 +116,8 @@ async function allPages<T>(
 ) {
   const items: T[] = [];
   let cursor = "";
+  const seen=new Set<string>();
+  let pages=0;
 
   do {
     const search = new URLSearchParams({
@@ -136,8 +135,16 @@ async function allPages<T>(
       items.push(...page);
       cursor = "";
     } else {
-      items.push(...(Array.isArray(page.results) ? page.results : []));
-      cursor = page.next_cursor || "";
+      if(!page||typeof page!=="object"||!Array.isArray(page.results)||
+        (page.next_cursor!=null&&typeof page.next_cursor!=="string"))
+        throw new TodoistError("Resposta de leitura do Todoist inválida.",502);
+      items.push(...page.results);
+      cursor=page.next_cursor||"";
+    }
+    pages++;
+    if(cursor){
+      if(seen.has(cursor)||pages>=50)throw new TodoistError("Leitura do Todoist incompleta. Tente novamente.",503);
+      seen.add(cursor);
     }
   } while (cursor);
 
