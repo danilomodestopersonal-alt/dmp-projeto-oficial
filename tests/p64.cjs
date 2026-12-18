@@ -7,7 +7,7 @@ const {files}=require('./p64-approved-files.json');
 const {DayProgress64}=loader()('components/home/DayProgress64.tsx');
 
 // Uma ausência também conclui o registro daquele aluno.
-A.equal(DayProgress64({total:0,attended:0,remaining:0}),null);
+A.equal(DayProgress64({segments:[]}),null);
 for(const [total,attended,remaining,absent,marked,percent] of [
   [10,0,10,0,0,0],
   [10,0,9,1,1,10],
@@ -18,8 +18,10 @@ for(const [total,attended,remaining,absent,marked,percent] of [
   [3,0,0,3,3,100],
   [5,5,0,0,5,100]
 ]){
-  const bar=DayProgress64({total,attended,remaining});
-  const props=bar.props, html=renderToStaticMarkup(bar);
+  const bar=DayProgress64({segments:Array.from({length:total},(_,i)=>({
+    id:'s'+i,name:'Teste '+i,time:'08:30',status:i<absent?'absent':i<marked?'attended':'pending'
+  }))});
+  const props=bar.props.children[0].props, html=renderToStaticMarkup(bar);
   A.equal(props.role,'progressbar');
   A.equal(props['aria-valuemin'],0);
   A.equal(props['aria-valuemax'],total);
@@ -84,6 +86,10 @@ for(const name of ['components/DmpApp.tsx','components/home/DayProgress64.tsx','
 }
 for(const [name,{after}] of Object.entries(files)){
   const source=read(name).replace(/\r\n/g,'\n');
-  A.equal(createHash('sha256').update(source).digest('hex'),after,name);
+  const original=require('./p65-verified.cjs')(name,source);
+  A.equal(createHash('sha256').update(original).digest('hex'),after,name);
 }
+const approved65=require('./p65-approved-files.json').files;
+for(const [name,{after}] of Object.entries(approved65))
+  A.equal(createHash('sha256').update(read(name).replace(/\r\n/g,'\n')).digest('hex'),after,name);
 console.log(`PASS P64 • Registros, ausências, percentuais, relógio sem segundos e integridade de ${Object.keys(files).length} arquivos.`);

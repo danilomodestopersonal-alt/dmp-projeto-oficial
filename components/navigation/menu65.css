@@ -1,0 +1,25 @@
+@layer dmpDesktop52 {
+  /* O ciclista mantém o formato horizontal nos dois menus. */
+  main .dashboard-nav-item > svg[data-menu65] {
+    display: block;
+    flex: none !important;
+    width: 22px !important;
+    height: 20px !important;
+  }
+  main .dashboard-nav-item:not([aria-current="page"]) > svg[data-menu65] {
+    color: #fff;
+  }
+  main .dashboard-nav-item > svg[data-menu65="performance"] {
+    width: 27px !important;
+    height: 21.5px !important;
+  }
+  @media screen and (min-width: 1000px) {
+    main .dashboard-nav-item > svg[data-menu65] {
+      height: 22px !important;
+    }
+    main .dashboard-nav-item > svg[data-menu65="performance"] {
+      width: 29px !important;
+      height: 23px !important;
+    }
+  }
+}

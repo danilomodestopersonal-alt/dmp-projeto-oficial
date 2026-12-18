@@ -2,7 +2,7 @@
 "use client";
 import {parallelRead} from "@/lib/calendar/parallel-read";
 import DesktopConsultation from "./desktop/Consultation";
-import {Bike,CompactActions,useWideWorkspace} from "./desktop/Workspace";
+import {CompactActions,useWideWorkspace} from "./desktop/Workspace";
 import {monthlyCards,summarySport,uniqueSessions} from "./desktop/modalities";
 import {Velocity57} from "./Velocity57";
 import {CalendarMonth58,HomeIcon58,MiniDate58} from "./Home58";
@@ -22,7 +22,7 @@ import "./desktop/p51.css";
 import "./mobile/mobile.css";
 import "./home/phone63.css";
 import "./home/summary64.css";
-import {DayProgress64} from "./home/DayProgress64";
+import {DayProgress64,daySegments65} from "./home/DayProgress64";
 import "./desktop/p54.css";
 import "./home/header64.css";
 import {dayWorkouts,lessonTones,railDate,showLessonColors} from "./desktop/day54";
@@ -72,6 +72,7 @@ import homeRefinements from "./home/HomeRefinements.module.css";
 import {useSharedAppearance} from "./navigation/appearance";
 import NavigationStrip from "./navigation/NavigationStrip";
 import MenuIcon64 from "./navigation/MenuIcon64";
+import MenuIcon65 from "./navigation/MenuIcon65";
 import ModuleSurface,{useModuleAppearance} from "./visual-modules/ModuleSurface";
 import {moduleFor} from "./visual-modules/defaults";
 import ModuleMetricIcon from "./visual-modules/MetricIcon";
@@ -2462,7 +2463,7 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
     const {view}=item;
     if(view==="kids")return <img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>;
     if(view==="finance"||view==="assessments-overview"||view==="workouts-overview")return <MenuIcon64 name={view}/>;
-    if(view==="performance"&&(compactNav||wideMenu))return <Bike/>;
+    if(view==="performance"||view==="students"||view==="agenda"||view==="reports"||view==="data"||view==="settings")return <MenuIcon65 name={view}/>;
     return compactNav||wideMenu||modern?<HomeIcon name={view}/>:item.icon;
   };
   const mobileOrder:View[]=["today","kids","finance","performance","agenda","reports","students","workouts-overview","assessments-overview","data","settings"];
@@ -3103,7 +3104,10 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                 {workouts.length>2&&<span>+{workouts.length-2} {workouts.length===3?"treino":"treinos"}</span>}
               </span>
             </small>}
-            <DayProgress64 total={programmed} attended={attended.length} remaining={remaining.length}/>
+            <DayProgress64 segments={daySegments65({
+              timed,sessions,programmedStudents,attendedIds,absentIds,
+              roster:event=>getCalendarEventStudents(event,students),formatCalendarTime
+            })}/>
           </span>
 
           {kids.length===0?null:!wide?

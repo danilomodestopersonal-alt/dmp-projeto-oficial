@@ -13,16 +13,32 @@
   main .today-summary-card .day-progress64>span+span {font-weight:700!important;color:#134633!important}
   main .today-summary-card .summary-metrics64 .day-progress64>i {
     display:flex!important;grid-column:1/-1;min-width:0;width:100%!important;
+    position:relative;overflow:visible!important;
     padding:0!important;margin:0!important;height:7px!important;border-radius:0!important;background:none!important
   }
   main .today-summary-card .summary-metrics64 .day-progress64>i>b {
     display:block!important;flex:1 1 0!important;min-width:0!important;height:100%!important;
+    cursor:help;position:static!important;overflow:visible!important;
     margin:0!important;padding:0!important;background:#e3ebe6!important;
     border-radius:4px!important;transition:background-color .25s
   }
   main .today-summary-card .summary-metrics64 .day-progress64>i>b[data-status=attended] {background:#15865e!important}
   main .today-summary-card .summary-metrics64 .day-progress64>i>b[data-status=absent] {
     background:repeating-linear-gradient(120deg,transparent 0 4px,#ffffff40 4px 6px),#cf5560!important
+  }
+  main .today-summary-card .day-progress64>i>b:focus-visible {
+    outline:2px solid #103c31;outline-offset:1px
+  }
+  /* Position the same fraction of the label and the track at the cursor.
+     Even the first and last students' labels remain inside the card. */
+  main .today-summary-card .day-progress64>i>b:hover::after,
+  main .today-summary-card .day-progress64>i:not(:has(>b:hover))>b:focus::after {
+    content:attr(aria-label);position:absolute;bottom:calc(100% + 7px);
+    left:var(--position65);transform:translateX(calc(-1 * var(--position65)));
+    width:max-content;max-width:100%;box-sizing:border-box;z-index:3;
+    padding:6px 10px;border-radius:7px;background:#103c31;color:#f4fbf7;
+    font-size:12px;line-height:1.35;font-weight:500;font-style:normal;
+    white-space:normal;overflow-wrap:anywhere;text-align:left;pointer-events:none
   }
   @media(prefers-reduced-motion:reduce){
     main .day-progress64>i>b{transition:none!important}

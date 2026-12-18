@@ -12,10 +12,10 @@ async function check({start,resize,visible,click,wait,runJS,delay,inspect,shot})
     const issues=[...window.errors],assert=(pass,msg)=>{if(!pass)issues.push(msg)};
     const track=q('.day-progress64'),cells=all('.day-progress64>i>b');
     assert(document.documentElement.scrollWidth<=innerWidth+1,'página excede a tela');
-    assert(track.getAttribute('aria-valuemax')==='5'&&track.getAttribute('aria-valuenow')==='4','total e registros');
+    assert(track.firstChild.getAttribute('aria-valuemax')==='5'&&track.firstChild.getAttribute('aria-valuenow')==='4','total e registros');
     assert(track.firstChild.textContent==='4 de 5 com registro'&&track.children[1].textContent==='80%','legenda');
-    assert(cells.map(x=>x.dataset.status).join(' ')==='absent absent attended attended pending','situação por aluno');
-    assert(style(cells[0]).backgroundImage.includes('gradient')&&new Set(cells.map(e=>style(e).backgroundColor)).size===3,'cores da barra');
+    assert(cells.map(x=>x.dataset.status).join(' ')==='absent attended absent attended pending','situação por aluno');
+    assert(style(cells.find(e=>e.dataset.status==='absent')).backgroundImage.includes('gradient')&&new Set(cells.map(e=>style(e).backgroundColor)).size===3,'cores da barra');
     const first=rect(q('[data-home-metric=programmed]')),last=rect(q('[data-home-metric=remaining]')),progress=rect(track);
     assert(Math.abs(first.left-progress.left)<2&&Math.abs(last.right-progress.right)<2&&progress.top>=last.bottom-1,'posição da barra');
     for(const el of all('.today-summary-card,.summary-metrics64,.day-progress64,.kids64,.header-weather,.agenda-rail-day')){

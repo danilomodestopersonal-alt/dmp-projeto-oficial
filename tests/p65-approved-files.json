@@ -1,0 +1,25 @@
+{
+  "base": "7ad63221edfcd72fe52a7a09f84f4ca160902b4c",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "981b85de1082ea655a8f0f3c8150829de500ecc05384cd62cc3f945ec7d4d9d4",
+      "after": "e18686c8adaf07a58205a9a451d41d46214f0e12e51885a65edf90de3af36735"
+    },
+    "components/home/DayProgress64.tsx": {
+      "before": "332d4223ced9a26098d7883d856598402e34769677defbe047a382fc63ba905e",
+      "after": "8aafb9641ffb6b84553cfd279865249709ab0cc07a48a36c01cabaa241a52fe4"
+    },
+    "components/home/summary64.css": {
+      "before": "c1810185b8cbd98832c5e866d59f6ebffba14759c73b8e84ec8024f483a70543",
+      "after": "75a3b4c11965654034ed21ee25495dff6e59d8f8c3d2e3c1eb41d6b216d0a9d8"
+    },
+    "components/navigation/MenuIcon65.tsx": {
+      "before": null,
+      "after": "ceae98caad97ded56131283ec634a2f5f499d181ee25a2361e733d497c699722"
+    },
+    "components/navigation/menu65.css": {
+      "before": null,
+      "after": "3adc7a34fb987a2c6a009bf558f2134a57770e9c711fac65db894726c192265b"
+    }
+  }
+}
