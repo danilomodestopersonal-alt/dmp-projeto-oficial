@@ -1,0 +1,9 @@
+{
+  "base": "e2fe22b835193104725f8f53857c2501e39e73c3",
+  "files": {
+    "app/api/mercado-pago/route.ts": {
+      "before": "7edbec8917e242913619e444eb5424c9e3b3c2a46716fc53aa3902baa90418aa",
+      "after": "cedca42f69bdc0ad2f31f4d9c34d2755ff3aab5d16fa7ffbd14ee77f0cf22120"
+    }
+  }
+}

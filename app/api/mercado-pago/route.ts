@@ -883,7 +883,30 @@ type OverviewInternal={
   movements:Movement[];
   state:MpState;
 };
-async function buildOverview():Promise<OverviewInternal>{
+// Compare the covered period, not the time a download was requested.
+function releaseTime(r:MpReport|null|undefined){
+  if(!r)return 0;
+  return validDateMs(r.end_date)??validDateMs(r.generation_date)??validDateMs(r.date_created)??validDateMs(r.last_modified)??0;
+}
+function movementInstant(date:string){
+  if(!/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(date))return 0;
+  const stamp=date.trim().replace(" ","T");
+  return validDateMs(/(Z|[+-]\d\d:?\d\d)$/i.test(stamp)?stamp:stamp+"-03:00")??0;
+}
+async function displayRelease(primary:Awaited<ReturnType<typeof latestCsv>>,reports:MpReport[],task:MpReport|null,moves:Movement[]){
+  const ordered=reports.slice().sort((a,b)=>releaseTime(b)-releaseTime(a));
+  const newer=ordered.find(r=>!!r.file_name&&!isPending(r)&&releaseTime(r)>releaseTime(primary.report));
+  // Do not replay or reclassify movements from a different CSV.
+  const chosen=newer&&newer.file_name!==primary.fileName?await latestCsv("release",[newer]):primary;
+  const result=await availableReleaseBalance(chosen,ordered);
+  const covered=releaseTime(result.report);
+  const lastMove=moves.reduce((t,m)=>m.historical||m.technical?t:Math.max(t,movementInstant(m.date)),0);
+  const stale=!covered||lastMove>covered||releaseTime(primary.report)>covered||releaseTime(newer)>covered||
+    (isPending(task)&&(!releaseTime(task)||releaseTime(task)>covered))||
+    ordered.some(r=>isPending(r)&&releaseTime(r)>covered);
+  return stale?{...result,balance:{value:null,source:null}}:result;
+}
+async function buildOverview(display=false):Promise<OverviewInternal>{
   const state=await loadState();
   const [settlementConfig,releaseConfig,settlementReports,releaseReports,finance]=await Promise.all([
     getConfig("settlement"),getConfig("release"),listReports("settlement"),listReports("release"),loadFinance()
@@ -898,7 +921,7 @@ async function buildOverview():Promise<OverviewInternal>{
     latestCsv("settlement",settlementReports,settlementTask),latestCsv("release",releaseReports,releaseTask)
   ]);
   const movements=unifiedMovements(settlementCsv.rows,releaseCsv.rows,state);
-  const balanceResult=await availableReleaseBalance(releaseCsv,releaseReports);
+  const balanceResult=display?await displayRelease(releaseCsv,releaseReports,releaseTask,movements):await availableReleaseBalance(releaseCsv,releaseReports);
   const balance=balanceResult.balance;
   const settlementStatus=settlementTask||settlementReports[0]||null;
   const releaseStatus=releaseTask||releaseReports[0]||null;
@@ -1388,7 +1411,7 @@ function errorResponse(error:unknown){
 
 export async function GET(request:NextRequest){
   if(!(await isAuthorized(request)))return NextResponse.json({ok:false,error:"Sessão inválida. Entre novamente no DMP."},{status:401});
-  try{return NextResponse.json({ok:true,...(await buildOverview()).response},{headers:{"Cache-Control":"no-store"}});}catch(error){return errorResponse(error);}
+  try{return NextResponse.json({ok:true,...(await buildOverview(true)).response},{headers:{"Cache-Control":"no-store"}});}catch(error){return errorResponse(error);}
 }
 
 export async function POST(request:NextRequest){

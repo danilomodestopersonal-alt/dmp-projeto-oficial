@@ -3375,7 +3375,20 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
     if(date>todayKey||event.allDay)return true;
     return new Date(event.end||event.start).getTime()>now;
   }).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
-  const hasToday=upcoming.some(event=>dateOf(event)===todayKey);
+  // Keep the original occurrence for editing. Only project visible participants in this rail.
+  const peopleByEvent=new Map<CalendarEvent,Student[]>();
+  const visibleUpcoming=upcoming.filter(event=>{
+    if(ownById.has(event.id)||kidsCalendarRequest(event))return true;
+    const roster=getCalendarEventStudents(event,students);
+    if(!roster.length)return true;
+    const day=dateOf(event);
+    const visible=roster.filter(student=>!student.sessions.some(session=>
+      session.source==="ABSENCE"&&session.date===day&&session.calendarEvent?.id===event.id
+    ));
+    peopleByEvent.set(event,visible);
+    return visible.length>0;
+  });
+  const hasToday=visibleUpcoming.some(event=>dateOf(event)===todayKey);
   const timeOf=(value:string)=>new Date(value).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
   let previousDate="";
 
@@ -3384,10 +3397,10 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
       <span className="rail-resize-handle" onPointerDown={event=>beginPanelResize(event,"rail")}/>
       <div className={`agenda-rail-scroll ${agendaRail.scroll}`}>
         {!hasToday?<div className="agenda-rail-day agenda-rail-day-empty"><span><HomeIcon58 name="today"/>Hoje</span><strong>{railDate(todayKey)}</strong><button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button></div>:null}
-        {upcoming.length?upcoming.map(event=>{
+        {visibleUpcoming.length?visibleUpcoming.map(event=>{
           const fixed=ownById.get(event.id);
           const kids=fixed?null:kidsCalendarRequest(event);
-          const people=fixed||kids?[]:getCalendarEventStudents(event,students);
+          const people=peopleByEvent.get(event)??[];
           const date=dateOf(event);
           const changed=date!==previousDate;
           previousDate=date;
