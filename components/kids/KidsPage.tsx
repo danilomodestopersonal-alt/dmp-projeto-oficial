@@ -1,4 +1,5 @@
 "use client";
+import {Overview71} from "./Overview71";
 import { SemesterPanel, ArchivedClasses } from "./SemesterPanel";
 import { semesterLabel,activeKidsSemester, kidsSemesterDay, currentKidsOnly, kidsPeriodReport } from "@/lib/kids/semesters";
 import { KIDS_FIRST_BREAK_DAY, KIDS_LAST_BREAK_DAY, KIDS_RETURN, kidsInRecess } from "@/lib/kids/calendar";
@@ -20,6 +21,8 @@ import { kidsStudentHistory, matchesHistoryFilter } from "../../lib/kids/student
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./KidsPage.module.css";
+import editor71 from "./Student71.module.css";
+import { displayPhone71, profileChanges71 } from "@/lib/kids/profile71";
 import ExternalReplacementManager from "./ExternalReplacementManager";
 import PermanentClassForm from "./PermanentClassForm";
 import { KidsReplacementOperationSummary, KidsStudentReplacementBalance } from "./KidsReplacementBalance";
@@ -533,7 +536,9 @@ export default function KidsPage({ goAgenda,onBack, openRequest, openStudentId }
   },[classes,allKids]);
   const filteredActiveKids=useMemo(()=>studentSearch.trim()?allKids.filter(student=>student.name.toLocaleLowerCase("pt-BR").includes(studentSearch.trim().toLocaleLowerCase("pt-BR"))):allKids,[allKids,studentSearch]);
   const filteredInactiveKids=useMemo(()=>studentSearch.trim()?inactiveKids.filter(student=>student.name.toLocaleLowerCase("pt-BR").includes(studentSearch.trim().toLocaleLowerCase("pt-BR"))):inactiveKids,[inactiveKids,studentSearch]);
-  const dashboardSearchResults=useMemo(()=>dashboardStudentSearch.trim()?allKids.filter(student=>student.name.toLocaleLowerCase("pt-BR").includes(dashboardStudentSearch.trim().toLocaleLowerCase("pt-BR"))).slice(0,6):[],[allKids,dashboardStudentSearch]);
+  const overviewIds=new Set(classes.filter(g=>g.active).map(g=>g.id));
+  const overviewActive=allKids.filter(student=>student.classIds.some(id=>overviewIds.has(id)));
+  const dashboardSearchResults=dashboardStudentSearch.trim()?overviewActive.filter(student=>normalizeName(student.name).includes(normalizeName(dashboardStudentSearch))).slice(0,6):[];
   const replacementStudentRows=useMemo(()=>allKids.map(student=>{
     const balance=computeKidsStudentReplacementBalance(data!,student.id);
     return {...student,balance,saldoARepor:balance.due-balance.replaced};
@@ -788,20 +793,6 @@ const relatedGroup = lessonGroup(next);
   const cancelled = lessons.filter(
     (item) => item.status === "CANCELLED",
   ).length;
-  const capacity = classes
-    .filter((item) => item.active)
-    .reduce(
-      (total, item) =>
-        total + (item.category === "RED" || item.category === "ORANGE" ? 6 : 4),
-      0,
-    );
-  const occupied = classes
-    .filter((item) => item.active)
-    .reduce(
-      (total, item) =>
-        total + item.students.filter((student) => student.active).length,
-      0,
-    );
   const displayedLessons = (
     agendaFilter === "ALL"
       ? monthLessons
@@ -861,8 +852,6 @@ const relatedGroup = lessonGroup(next);
   const semesterCompleted=semesterLessons.filter(item=>item.status==="COMPLETED"||(item.status==="SCHEDULED"&&lessonHasPassed(item,classes))).length;
   const semesterCancelled=semesterLessons.filter(item=>item.status==="CANCELLED").length;
   const semesterScheduled=semesterLessons.length;
-  const totalVacancies=Math.max(0,capacity-occupied);
-  const occupancy=capacity?Math.round((occupied/capacity)*100):0;
   const activeClassesByCapacity=classes.filter(item=>item.active).map(item=>{
     const classCapacity=item.category==="RED"||item.category==="ORANGE"?6:4;
     const enrolled=item.students.filter(student=>student.active).length;
@@ -890,7 +879,7 @@ const relatedGroup = lessonGroup(next);
         </div>
         <img src="/logo-ctds.png" alt="CT DS Tennis" />
       </header>
-      <Design68/>{selector}
+      <Design68/>{!preparing&&wide52&&tab==="dashboard"?null:selector}
       <nav className={styles.tabs} data-nav69="">
         {(
           [
@@ -906,7 +895,7 @@ const relatedGroup = lessonGroup(next);
           <button
             key={value}
             className={!preparing&&tab === value ? styles.active : ""}
-            onClick={() => {prepare(false);levelSet68("");focus68("");setTab(value)}}
+            onClick={() => {prepare(false);levelSet68("");focus68("");if(value==="agenda")setAgendaFilter("ALL");if(value==="classes")setVacanciesOnly(false);setTab(value)}}
           >
             {label}
           </button>
@@ -923,8 +912,10 @@ const relatedGroup = lessonGroup(next);
 
       {preparing?<PlanView68 data={data} save={persist} back={()=>prepare(false)}/>:String(tab)==="students"?<>
       <div className="bar68"><button onClick={()=>setShowNewStudentForm(true)}>＋ Novo aluno</button></div>
-      <Students68 data={data} finance={financeData} level={level68} initial={child68} edit={openStudent} save={persist} report={id=>{setReportKind("student");setReportId(id);setTab("reports")}}/></>:String(tab)==="agenda"?<Agenda68 data={data} open={openLesson} create={()=>setShowReplacementForm(true)} initial={agendaFilter==="ALL"?"":agendaFilter==="CANCELLED"?"Cancelada":"Realizada"}/>:wide52?<Kids52 onProfile={id=>{focus68(id);setTab("students")}} levels68={<Levels68 data={data} open={l=>{levelSet68(l);setTab("students")}}/>} data={data} tab={tab} setTab={setTab} groups={activeClassesByCapacity} classes={classes}
-        active={allKids} inactive={inactiveKids} today={localDate()} label={categoryLabel} days={weekdayLabel}
+      <Students68 data={data} finance={financeData} level={level68} initial={child68} edit={openStudent} save={persist} report={id=>{setReportKind("student");setReportId(id);setTab("reports")}}/></>:String(tab)==="agenda"?<Agenda68 data={data} open={openLesson} create={()=>setShowReplacementForm(true)} initial={agendaFilter==="ALL"?"":agendaFilter==="CANCELLED"?"Cancelada":"Realizada"}/>:wide52?<Kids52
+        term71={selector} onAgenda71={openAgenda} onStudents71={()=>{levelSet68("");focus68("");setTab("students")}}
+        onProfile={id=>{levelSet68("");focus68(id);setTab("students")}} levels68={<Levels68 data={data} open={l=>{focus68("");levelSet68(l);setTab("students")}}/>} data={data} tab={tab} setTab={setTab} groups={activeClassesByCapacity} classes={classes}
+        active={tab==="dashboard"?overviewActive:allKids} inactive={tab==="dashboard"?[...inactiveKids,...allKids.filter(s=>!overviewActive.includes(s))]:inactiveKids} today={localDate()} label={categoryLabel} days={weekdayLabel}
         semesterCompleted={semesterCompleted} semesterCancelled={semesterCancelled} semesterScheduled={semesterScheduled}
         getGroup={lessonGroup} passed={lesson=>lesson.kind==="REPLACEMENT"?replacementLessonHasPassed(lesson,classes):lessonHasPassed(lesson,classes)} time={lessonTime}
         onClass={openClass} onStudent={openStudent} onLesson={openLesson} onNew={()=>setShowNewStudentForm(true)} onNewLesson={()=>setShowReplacementForm(true)}
@@ -949,84 +940,17 @@ const relatedGroup = lessonGroup(next);
       />:<>
       {tab === "dashboard" ? (
         <>
-          <section className={styles.semesterPanel}>
-            <div className={styles.semesterHead}>
-              <div>
-                <span>COORDENAÇÃO KIDS</span>
-                <h2>Painel do semestre</h2>
-                <p>{formatDate(data.semesterStart)} a {formatDate(data.semesterEnd)} · visão rápida da operação Kids</p>
-              </div>
-              <button onClick={() => openAgenda("ALL")}>Abrir agenda do semestre</button>
-            </div>
-            <div className={styles.semesterStats}>
-              <button onClick={() => setTab("students")}><small>Alunos ativos</small><strong>{allKids.length}</strong><span>cadastros ativos</span></button>
-              <button onClick={() => {setVacanciesOnly(false);setTab("classes");}}><small>Turmas ativas</small><strong>{classes.filter(item=>item.active).length}</strong><span>{occupied}/{capacity} vagas ocupadas</span></button>
-              <button onClick={() => openAgenda("COMPLETED")}><small>Aulas realizadas</small><strong>{semesterCompleted}</strong><span>de {semesterScheduled} previstas</span></button>
-              <button onClick={() => openAgenda("CANCELLED")}><small>Aulas canceladas</small><strong>{semesterCancelled}</strong><span>feriados não entram</span></button>
-              <button onClick={() => {setVacanciesOnly(true);setTab("classes");}}><small>Vagas disponíveis</small><strong>{totalVacancies}</strong><span>{occupancy}% de ocupação média</span></button>
-            </div>
-          </section>
-          <Levels68 data={data} open={l=>{levelSet68(l);setTab("students")}}/>
-          <KidsReplacementOperationSummary data={data} onOpenStudent={openStudent} />
-          <section className={styles.capacityPanel}>
-            <div className={styles.panelHead}>
-              <div>
-                <h2>Vagas e capacidade</h2>
-                <p>Veja rapidamente quais turmas estão lotadas e onde ainda há espaço.</p>
-              </div>
-              <button onClick={() => {setVacanciesOnly(false);setTab("classes");}}>Abrir todas as turmas</button>
-            </div>
-            <div className={styles.capacitySummary}>
-              <span><b>{activeClassesByCapacity.filter(item=>item.rate>=100).length}</b> lotadas</span>
-              <span><b>{activeClassesByCapacity.filter(item=>item.rate>=80&&item.rate<100).length}</b> quase lotadas</span>
-              <span><b>{activeClassesByCapacity.filter(item=>item.rate>=50&&item.rate<80).length}</b> equilibradas</span>
-              <span><b>{activeClassesByCapacity.filter(item=>item.rate<50).length}</b> baixa ocupação</span>
-            </div>
-            <div className={styles.capacityList}>
-              {activeClassesByCapacity.map(item=><button key={item.id} onClick={()=>openClass(item.id)}>
-                <span className={styles.categoryDots}><CategoryDot category={item.category}/></span>
-                <span className={styles.capacityMain}><strong>{item.name}</strong><small>{weekdayLabel[item.weekday]} · {item.startTime} · {item.teacher}</small></span>
-                <span className={styles.capacityNumbers}><b>{item.enrolled}/{item.classCapacity}</b><small>{item.vacancies} vaga{item.vacancies===1?"":"s"}</small></span>
-                <span className={`${styles.capacityStatus} ${item.enrolled>item.classCapacity?styles.capacityFull:item.enrolled===item.classCapacity?styles.capacityNear:styles.capacityOk}`}>{item.status}</span>
-                <span className={`${styles.capacityBar} ${item.enrolled>item.classCapacity?styles.capacityOver:item.enrolled===item.classCapacity?styles.capacityLimit:styles.capacityAvailable}`}><i style={{width:`${Math.min(100,item.rate)}%`}}/></span>
-              </button>)}
-            </div>
-          </section>
-          <section className="kids-mobile-quick-search">
-            <label htmlFor="kids-dashboard-search">Buscar aluno Kids</label>
-            <div className="kids-search-input-wrap"><span>⌕</span><input id="kids-dashboard-search" value={dashboardStudentSearch} onChange={event=>setDashboardStudentSearch(event.target.value)} placeholder="Digite o nome da criança..." autoComplete="off"/></div>
-            {dashboardSearchResults.length?<div className="kids-search-results">{dashboardSearchResults.map(student=><button key={student.id} onClick={()=>{setDashboardStudentSearch("");openStudent(student.id);}}><strong>{student.name}</strong><small>{student.classIds.length} turma{student.classIds.length===1?"":"s"}</small><span>›</span></button>)}</div>:dashboardStudentSearch.trim()?<div className="kids-search-empty">Nenhuma criança encontrada.</div>:null}
-          </section>
-          <section className={styles.panel}>
-            <div className={styles.panelHead}>
-              <div>
-                <h2>Aulas de hoje</h2>
-                <p>
-                  Abra uma aula para registrar presença, objetivo e plano
-                  realizado.
-                </p>
-              </div>
-              <button onClick={() => setTab("agenda")}>Abrir agenda</button>
-            </div>
-            {todayLessons.length ? (
-              <div className={styles.lessonList}>
-                {todayLessons.map((lesson) => (
-                  <LessonRow
-                    key={lesson.id}
-                    lesson={lesson}
-                    group={lessonGroup(lesson)}
-                    fifthReplacement={isKidsFifthMonthlyLesson(data,lesson)}
-                    onClick={() => openLesson(lesson.id)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <Empty
-                title="Nenhuma aula Kids hoje"
-                text="Consulte as próximas aulas na agenda do semestre."
-              />
-            )}
-          </section>
+          <Overview71 active={overviewActive.length} inactive={allStudentProfiles.length-overviewActive.length}
+            classes={activeClassesByCapacity} done={semesterCompleted} cancelled={semesterCancelled} scheduled={semesterScheduled} day={today}
+            levels={<Levels68 data={data} open={l=>{focus68("");levelSet68(l);setTab("students")}}/>}
+            replacements={<KidsReplacementOperationSummary data={data} onOpenStudent={openStudent} onManage71={()=>setTab("replacements")}/>}
+            lessons={todayLessons} label={categoryLabel} days={weekdayLabel}
+            agenda={openAgenda} students={()=>{focus68("");levelSet68("");setTab("students")}}
+            groups={free=>{setVacanciesOnly(free);setTab("classes")}} openClass={openClass} openLesson={openLesson}
+            time={lessonTime} group={lessonGroup} roster={replacementRosterIds} fifth={l=>isKidsFifthMonthlyLesson(data,l)}
+            results={dashboardSearchResults} query={dashboardStudentSearch} search={setDashboardStudentSearch}
+            profile={id=>{levelSet68("");focus68(id);setTab("students")}}/>
+          <details><summary style={{cursor:"pointer",fontWeight:700,padding:"12px 4px"}}>Próximas aulas e lista de alunos</summary>
           <section className={styles.grid2}>
             <article className={styles.panel}>
               <h2>Próximas aulas</h2>
@@ -1056,7 +980,7 @@ const relatedGroup = lessonGroup(next);
               <h2>Todos os alunos</h2>
               <p>Clique na criança para consultar suas turmas e seus dados.</p>
               <div className={styles.kidsRoster}>
-                {allKids.map((student) => (
+                {overviewActive.map((student) => (
                   <button
                     key={student.id}
                     onClick={() => openStudent(student.id)}
@@ -1077,6 +1001,7 @@ const relatedGroup = lessonGroup(next);
               </div>
             </article>
           </section>
+          </details>
         </>
       ) : null}
 
@@ -1156,7 +1081,7 @@ const relatedGroup = lessonGroup(next);
               .filter(
                 (item) =>
                   !vacanciesOnly ||
-                  item.students.filter((student) => student.active).length <
+                  item.active && item.students.filter((student) => student.active).length <
                     (item.category === "RED" || item.category === "ORANGE"
                       ? 6
                       : 4),
@@ -2602,6 +2527,7 @@ function StudentEditor({
     ...source!,
     name: source?.name || "",
   });
+  const [editingPhone, setEditingPhone] = useState<"mother" | "father" | null>(null);
   const [historyFilter,setHistoryFilter]=useState<"present"|"absent"|"pending"|"replaced"|"cancelled"|null>(null);
   useEffect(()=>{
     const saved=window.history.state?.dmpKidsHistoryFilter;
@@ -2656,7 +2582,6 @@ function StudentEditor({
                 student.id === studentId
                   ? {
                       ...student,
-                      ...profile,
                       startDate: newStartDate,
                       active: true,
                     }
@@ -2666,7 +2591,6 @@ function StudentEditor({
                 ...group.students,
                 {
                   ...source,
-                  ...profile,
                   startDate: newStartDate,
                   active: true,
                 },
@@ -2677,13 +2601,15 @@ function StudentEditor({
     setNewClassId("");
   }
   function save() {
+    if (!source) return;
+    const changes = profileChanges71(profile, source);
     const updated = draft.map((group) => ({
       ...group,
       students: group.students.map((student) =>
         student.id === studentId
           ? {
               ...student,
-              ...profile,
+              ...changes,
               name: profile.name.trim() || student.name,
               startDate:student.startDate,
               active:profile.active ? student.active : false,
@@ -2736,12 +2662,21 @@ function StudentEditor({
   function printStudentReport() {
     printReport(buildReport({ ...data, classes: draft }, "student", studentId));
   }
-  const fields=(<>
-        <div className={styles.formGrid}>
-          {phone&&<h3>Identificação</h3>}
+  const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(profile.monthlyAmount || 0);
+  const summary = [
+    amount,
+    profile.dueDay && "Dia " + profile.dueDay,
+    profile.billingMode === "INSTALLMENTS" && profile.installmentCount && profile.installmentCount + " parcela" + (profile.installmentCount === 1 ? "" : "s"),
+  ].filter(Boolean).join(" · ");
+  const fields = (
+    <>
+      <section className={editor71.block}>
+        <h3>Dados da criança</h3>
+        <div className={styles.formGrid + " " + editor71.identity}>
           <label>
-            Nome da criança
+            Nome completo
             <input
+              name="studentName"
               value={profile.name}
               onChange={(event) =>
                 setProfile((current) => ({
@@ -2753,9 +2688,6 @@ function StudentEditor({
           </label>
           <label>
             Data de nascimento
-            {profile.birthDate ? (
-              <small>Idade atual: {ageFromBirth(profile.birthDate)} anos</small>
-            ) : null}
             <input
               type="date"
               value={profile.birthDate || ""}
@@ -2766,6 +2698,9 @@ function StudentEditor({
                 }))
               }
             />
+            {profile.birthDate ? (
+              <small>Idade atual: {ageFromBirth(profile.birthDate)} anos</small>
+            ) : null}
           </label>
           <label>
             Situação do cadastro
@@ -2773,80 +2708,64 @@ function StudentEditor({
               <option value="ACTIVE">Aluno ativo</option>
               <option value="INACTIVE">Aluno inativo</option>
             </select>
-            <small>Ao inativar, a criança sai de todas as turmas e chamadas futuras, sem apagar o histórico.</small>
           </label>
-          {phone&&<h3>Responsáveis</h3>}
-          <label>
-            Nome do pai
-            <input
-              value={profile.fatherName || ""}
-              onChange={(event) =>
-                setProfile((current) => ({
-                  ...current,
-                  fatherName: event.target.value,
-                }))
-              }
-            />
-            <button onClick={() => void pickContact("father")}>
-              Buscar nos contatos
-            </button>
-          </label>
-          <label>
-            Telefone do pai
-            <input
-              type="tel"
-              value={profile.fatherPhone || ""}
-              onChange={(event) =>
-                setProfile((current) => ({
-                  ...current,
-                  fatherPhone: event.target.value,
-                }))
-              }
-            />
-            {profile.fatherPhone ? (()=>{const wa=whatsappNumber(profile.fatherPhone);return (
-              <span>
-                <a href={`tel:${profile.fatherPhone}`}>Ligar</a>
-                {wa.href?<> · <a href={wa.href} target="_blank" rel="noreferrer">WhatsApp</a></>:null}
-                {wa.missingDdd?<> · Falta o DDD para usar o WhatsApp.</>:null}
-              </span>
-            );})() : null}
-          </label>
-          <label>
-            Nome da mãe
-            <input
-              value={profile.motherName || ""}
-              onChange={(event) =>
-                setProfile((current) => ({
-                  ...current,
-                  motherName: event.target.value,
-                }))
-              }
-            />
-            <button onClick={() => void pickContact("mother")}>
-              Buscar nos contatos
-            </button>
-          </label>
-          <label>
-            Telefone da mãe
-            <input
-              type="tel"
-              value={profile.motherPhone || ""}
-              onChange={(event) =>
-                setProfile((current) => ({
-                  ...current,
-                  motherPhone: event.target.value,
-                }))
-              }
-            />
-            {profile.motherPhone ? (()=>{const wa=whatsappNumber(profile.motherPhone);return (
-              <span>
-                <a href={`tel:${profile.motherPhone}`}>Ligar</a>
-                {wa.href?<> · <a href={wa.href} target="_blank" rel="noreferrer">WhatsApp</a></>:null}
-                {wa.missingDdd?<> · Falta o DDD para usar o WhatsApp.</>:null}
-              </span>
-            );})() : null}
-          </label>
-          {phone&&<h3>Mensalidade</h3>}
+        </div>
+        {!profile.active && <small className={editor71.warning}>Ao inativar, a criança sai de todas as turmas e chamadas futuras, sem apagar o histórico.</small>}
+      </section>
+      <section className={editor71.block}>
+        <h3>Responsáveis</h3>
+        <div className={editor71.legend} aria-hidden="true">
+          <span>Vínculo</span><span>Nome completo</span><span>Telefone com DDD</span><span>Ações</span>
+        </div>
+        <div className={editor71.contacts}>
+          {(["mother", "father"] as const).map((role) => {
+            const mother = role === "mother";
+            const who = mother ? "da mãe" : "do pai";
+            const nameKey = mother ? "motherName" : "fatherName";
+            const telKey = mother ? "motherPhone" : "fatherPhone";
+            const number = profile[telKey] || "";
+            const wa = whatsappNumber(number);
+            const dial = number.replace(/[^0-9+]/g, "");
+            return (
+              <div key={role} data-contact71={role} className={editor71.contact}>
+                <strong>{mother ? "Mãe" : "Pai"}</strong>
+                <label>
+                  <span>Nome completo</span>
+                  <input name={nameKey} aria-label={"Nome " + who} placeholder={"Nome " + who}
+                    value={profile[nameKey] || ""}
+                    onChange={event => setProfile(current => ({ ...current, [nameKey]: event.target.value }))} />
+                </label>
+                <label>
+                  <span>Telefone com DDD</span>
+                  <input type="tel" inputMode="tel" name={telKey} aria-label={"Telefone " + who}
+                    placeholder="(DD) 00000-0000"
+                    value={editingPhone === role ? number : displayPhone71(number)}
+                    onFocus={() => setEditingPhone(role)} onBlur={() => setEditingPhone(null)}
+                    onChange={event => setProfile(current => ({ ...current, [telKey]: event.target.value }))} />
+                </label>
+                <div className={editor71.tools}>
+                  <button type="button" aria-label={"Buscar contato " + who} onClick={() => void pickContact(role)}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="17" height="20" rx="3"/><path d="M2 7h5M2 12h5M2 17h5M10 17a4 4 0 0 1 8 0"/><circle cx="14" cy="9" r="2.5"/></svg>
+                    <span className={editor71.long}>Buscar nos contatos</span><span className={editor71.short}>Contatos</span>
+                  </button>
+                  {/\d/.test(dial) && <a href={"tel:" + dial} aria-label={"Ligar para o telefone " + who}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h4l2 5-2 2c1 3 3 5 6 6l2-2 5 2v4q0 2-3 1A18 18 0 0 1 3 6Q2 3 4 3Z"/></svg>
+                    <span className={editor71.long}>Ligar</span>
+                  </a>}
+                  {wa.href && <a href={wa.href} className={editor71.whatsapp} target="_blank" rel="noreferrer" aria-label={"WhatsApp " + who}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21l1.3-4A9.5 9.5 0 1 1 8 20Z"/><path d="M8 8q1 7 8 8m-8-8 2 2m6 6-2-2"/></svg>
+                    WhatsApp
+                  </a>}
+                </div>
+                {wa.missingDdd && <small className={editor71.warning}>Falta o DDD para usar o WhatsApp.</small>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <details className={editor71.fold} open={!phone} data-billing71="">
+        <summary>Mensalidade e cobrança <small>{summary}</small></summary>
+        <div className={editor71.billing}>
           <label>
             Valor mensal
             <input
@@ -2861,10 +2780,10 @@ function StudentEditor({
                 }))
               }
             />
-            <small>{new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(profile.monthlyAmount||0)}</small>
+            <small>{amount}</small>
           </label>
           <label>
-            Dia do vencimento
+            Vencimento (dia)
             <input
               type="number"
               min="1"
@@ -2896,7 +2815,7 @@ function StudentEditor({
           </label>
           {profile.billingMode === "ONE_TIME" ? (
             <label>
-              Mês em que a parcela única foi paga
+              Mês do pagamento
               <input
                 type="month"
                 value={profile.oneTimePaymentCompetence || ""}
@@ -2912,7 +2831,7 @@ function StudentEditor({
           ) : null}
           {profile.billingMode === "INSTALLMENTS" ? (
             <label>
-              Quantidade de parcelas
+              Nº de parcelas
               <input
                 type="number"
                 min="1"
@@ -2926,9 +2845,11 @@ function StudentEditor({
               />
             </label>
           ) : null}
-          <label>
-            Observações
-            <textarea
+        </div>
+      </details>
+      <details className={editor71.fold}>
+        <summary>Observações <small>{profile.notes?.trim() ? "Ver observação" : "Nenhuma observação"}</small></summary>
+            <textarea aria-label="Observações"
               rows={3}
               value={profile.notes || ""}
               onChange={(event) =>
@@ -2938,31 +2859,9 @@ function StudentEditor({
                 }))
               }
             />
-          </label>
-        </div>
-        <section className={styles.studentHistory}>
-          <div className={styles.studentHistoryHead}>
-            <div>
-              <h3>Histórico da criança</h3>
-              <p>Linha do tempo do semestre com turmas, aulas, faltas e reposições.</p>
-            </div>
-            <span>{historyItems.length} registros</span>
-          </div>
-          <div className={styles.studentHistoryMetrics}>
-            {([ ["present","Presenças",present], ["absent","Faltas",absent], ["pending","Reposições pendentes",studentHistory.metrics.pending], ["replaced","Reposições com presença",studentHistory.metrics.replaced], ["cancelled","Cancelamentos",studentHistory.metrics.cancelled] ] as const).map(([key,label,value])=><button type="button" key={key} aria-pressed={historyFilter===key} onClick={()=>setHistoryFilter(current=>current===key?null:key)}><small>{label}</small><strong>{value}</strong></button>)}
-          </div>
-          <button type="button" aria-pressed={!historyFilter} onClick={()=>setHistoryFilter(null)}>Todos / Histórico completo</button>
-          {profile.notes?.trim()?<div className={styles.studentHistoryNote}><strong>Observação atual</strong><p>{profile.notes}</p></div>:null}
-          <div className={styles.timeline}>
-            {historyItems.length?historyItems.map((item,index)=><article key={`${item.type}-${item.date}-${index}`}>
-              <time>{formatDate(item.date)}</time>
-              <span className={styles.timelineDot}/>
-              <div><small>{item.type}</small><strong>{item.title}</strong><p>{item.detail}</p></div>
-            </article>):<p>Nenhum registro disponível neste filtro e semestre.</p>}
-          </div>
-        </section>
-        <KidsStudentReplacementBalance data={{ ...data, classes: draft }} studentId={studentId} />
-        <h3>Turmas da criança</h3>
+      </details>
+      <details className={editor71.fold}>
+        <summary>Turmas da criança <small>{memberships.length === 1 ? memberships[0].name : memberships.length + " turmas"}</small></summary>
         <div className={styles.enrollmentList}>
           {memberships.map((group) => {
             const student = group.students.find(
@@ -3035,33 +2934,62 @@ function StudentEditor({
             </button>
           </div>
         ) : null}
-  </>);
+      </details>
+      <details className={editor71.fold}>
+        <summary>Histórico e reposições <small>Ver detalhes</small></summary>
+        <section className={styles.studentHistory}>
+          <div className={styles.studentHistoryHead}>
+            <div>
+              <h3>Histórico da criança</h3>
+              <p>Linha do tempo do semestre com turmas, aulas, faltas e reposições.</p>
+            </div>
+            <span>{historyItems.length} registros</span>
+          </div>
+          <div className={styles.studentHistoryMetrics}>
+            {([ ["present","Presenças",present], ["absent","Faltas",absent], ["pending","Reposições pendentes",studentHistory.metrics.pending], ["replaced","Reposições com presença",studentHistory.metrics.replaced], ["cancelled","Cancelamentos",studentHistory.metrics.cancelled] ] as const).map(([key,label,value])=><button type="button" key={key} aria-pressed={historyFilter===key} onClick={()=>setHistoryFilter(current=>current===key?null:key)}><small>{label}</small><strong>{value}</strong></button>)}
+          </div>
+          <button type="button" aria-pressed={!historyFilter} onClick={()=>setHistoryFilter(null)}>Todos / Histórico completo</button>
+          {profile.notes?.trim()?<div className={styles.studentHistoryNote}><strong>Observação atual</strong><p>{profile.notes}</p></div>:null}
+          <div className={styles.timeline}>
+            {historyItems.length?historyItems.map((item,index)=><article key={`${item.type}-${item.date}-${index}`}>
+              <time>{formatDate(item.date)}</time>
+              <span className={styles.timelineDot}/>
+              <div><small>{item.type}</small><strong>{item.title}</strong><p>{item.detail}</p></div>
+            </article>):<p>Nenhum registro disponível neste filtro e semestre.</p>}
+          </div>
+        </section>
+        <KidsStudentReplacementBalance data={{ ...data, classes: draft }} studentId={studentId} />
+      </details>
+    </>
+  );
   return (
-    <div className={styles.modalBackdrop}>
-      <section className={styles.modal}>
-        <div className={styles.modalHead}>
+    <div className={styles.modalBackdrop + " " + editor71.backdrop}>
+      <section data-profile71="" role="dialog" aria-modal="true" aria-labelledby="profile-title71"
+        className={styles.modal + " " + editor71.dialog}>
+        <div className={styles.modalHead + " " + editor71.head}>
           <div>
             <span className={styles.categoryDots}>
               {memberships.map((group) => (
                 <CategoryDot key={group.id} category={group.category} />
               ))}
             </span>
-            <h2>Dados da criança</h2>
+            <h2 id="profile-title71">Editar cadastro</h2>
             <p>
               {memberships.length} turma{memberships.length === 1 ? "" : "s"} ·{" "}
               {present} presenças · {absent} faltas
             </p>
-            <button onClick={printStudentReport}>
-              🖨️ Baixar relatório PDF
-            </button>
           </div>
-          <button onClick={onClose}>×</button>
+          <button type="button" aria-label="Baixar relatório PDF" onClick={printStudentReport}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5Zm9 0v6h6M9 12h7m-7 5h4"/></svg>
+            <span>Relatório </span>PDF
+          </button>
+          <button type="button" aria-label="Fechar cadastro" onClick={onClose}>×</button>
         </div>
-        {phone?<div className="m53-childbody">{fields}</div>:fields}
-        <div className={styles.modalActions}>
-          <button onClick={onClose}>Cancelar</button>
-          <button className={styles.primary} onClick={save}>
-            Salvar criança
+        <div data-body71="" className={editor71.body + (phone ? " m53-childbody" : "")}>{fields}</div>
+        <div data-actions71="" className={styles.modalActions + " " + editor71.actions}>
+          <button type="button" data-cancel71="" onClick={onClose}>Cancelar</button>
+          <button type="button" data-save71="" className={styles.primary} onClick={save}>
+            Salvar cadastro
           </button>
         </div>
       </section>

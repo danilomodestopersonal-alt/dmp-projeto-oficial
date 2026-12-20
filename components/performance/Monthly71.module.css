@@ -1,0 +1,99 @@
+/* Match the DMP performance overrides in the existing responsive layer. */
+@layer dmpDesktop52 {
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .cards > article {
+    display: grid !important;
+    grid-template-columns: 36px minmax(0, 1fr) !important;
+    align-items: center;
+    min-width: 0;
+    min-height: 64px;
+    gap: 11px !important;
+    padding: 9px 13px !important;
+    border: 1px solid #dbe5df !important;
+    border-radius: 12px !important;
+    background: #fff !important;
+    color: #153d33 !important;
+    box-shadow: none !important;
+  }
+
+  .symbol[data-sport71] {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    flex: none;
+    vertical-align: middle;
+  }
+
+  .cards > article > .symbol { width: 36px; height: 36px; display: block; }
+  .copy {
+    min-width: 0;
+    container: sport71 / inline-size;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .copy > b { display: block; font-size: 15px; font-weight: 700; }
+  .numbers { margin-top: 3px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 7px; }
+  .numbers strong { font-weight: 700; font-size: 15px !important; line-height: 1.2 !important; color: #153d33 !important; }
+  .numbers small { font-size: 13px !important; font-weight: 500; color: #516960 !important; }
+  .numbers small::before { content: "·"; margin-right: 7px; }
+  @container sport71 (max-width: 216px) {
+    .numbers { display: grid; gap: 1px; }
+    .numbers small::before { content: none; }
+  }
+
+  .markers {
+    min-width: 0;
+    align-self: center;
+    container: day71 / inline-size;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 3px !important;
+    padding: 2px 0 !important;
+  }
+
+  main .markers[data-day71] > button[data-activity71] {
+    display: grid !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    max-width: 100%;
+    flex: none;
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: transparent !important;
+    padding: 0 !important;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .markers > button > .symbol { width: 100%; height: 100%; display: block; }
+  .markers > button:focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 4px #17483b; }
+  .markers > button:hover { filter: brightness(1.13); }
+  @container day71 (max-width: 62px) {
+    main .markers[data-day71] > button[data-activity71]:not(:only-child) { width: 24px !important; height: 25px !important; }
+  }
+  @container day71 (min-width: 41px) and (max-width: 50px) {
+    main .markers[data-day71] > button[data-activity71]:not(:only-child) { width: calc((100% - 3px) / 2) !important; }
+  }
+
+  @media (max-width: 999.98px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .cards > article { grid-template-columns: 30px minmax(0, 1fr) !important; padding: 7px 8px !important; gap: 7px !important; }
+    .cards > article > .symbol { width: 30px; height: 30px; }
+    .copy > b { font-size: 13px; }
+    .numbers { margin-top: 2px; }
+    .numbers strong { font-size: 14px !important; }
+    .numbers small { font-size: 12px !important; }
+    main .markers[data-day71] > button[data-activity71] { width: 26px !important; height: 26px !important; }
+  }
+  @media (max-width: 359px) {
+    .cards > article { grid-template-columns: 24px minmax(0, 1fr) !important; padding: 6px !important; gap: 5px !important; }
+    .cards > article > .symbol { width: 24px; height: 24px; }
+  }
+}

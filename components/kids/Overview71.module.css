@@ -1,0 +1,75 @@
+.categories,.box,.lookup {
+ background:#fff;border:1px solid #d7e5dc;color:#143f35;border-radius:14px;min-width:0;
+}
+.categories {
+ border-top:0;border-radius:0 0 14px 14px;display:flex;align-items:center;padding:3px 10px;
+}
+.categories h3{font-size:14px;font-weight:700;margin:0;padding:0 12px 0 7px}
+.categories>div{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.categories button,.mobile button {
+ background:none;border:0;color:inherit;font:inherit;min-width:0;cursor:pointer;line-height:1.28;
+}
+.categories.categories button{display:flex;align-items:center;gap:6px;font-weight:500;min-height:44px;font-size:14px;padding:4px clamp(5px,.85vw,16px);position:relative}
+.categories button:before,.band button:before{content:"";position:absolute;left:0;top:24%;height:52%;width:1px;background:#dce9e2}
+.categories button[data-empty=true]{color:#516d64}
+.categories button strong{margin-left:auto;font-size:16px}
+.categories button:hover,.mobile button:hover{background:#eff7f3;color:#0b5741}
+.categories svg,.lesson svg,.list svg{flex-shrink:0;display:inline-block}
+.categories button:focus-visible,.mobile button:focus-visible{outline:2px solid #e89527;outline-offset:-3px}
+.mobile{display:grid;gap:11px;grid-template-columns:minmax(0,1fr);font-size:14px;color:#163e35;min-width:0;container-type:inline-size}
+.head{display:flex;justify-content:space-between;gap:4px;align-items:center}
+.head h2{margin:0;color:#123e34;font-size:17px;line-height:1.22}
+.head h2 small{font-size:13px;color:#516d64;font-weight:500;padding-left:7px}
+.head button{font-size:14px;color:#075b42;font-weight:650;padding:0 2px;min-height:40px}
+.mobile>.head>button{border:1px solid #d7e5dc;border-radius:9px;background:white;padding:4px 10px}
+.lookup{position:relative;border-radius:10px;display:flex;align-items:center;gap:6px;padding:0 10px}
+.lookup input{border:0;background:transparent;min-height:42px;color:#163e35;width:100%;min-width:0;font:inherit;font-size:16px}
+.lookup>div button,.lookup p{display:flex;justify-content:space-between;width:100%;text-align:left;padding:9px;min-height:42px;overflow-wrap:anywhere}
+.lookup>div {background:#fff;position:absolute;inset:auto -1px -1px;transform:translateY(100%);border:1px solid #c6d8d0;box-shadow:0 4px 12px #0b3a2915;z-index:3;max-height:260px;overflow-y:auto;border-radius:0 0 10px 10px}
+.band{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#0e4d3e;padding:0 5px;color:white;border-radius:14px 14px 0 0}
+.band button{grid-column:span 2;display:grid;align-content:start;gap:3px;justify-items:center;text-align:center;position:relative;font-size:13px;font-weight:700;padding:10px 2px}
+.band button:hover{background:#ffffff11;color:white}
+.band button:first-child:before,.band button:nth-child(4):before{display:none}
+.band button:nth-child(n+4){grid-column:span 3;border-top:1px solid #ffffff46}
+.band button:before{background:#ffffff46}
+.band button:nth-child(3) b{color:#e1fd8b}
+.band button b{font-weight:750;font-size:21px}
+.band button strong{font-size:15px}
+.band button small{font-weight:450;font-size:12px;color:#d6efe5}
+.box{padding:3px 12px 12px}
+.box p{margin:5px 0;color:#4f6d62}
+.box .lesson{background:#eef6f1;text-align:left;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;border-radius:10px;padding:11px 9px;width:100%;margin:3px 0 6px}
+.lesson b,.list button span{display:flex;align-items:center;gap:5px}
+.lesson strong{font-size:12px;text-align:right;color:#0c563e}
+.lesson strong:first-child{font-size:17px;color:#103d33}
+.lesson span{grid-column:span 2;color:#4d695f;font-size:13px}
+.list{max-height:245px;overflow-y:auto}
+.list button{width:100%;display:grid;grid-template-columns:1.15fr 1.25fr .5fr 1.15fr;align-items:center;text-align:left;font-size:13px;padding:10px 1px;gap:4px;border-top:1px solid #dce9e2;min-height:44px}
+.list button b:first-child{text-transform:capitalize}
+.list strong{text-align:right;color:#086340;font-size:12px}
+.list strong[data-load=over]{color:#af2c1e}
+.list strong[data-load=full]{color:#8a5900}
+@media(max-width:1210px){.categories.categories button{padding:5px 7px;font-size:13px}.categories h3{font-size:13px}}
+@media(max-width:1010px){
+ .categories{display:block;padding:6px 8px}.categories h3{margin:4px 0;font-size:14px}
+ .categories>div{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .categories button:nth-child(n+4){border-top:1px solid #dce9e2}
+ .categories button:nth-child(3n+1):before{display:none}
+ .categories button strong{font-size:14px}
+}
+@container(max-width:375px){
+ .mobile .categories{padding:5px 2px}
+ .mobile .categories button{font-size:12px;gap:3px;padding:4px}
+ .categories svg,.list svg{width:13px}
+ .list button,.band button{font-size:12px}
+ .band button small{font-size:11px}
+}
+@container(max-width:328px){
+ .mobile .categories>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .categories button:nth-child(n+3){border-top:1px solid #dce9e2}
+ .categories button:before{display:none}
+ .list button{grid-template-columns:1fr 1fr auto}
+ .list button strong{grid-column:1/-1;text-align:left}
+ .box .lesson{gap:6px}.lesson b{font-size:12px}
+ .head button{font-size:12px}.head h2{font-size:15px}
+}

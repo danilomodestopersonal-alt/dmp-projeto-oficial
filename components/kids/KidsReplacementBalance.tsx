@@ -16,6 +16,7 @@ import {
 } from "@/lib/kids/replacement-balance";
 import {bindReplacementModalBack} from "@/lib/kids/modal-back";
 import styles from "./KidsReplacementBalance.module.css";
+import overview from "./ReplacementOverview71.module.css";
 
 function fmtDate(value: string) {
   const [year, month, day] = value.split("-");
@@ -283,12 +284,13 @@ function OperationProgress({value}:{value:number}){
   </div>;
 }
 
-export function KidsReplacementOperationSummary({data,historical=false,compact=false,onOpen,onOpenStudent,studentTarget,onCloseDetail,exportPeriod}:{historical?:boolean;exportPeriod?:OperationPeriod;studentTarget?:string;onCloseDetail?:()=>void;data:KidsData|null;compact?:boolean;onOpen?:()=>void;onOpenStudent?:(studentId:string)=>void}) {
+export function KidsReplacementOperationSummary({data,historical=false,compact=false,onOpen,onOpenStudent,studentTarget,onCloseDetail,exportPeriod,onManage71}:{historical?:boolean;exportPeriod?:OperationPeriod;studentTarget?:string;onCloseDetail?:()=>void;data:KidsData|null;compact?:boolean;onOpen?:()=>void;onOpenStudent?:(studentId:string)=>void;onManage71?:()=>void}) {
   const [chosenPeriod,setPeriod]=useState<OperationPeriod>("semester");
   const period=exportPeriod||chosenPeriod;
   const [detail,setDetail]=useState<OperationDetail|null>(studentTarget?"generated":null);
   const [detailSearch,setDetailSearch]=useState("");
   const [expandedStudent,setExpandedStudent]=useState<string|null>(studentTarget||null);
+  const [showExports,setShowExports]=useState(false);
   const detailRef=useMemo(()=>({current:null as HTMLElement|null}),[]);
   function closeDetail(){setDetail(null);onCloseDetail?.();}
   useEffect(()=>{if(studentTarget)detailRef.current?.querySelector<HTMLButtonElement>('[aria-label="Fechar detalhamento"]')?.focus();},[studentTarget]);
@@ -401,7 +403,41 @@ export function KidsReplacementOperationSummary({data,historical=false,compact=f
 
   if(exportPeriod)return <div className="row52"><button type="button" onClick={()=>exportPanelReport("pdf")}>Exportar PDF</button><button type="button" onClick={()=>exportPanelReport("png")}>Exportar imagem</button></div>;
   return <>
-    {!studentTarget?<section className={`${styles.operationPanel} ${compact?styles.operationCompact:""}`}>
+    {studentTarget?null:onManage71?<section className={overview.card} aria-label="Reposições">
+      <div className={overview.heading}>
+        <h2>Reposições</h2>
+        <button type="button" onClick={onManage71}>Gerenciar <span aria-hidden="true">→</span></button>
+      </div>
+      <div className={overview.actions}>
+        <button type="button" aria-pressed={period==="semester"} onClick={()=>setPeriod("semester")}>Semestre</button>
+        <button type="button" aria-pressed={period==="month"} onClick={()=>setPeriod("month")}>Este mês</button>
+        <button type="button" aria-expanded={showExports} onClick={()=>setShowExports(open=>!open)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+          </svg>
+          Exportar
+        </button>
+      </div>
+      {showExports&&<div className={overview.actions}>
+        <button type="button" onClick={()=>{setShowExports(false);exportPanelReport("pdf")}}>Exportar PDF</button>
+        <button type="button" onClick={()=>{setShowExports(false);exportPanelReport("png")}}>Exportar imagem</button>
+      </div>}
+      <div className={overview.status}>
+        <button type="button" onClick={()=>openDetail("pending")}>
+          <strong>{metric.creditsPending}</strong>
+          <span>{metric.creditsPending===1?"pendente":"pendentes"} · {metric.studentsWaiting} {metric.studentsWaiting===1?"aluno":"alunos"}</span>
+        </button>
+        <b>{metric.creditsCoverage}% compensados</b>
+      </div>
+      <div className={overview.track} aria-hidden="true"><span style={{width:`${metric.creditsCoverage}%`}}/></div>
+      <p>{metric.creditsGenerated} {metric.creditsGenerated===1?"crédito gerado":"créditos gerados"} {period==="month"?"neste mês":"no semestre"}</p>
+      <div className={overview.stats}>
+        <button type="button" onClick={()=>openDetail("performed")}><strong>{metric.creditsPerformed}</strong>Com presença</button>
+        <button type="button" onClick={()=>openDetail("absent")}><strong>{metric.absentReplacements}</strong>Faltas com consumo</button>
+        <button type="button" onClick={()=>openDetail("advance")}><strong>{metric.creditsAdvance}</strong>Antecipados</button>
+      </div>
+      <button type="button" className={overview.history} onClick={()=>openDetail("generated")}>Histórico por aluno <span aria-hidden="true">›</span></button>
+    </section>:<section className={`${styles.operationPanel} ${compact?styles.operationCompact:""}`}>
       <div className={styles.operationHeading}>
         <div>
           <span>REPOSIÇÕES KIDS · CONTROLE INDIVIDUAL</span>
@@ -432,7 +468,7 @@ export function KidsReplacementOperationSummary({data,historical=false,compact=f
         <button type="button" onClick={()=>openDetail("advance")} className={metric.creditsAdvance?styles.statPositive:""}><span className={styles.statIcon}>↗</span><small>Créditos antecipados</small><strong>{metric.creditsAdvance}</strong><em>Ver saldos positivos →</em></button>
       </div>
 
-    </section>:null}
+    </section>}
 
     {detail?<div className={styles.detailBackdrop} onMouseDown={event=>{if(event.currentTarget===event.target)closeDetail();}}>
       <section ref={detailRef} style={studentTarget?{gridTemplateRows:"auto minmax(0,1fr)",width:"min(950px,100%)"}:undefined} className={styles.detailDialog} role="dialog" aria-modal="true" aria-label={detailMeta[detail].title} onKeyDown={event=>{if(studentTarget&&event.key==="Tab"){const controls=[...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled])')].filter(el=>el.getClientRects().length>0);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeDetail();}}}>

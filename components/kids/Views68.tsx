@@ -1,5 +1,7 @@
 "use client"
 import {useState,useMemo,useEffect} from "react"
+import {Ball71} from "./Overview71"
+import ui71 from "./Overview71.module.css"
 import agenda from "./Agenda70.module.css"
 import type {KidsClass,KidsData,KidsLesson,KidsCategory,KidsStudent} from "@/types/kids"
 import type {FinanceData} from "@/types/financeiro"
@@ -40,7 +42,14 @@ function registry(groups:KidsClass[]){
 export function Levels68({data,open}:{data:KidsData;open:(l:string)=>void}){
  const kids=registry(data.classes.map(g=>kidsClassAt(g,kidsSemesterDay()))).filter(x=>x.groups.length)
  const counts=levels.map(l=>kids.filter(x=>x.groups[0].category===l).length)
- return <div className="d68"><h3>Alunos por categoria · {kids.length} ativos</h3><div className="bar68">{levels.map((l,i)=>l!=="YELLOW"||counts[i]?<button style={{flex:1}} key={l} onClick={()=>open(l)}>{dot(l)}<br/><strong style={{fontSize:22}}>{counts[i]}</strong></button>:null)}</div>{kids.some(x=>new Set(x.groups.map(g=>g.category)).size>1)&&<small>Para alunos em mais de um nível, o total considera a primeira turma ativa.</small>}</div>
+ return <div className={ui71.categories} data-categories71="">
+   <h3 title="Cada aluno conta uma vez, pela primeira turma ativa.">Alunos por bola</h3>
+   <div>{levels.map((l,i)=>l!=="YELLOW"||counts[i]?
+     <button key={l} onClick={()=>open(l)} data-level71={l} data-empty={!counts[i]}
+       aria-label={"Bola "+colors[l]+", "+counts[i]+(counts[i]===1?" aluno":" alunos")}>
+       <Ball71 level={l}/>{colors[l]}<strong>{counts[i]}</strong>
+     </button>:null)}</div>
+ </div>
 }
 export function Students68({data,initial,level,edit,save,report,finance}:{data:KidsData;initial:string;level:string;edit:(id:string)=>void;save:Save;report:(id:string)=>void;finance:FinanceData|null}){
  const [id,pick]=useState(initial),[tab,choose]=useState("Cadastro"),[query,find]=useState(""),[inactive,toggle]=useState(false),[course,courseSet]=useState(""),[l,set]=useState(level),[plan,next]=useState(false)

@@ -92,9 +92,17 @@ async function check({start, resize, wait, click, inspect, runJS, visible, shot}
     await shot('Ocupacao70-' + width);
     await filter('ALL-free', ['mon','mid','late']);
     await filter('ALL-classes', ['mon','tue','early','mid','late']);
-    await filter('ALL-pupils', ['mon','tue','early','late']);
+    await filter('ALL-pupils', []);
+    A.deepEqual(await inspect(()=>{
+      const list=[...document.querySelectorAll('[data-term69] [data-pupil71]')].map(b=>b.dataset.pupil71);
+      return [list.length,new Set(list).size];
+    }),[20,20]);
     await filter('RED-free', ['mon','mid']);
-    await filter('RED-pupils', ['mon']);
+    await filter('RED-pupils', []);
+    A.deepEqual(await inspect(()=>{
+      const list=[...document.querySelectorAll('[data-term69] [data-pupil71]')].map(b=>b.dataset.pupil71);
+      return [list.length,new Set(list).size];
+    }),[5,5]);
     await filter('RED-classes', ['mon','mid']);
     await filter('ORANGE-free', ['late']);
     await filter('GREEN-classes', []);

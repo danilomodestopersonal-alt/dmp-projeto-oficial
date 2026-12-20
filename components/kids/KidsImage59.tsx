@@ -1,5 +1,6 @@
 "use client";
 import {useLayoutEffect,useRef,useState} from "react";
+import {defaultReportMessage,reportTemplate,reportText} from "@/lib/kids/report-message71";
 import styles from "./KidsImage59.module.css";
 type Contact={label:string;phone?:string};
 type Props={semester:string;html:string;title:string;period:string;contacts:Contact[]};
@@ -19,10 +20,9 @@ export default function KidsImage59({semester,html,title,period,contacts}:Props)
  const [files,setFiles]=useState<File[]>([]), [index,select]=useState(0),[url,setUrl]=useState("");
  const [message,say]=useState(""),[busy,lock]=useState(false),[share,choose]=useState(false);
  const [recipient,pick]=useState(""),[copied,mark]=useState(false),[mobile,setMobile]=useState(false);
- const original="Olá, tudo bem? 😊\n\nSegue o relatório individual de {aluno}, referente ao {semestre}, com as informações de frequência, aulas realizadas e reposições.\n\nQualquer dúvida, estou à disposição!\n\nDanilo Modesto\nDS Tennis 🎾";
- const [template,setTemplate]=useState(original);
- useLayoutEffect(()=>{try{setTemplate(localStorage.getItem("dmp.kids.wa68")||original)}catch{}},[])
- const content=template.replaceAll("{aluno}",()=>title.replace(/^Relatório de /,"").split(" ")[0]).replaceAll("{semestre}",semester);
+ const [template,setTemplate]=useState(defaultReportMessage);
+ useLayoutEffect(()=>{try{setTemplate(reportTemplate(localStorage.getItem("dmp.kids.wa68")))}catch{}},[])
+ const content=reportText(template,title,semester);
  const file=files[index];
  const destination=phone(contacts[Number(recipient)-1]?.phone);
  function close(){
@@ -92,7 +92,7 @@ export default function KidsImage59({semester,html,title,period,contacts}:Props)
        <details><summary>Texto padrão · Configurar neste aparelho</summary>
         <textarea rows={8} style={{width:"100%"}} value={template} onChange={e=>setTemplate(e.target.value)}/>
         <button disabled={!template.trim()} onClick={()=>{try{localStorage.setItem("dmp.kids.wa68",template);say("Texto salvo neste navegador.")}catch{say("Armazenamento indisponível.")}}}>Salvar modelo</button>
-        <button onClick={()=>setTemplate(original)}>Restaurar texto</button></details>
+        <button onClick={()=>setTemplate(defaultReportMessage)}>Restaurar texto</button></details>
        <p style={{whiteSpace:"pre-wrap"}}>{content}</p>
        <div className={styles.line}><button disabled={busy} onClick={()=>void copy()}>Copiar imagem</button>
        {destination&&<button disabled={busy||!content.trim()} onClick={async()=>{

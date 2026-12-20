@@ -1,0 +1,191 @@
+/* O formulário rola entre o cabeçalho e as ações, sem sobrepor campos. */
+.backdrop.backdrop {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  padding:12px;
+}
+.backdrop .dialog {
+  --line71:#dde7e3;
+  --muted71:#506b63;
+  display:flex;
+  flex-direction:column;
+  width:min(980px,100%);
+  min-width:0;
+  max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px);
+  padding:0 20px;
+  overflow:hidden;
+  border-radius:17px;
+  color:#193f36;
+}
+.dialog .head, .dialog .actions {
+  flex:none;
+  align-items:center;
+  gap:10px;
+  margin:0;
+  position:static;
+  background:white;
+}
+.dialog .head {padding:14px 0 12px}
+.dialog .actions {
+  border-top:1px solid var(--line71);
+  padding:11px 0 max(11px,env(safe-area-inset-bottom));
+}
+.dialog .actions button {padding:10px 18px; border-radius:10px}
+.head > div:first-child {flex:1; min-width:0; gap:5px 9px}
+.head h2 {font-size:21px;line-height:1.15}
+.head p {font-size:14px}
+.dialog .head > button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  border-radius:9px;
+  padding:7px 12px;
+  font-size:14px;
+  min-height:38px;
+}
+.head button span {margin-right:.3em}
+.dialog .head > button:last-child {font-size:21px; line-height:1; width:38px}
+.dialog svg {width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.head svg {margin-right:7px}
+.dialog .body {
+  flex:1 1 auto;
+  min-height:0;
+  min-width:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:0 4px;
+  scroll-padding:14px;
+}
+.block {padding:13px 0 15px}
+.block + .block, .fold {border-top:1px solid var(--line71)}
+.block h3 {margin:0 0 10px; font-size:17px}
+.block .identity, .billing {
+  display:grid;
+  grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.1fr);
+  gap:12px;
+  margin:0;
+  align-items:start;
+}
+.billing {grid-template-columns:repeat(4,minmax(0,1fr))}
+.billing:has(> label:last-child:nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.dialog .block label, .dialog .billing label, .legend {
+  font-size:14px;
+  font-weight:650;
+  color:var(--muted71);
+  line-height:1.3;
+  gap:6px;
+  min-width:0;
+}
+.dialog .body :is(input,select,textarea) {
+  color:#173f36;
+  font-size:15px;
+  font-weight:450;
+  line-height:1.3;
+  border-radius:9px;
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  margin:0;
+  padding:8px 10px;
+  box-sizing:border-box;
+}
+.dialog .body :is(input,select,textarea):focus-visible {outline:2px solid #138063; outline-offset:1px}
+.dialog .body small {color:var(--muted71); font-weight:450}
+.dialog .body .warning {color:#8b450b; display:block; font-size:13px; margin-top:6px; grid-column:2/-1}
+.legend, .contact {
+  display:grid;
+  grid-template-columns:66px minmax(0,1fr) minmax(185px,.76fr) 304px;
+  column-gap:12px;
+  align-items:center;
+}
+.contacts {display:grid; gap:10px; margin-top:6px}
+.contact > label > span, .tools .long {display:none}
+.tools {display:flex; flex-wrap:wrap; align-items:center; gap:7px}
+.dialog .tools :is(button,a) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  font-size:14px;
+  font-weight:650;
+  color:#065e4a;
+  text-decoration:none;
+  border:1px solid #c9dad4;
+  padding:7px 10px;
+  border-radius:9px;
+  min-height:40px;
+  box-sizing:border-box;
+  background:white;
+}
+.dialog .tools .whatsapp {background:#e8f7ef; border-color:#bde8d0}
+.dialog .tools :is(button,a):hover {background:#e0f3e9}
+.fold summary {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  cursor:pointer;
+  padding:12px 4px 12px 0;
+  min-height:44px;
+  font-size:16px;
+  font-weight:700;
+  list-style:none;
+}
+.fold summary::-webkit-details-marker {display:none}
+.fold summary small {margin-left:auto; text-align:right; font-size:14px; overflow-wrap:anywhere}
+.fold summary::after {
+  content:"";
+  flex:none;
+  width:7px;
+  height:7px;
+  border:solid var(--muted71);
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+  margin:0 5px 3px;
+}
+.fold[open] {padding-bottom:14px}
+.fold[open] summary::after {transform:rotate(225deg); margin-bottom:0; margin-left:auto}
+.fold[open] summary small {display:none}
+@media (max-width:999.98px) {
+  .backdrop .dialog {height:calc(100vh - 16px); height:calc(100dvh - 16px)}
+}
+@media (max-width:840px) {
+  .backdrop .dialog {padding:0 12px}
+  .legend, .tools .short {display:none}
+  .contacts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .contact {
+    grid-template-columns:minmax(0,1fr) auto;
+    align-content:start;
+    min-width:0;
+    padding:12px;
+    gap:10px;
+    border:1px solid var(--line71);
+    background:#f8fbfa;
+    border-radius:12px;
+  }
+  .contact > label, .dialog .contact .warning {grid-column:1/-1}
+  .contact > label > span, .tools .long {display:inline}
+  .tools {display:contents}
+  .dialog .tools button {grid-area:1/2; border:0; background:transparent; padding:0; min-height:35px}
+  .dialog .tools a:last-child:first-of-type {grid-column:1/-1}
+  .billing {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px) {
+  .block .identity, .contacts, .billing, .billing:has(> label:last-child:nth-child(3)) {grid-template-columns:minmax(0,1fr)}
+  .dialog .head {gap:6px}
+  .dialog .head h2 {font-size:17px}
+  .head p {font-size:12px}
+  .dialog .head > button {padding:6px 9px}
+  .head button span, .head svg {display:none}
+  .block h3 {margin-bottom:8px}
+  .block .identity, .contacts {margin-top:9px}
+  .fold summary {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; font-size:15px}
+  .fold summary small {grid-column:1; text-align:left; margin:0; font-size:13px}
+  .fold summary::after {grid-area:1/2/3/3}
+  .dialog .actions button {padding:9px 12px; font-size:14px}
+}
+@media (max-height:500px) {
+  .head p {display:none}
+  .dialog .head, .dialog .actions {padding:5px 0}
+}

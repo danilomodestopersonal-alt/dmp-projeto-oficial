@@ -68,10 +68,14 @@ A.deepEqual(query('data-meter70').map(n=>[n.props['data-meter70'],text(n)]),[
 ]);
 A.deepEqual(query('data-free70').map(text),['0 vagas','0 vagas','1 vaga','2 vagas','4 vagas']);
 choose('ALL-free',['one','four','five']);
-choose('ALL-pupils',['one','two','three','four']);
+choose('ALL-pupils',[]);
+A.equal(query('data-pupil71').length,20);
+A.equal(new Set(query('data-pupil71').map(n=>n.props['data-pupil71'])).size,20);
 choose('ALL-classes',['one','two','three','four','five']);
 choose('RED-free',['one']);
-choose('RED-pupils',['one','two','three']);
+choose('RED-pupils',[]);
+A.equal(query('data-pupil71').length,17);
+A.equal(new Set(query('data-pupil71').map(n=>n.props['data-pupil71'])).size,17);
 choose('WHITE-free',[]);
 A.match(text(tree),/Nenhuma turma ativa/);
 choose('PURPLE-classes',['five']);

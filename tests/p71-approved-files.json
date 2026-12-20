@@ -1,0 +1,77 @@
+{
+  "base": "27c9a554c5e8bb02ef085b49b392e55542cf3323",
+  "files": {
+    "components/desktop/Kids52.tsx": {
+      "before": "33c5234bd23da96829688f40d5c5e99144b3361a56763c16e39446ed7d6c879d",
+      "after": "e78071d00da3af4c4ee4daf3308d4f5cd2fb98d73febf5fcc56937e22bfeaa54"
+    },
+    "components/desktop/Kids71.module.css": {
+      "before": null,
+      "after": "1469a22916f2032a755f8070a0e003d3d929fcf3cfadd795a9a7cef6090b0562"
+    },
+    "components/kids/KidsImage59.tsx": {
+      "before": "c27499c2f7de149e48ff20209d84c856be3167fa7e553aab65c9107cbc457909",
+      "after": "78144ba66963e127860f155a2c3a46ac57a695b9d941aed28c95d3e1e4bcb7ba"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "05b7d19428835170d3920d4df00a261b37654be6b44fd000cebe2dd63ff889c5",
+      "after": "65afcc63e955c2ca729a268da6e5f479ec7fa66ea42bcbd23b7d481b23a7e27f"
+    },
+    "components/kids/KidsReplacementBalance.tsx": {
+      "before": "17f6cce5632a65d2ebdb608f6c5b9e5d601ce45f17eea3affa819239977f10aa",
+      "after": "b4da406709e2171a2fc4250c024b9e30d5c688ff0f886d904e7a62296df8d59e"
+    },
+    "components/kids/Overview71.module.css": {
+      "before": null,
+      "after": "635f80db30ff369083434ac35dd51e12c16565424f51de91e2b09494520cf984"
+    },
+    "components/kids/Overview71.tsx": {
+      "before": null,
+      "after": "9916c14f474524a9f85cb990c84421a8d0eec0f814fd10ef02f3d3d598ef2a64"
+    },
+    "components/kids/ReplacementOverview71.module.css": {
+      "before": null,
+      "after": "44c218525acd305c3e57aa93ad835ae30e3ca9750aee9b2a020282ca69bbd8f0"
+    },
+    "components/kids/Student71.module.css": {
+      "before": null,
+      "after": "0e465e918069ae48db9094c06b7d4fe9613920d380fb9a7da401f29a8d7c71d6"
+    },
+    "components/kids/Term69.module.css": {
+      "before": "ad5000faf6f83775fab22e37870395edf5fa45ac4f431abbcd151fd447201919",
+      "after": "7a83f95e1675499a4c28a4200b8bae72106c3158f2a9dddb97b3c4f7b78e5702"
+    },
+    "components/kids/Term69.tsx": {
+      "before": "e3a286636bd9714bcc58d1570e6d8d4b65c95e3583977faaccae6fbdcdb49baf",
+      "after": "54a68a9bc082a8d1881dbb9c4d980c45a18fc04b505e4994f3230a06ba6b16d5"
+    },
+    "components/kids/Views68.tsx": {
+      "before": "d259f8ac37bda7668c19eb86789556820cd2c35021054b4951df0116a8225126",
+      "after": "17d44de6960b53128e377039ad65624b9f756c8d7cc56ea8563f3b478bb943cf"
+    },
+    "components/performance/Monthly71.module.css": {
+      "before": null,
+      "after": "0ead2a9f0985de5522d4c1f25ba6681f27d01ef402b4bdbb0cca8cc3326cddcf"
+    },
+    "components/performance/Monthly71.tsx": {
+      "before": null,
+      "after": "f9cc4f5f8b2bf42e52722f07149eb14f4043b6ea1b405959514d5ecfc15bf741"
+    },
+    "components/performance/PerformancePage.tsx": {
+      "before": "49b4879bd985fb79ac33163ccd4c15fc7c85738577a5f7c979c3c1e948a317bd",
+      "after": "0a3db236085372cd463e692b62f694ca898ad0dd700833bd8d18e48e9854cb43"
+    },
+    "components/performance/PerformanceSummaryInsights.tsx": {
+      "before": "fcf289994689de2598e21920db219820204824eb3772996bb0e3691e82a4d212",
+      "after": "52e07b3c57e07e31bcc0a5c2d49be851b52cd528f2e66544fc79367632facc12"
+    },
+    "lib/kids/profile71.ts": {
+      "before": null,
+      "after": "2b2d153b2dfccd2112666e9c33d1fb685681ebe01892bbecc4f6866452c462ac"
+    },
+    "lib/kids/report-message71.ts": {
+      "before": null,
+      "after": "b0afa0065a7523e7923bda1a1bb07c87b901a2b30eb6aba35a4d76f073c54673"
+    }
+  }
+}

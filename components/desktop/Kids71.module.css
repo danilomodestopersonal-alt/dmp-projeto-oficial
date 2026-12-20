@@ -1,0 +1,137 @@
+/* Somente as duas abas do desktop reestruturadas nesta rodada. */
+@layer dmpDesktop52 {
+main .root:is([data-kview=dashboard],[data-kview=classes]){
+  --muted71:#506e63;--border71:#dce8e1;--green71:#0f4c3f;--gap71:clamp(11px,1.12vw,18px);
+  color:#113d32;gap:var(--gap71);font-variant-numeric:tabular-nums;
+}
+main .root[data-kview] .columns,main .root[data-kview] .columns>div,main .root[data-kview] .groups{gap:var(--gap71)}
+main .root[data-kview] .columns{grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr)}
+main .root[data-kview] .groups{grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr)}
+main .root[data-kview] :is(.groups,.columns) :global(.sheet52){padding:clamp(12px,1.17vw,19px)!important;border-radius:14px}
+.root .term,.root .subhead,.root .head,.root .amount,.root .panelLoad{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.root .term{margin-bottom:9px;flex-wrap:nowrap}
+.root .term>*{min-width:0}
+main .root .term>section{padding:0!important;margin:0!important;border:0!important;background:none!important;gap:5px 14px}
+.root .term>section strong{font-size:clamp(16px,1.28vw,20px)}
+.root .term>section span{font-size:clamp(12px,.98vw,14px)}
+/* Libera o estilo próprio de Levels68, sem as regras antigas de .kid52 para botões. */
+main .root[data-kview] [data-levels71] :is(button,h3){all:revert-layer!important}
+main .root[data-kview] [data-levels71] button:focus-visible{outline:2px solid #519e75!important;outline-offset:-3px!important}
+.root .search{position:relative;margin-left:auto;flex:0 0 clamp(210px,22vw,340px)}
+main .root[data-kview] .search input[type=search]{width:100%!important;min-height:35px!important;padding:6px 11px 6px 32px!important;font-weight:450!important}
+.root .search svg,.root .metrics svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.root .search svg{position:absolute;top:50%;left:10px;transform:translateY(-50%);height:16px;color:var(--muted71);pointer-events:none}
+.root .results{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:6;max-height:38vh;overflow:auto;padding:5px;background:white;box-shadow:0 6px 22px #123b3121;border:1px solid var(--border71);border-radius:10px}
+main .root[data-kview] .results button{width:100%!important;justify-content:space-between!important;border:none!important;text-align:left!important}
+main .root[data-kview] .results button:hover{background:#edf7f0!important}
+.root .results p,.root .table p{margin:10px;color:var(--muted71);font-size:13px}
+.root .chevron{display:inline-block;width:6px;height:6px;flex:none;transform:rotate(45deg);border:solid currentColor;border-width:1.5px 1.5px 0 0;opacity:.65}
+main .root .metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;color:white;background:var(--green71);border-radius:12px 12px 0 0;overflow:hidden}
+main .root[data-kview] .metrics button{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;width:100%!important;
+  min-height:63px!important;gap:clamp(6px,.6vw,11px)!important;padding:9px clamp(10px,1.1vw,20px)!important;
+  color:white!important;background:none!important;border:none!important;border-radius:0!important;
+}
+main .root[data-kview] .metrics button:hover{background:#15604e!important}
+main .root[data-kview] .metrics button:focus-visible{outline-offset:-4px!important;outline-color:#d7fa86!important}
+main .root .metrics button::before{display:none}
+.root .metrics button+button::after{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:#ffffff47}
+.root .metrics svg{width:18px;height:18px;color:#d8fd89;flex:none}
+main .root[data-kview] .metrics strong{margin:0;font-size:clamp(20px,1.68vw,26px)!important}
+main .root[data-kview] .metrics button:last-child strong{color:#dcff8f!important}
+main .root .metrics span{font-size:clamp(12px,1vw,15px)!important;line-height:1.3!important;font-weight:680}
+main .root .metrics small{display:block;color:#c7e1d8!important;font-size:clamp(11px,.91vw,13px)!important;font-weight:450;margin-top:2px}
+.root .metrics i{margin-left:auto}
+main .root .head h2{font-size:clamp(16px,1.23vw,18px)!important;margin:0!important}
+main .root .head button{border:none!important;padding:4px 2px!important;min-height:26px!important;font-size:clamp(12px,.94vw,14px)!important;margin-left:auto;color:#075e47!important}
+main .root .head button:hover{text-decoration:underline}
+.root .head>span,.root .subhead>span,.root .lesson small,.root .hint,.root .credits small{color:var(--muted71);font-size:clamp(12px,.92vw,14px)}
+.root .head>span{margin-left:6px}
+.root .lesson{display:flex;align-items:center;gap:14px;margin:8px 0 12px;background:#eaf4ee;border-radius:9px;padding:9px 14px}
+.root .lesson>div:first-child{border-right:1px solid #c9dfd1;padding-right:16px;flex:none}
+.root .lesson strong{font-size:18px;color:#0c5041}
+.root .lesson b{font-size:16px;display:flex}
+.root .lesson small{display:block}
+.root .lesson>span{margin-left:auto;padding:4px 10px;border:1px solid #d7e9dd;border-radius:7px;background:white;font-size:12px;font-weight:650;text-align:center}
+.root .subhead{justify-content:space-between}
+main .root[data-kview] .subhead h3{font-size:clamp(14px,1.06vw,16px)!important;margin:0!important}
+.root .today .subhead{padding-bottom:7px;border-bottom:1px solid var(--border71)}
+main .root .today [data-home-kids-card] li{gap:6px!important;min-height:38px!important;padding:5px 2px!important}
+main .root .today [data-home-kids-card] li strong{font-weight:500!important;font-size:clamp(13px,.99vw,15px)!important;color:#143b32!important}
+main .root .today [data-home-kids-card] li small{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+main .root .today [data-home-kids-card] li button:is(:first-of-type,:last-child){
+  background:white!important;color:#577065!important;font-size:clamp(12px,.94vw,14px)!important;font-weight:450!important;gap:5px!important;
+  border-radius:7px!important;opacity:1!important;min-height:27px!important;padding:4px 10px!important;
+}
+main .root .today [data-home-kids-card] li button:first-of-type:is([aria-label^="Presença registrada"],[aria-label^="Presença padrão"]){background:#e4f5ec!important;color:#075a42!important;border-color:#cde9d9!important;font-weight:650!important}
+main .root .today [data-home-kids-card] li button:last-child:is([aria-label^="Ausência registrada"],:enabled:hover){background:#ffeae7!important;color:#b32620!important;border-color:#f6ccc5!important;font-weight:650!important}
+main .root .today[data-closed71=true] [data-home-kids-card] li button{display:none!important}
+.root .hint{display:flex;align-items:center;gap:8px;margin-top:11px}
+.root .hint::before{content:"i";color:#126951;border:1px solid currentColor;border-radius:50%;width:11px;line-height:11px;text-align:center;font-size:10px;font-weight:700;flex:none}
+.root .amount{gap:7px;margin:2px 0 4px}
+.root .amount strong{font-size:23px;color:#07634e}
+.root .amount span{color:var(--muted71)}
+.root .amount>b:last-child{margin-left:auto;font-size:13px;color:#07634e}
+.root .track{height:6px;background:#e4eee8;display:block;border-radius:8px;overflow:hidden}
+.root .track i{display:block;height:100%;background:#1c916c;border-radius:8px}
+.root .credits small{display:block;margin-top:5px}
+.root .totals{display:grid;grid-template-columns:1fr 1.38fr 1fr;border-top:1px solid var(--border71);margin-top:7px;padding-top:12px}
+.root .totals span{display:flex;align-items:center;gap:6px;color:var(--muted71);font-size:clamp(12px,.93vw,14px)}
+.root .totals span+span{border-left:1px solid var(--border71);padding-left:clamp(8px,.95vw,16px)}
+.root .totals b{font-size:clamp(16px,1.32vw,20px);color:#113d32}
+.root .seats .head{margin-bottom:7px}
+
+/* Os filtros não fazem parte da área rolável. A seleção fica visível até na última linha. */
+.root .table{max-height:clamp(258px,calc(100dvh - 332px),860px);overflow:auto;scroll-padding-top:39px;scrollbar-color:#94b3a6 #edf4ef;scrollbar-width:thin;outline-offset:2px;border-radius:6px}
+.root .table:focus-visible{outline:2px solid #519e75}
+.root .seats .table{max-height:clamp(190px,14.7vw,233px)}
+main .root[data-kview] .table table{border-collapse:separate;border-spacing:0;width:100%;text-align:left}
+main .root[data-kview] .table :is(th,td){padding:3px clamp(5px,.78vw,13px)!important;vertical-align:middle!important;line-height:1.25!important;font-size:clamp(13px,1.04vw,16px)!important;overflow-wrap:normal}
+main .root[data-kview] .table th{position:sticky;top:0;z-index:1;font-size:clamp(12px,.95vw,14px)!important;height:36px}
+main .root[data-kview] .seats .table :is(th,td){padding:2px clamp(3px,.58vw,10px)!important;font-size:clamp(12px,.97vw,15px)!important}
+main .root[data-kview] .seats .table th{font-size:clamp(11.5px,.87vw,13px)!important;height:31px}
+main .root[data-kview] .table :is(th,td):last-child{width:21px;padding-left:0!important;text-align:center}
+main .root[data-kview] .table button:is(:global(.n52),[aria-pressed]){
+  min-height:27px!important;border:0!important;background:transparent!important;padding:0!important;color:inherit!important;
+  border-radius:2px!important;font-weight:500!important;white-space:nowrap!important;font-size:inherit!important;outline-offset:0!important;
+}
+main .root[data-kview] .seats .table button:global(.n52){min-height:26px!important;font-weight:650!important}
+main .root .table button b{min-width:clamp(54px,6vw,91px);text-align:left}
+.root .table tr[data-current=true] td:first-child{box-shadow:inset 3px 0 #0e6b52}
+main .root[data-kview] .table tr[data-current=true] :is(button,.ball){font-weight:700!important}
+.root .ball{display:inline-flex;align-items:center;gap:.52em;vertical-align:middle}
+.root .ball svg{width:1.1em;height:1.1em;flex:none}
+.root .load{display:flex;gap:clamp(6px,1vw,18px);align-items:center;white-space:nowrap}
+.root .load>span:first-child{min-width:3ch}
+.root .load>span:last-child{min-width:4.5ch;text-align:right;color:var(--muted71);font-size:.94em}
+.root .load .track{width:clamp(43px,6.45vw,108px)}
+.root .load[data-load71=more] i{background:#d7413c}
+.root .load[data-load71=full] i{background:#db9b17}
+.root .seats .load{gap:clamp(4px,.6vw,11px)}
+.root .seats .load .track{width:clamp(26px,4.1vw,78px);height:5px}
+main .root .table .pill,main .root .panel .pill{font-size:clamp(12px,.92vw,14px);padding:4px 10px;text-align:center;border-radius:9px;line-height:1.16}
+main .root .seats .table .pill{font-size:clamp(11.5px,.85vw,13px);padding:3px 8px}
+main .root .classHead h2{font-size:21px!important}
+.root .classHead h2 small,.root .classHead>span,.root .panel p{font-size:clamp(14px,1vw,16px);color:var(--muted71);font-weight:400}
+.root .classHead h2 small{margin-left:6px}
+.root .classHead>span{margin-right:6px}
+.root .panel p{margin:10px 0 13px}
+.root .panelLoad{justify-content:space-between;padding-bottom:15px;border-bottom:1px solid var(--border71);margin-bottom:15px}
+.root .panel .subhead{margin-bottom:6px}
+main .root[data-kview] .panel button:global(.kperson52){padding:7px 5px 7px 0!important;min-height:40px!important;font-size:clamp(13px,1.01vw,16px)!important}
+main .root[data-kview] .panel button:global(.kperson52):hover{background:#edf7f0!important}
+.root .panel button:global(.go52){margin-top:10px}
+@media(max-width:1220px){
+  .root .metrics i,.root .metrics svg{display:none}
+  main .root[data-kview] .groups{grid-template-columns:minmax(0,1fr) minmax(281px,30%)}
+  main .root[data-kview] .groups [data-filters71] button{padding-inline:9px!important}
+  .root .load .track{width:42px}
+  .root .load,.root .seats .load{gap:5px}
+  .root .seats .load .track{width:30px}
+  main .root[data-kview] .seats .table :is(td,th){padding-inline:3px!important}
+  main .root .table .pill,main .root .panel .pill{padding:4px 6px}
+  .root .amount{font-size:13px}
+  .root .totals span{gap:4px}
+  .root .lesson{padding:9px;gap:10px}
+}
+}

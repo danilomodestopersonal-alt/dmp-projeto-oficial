@@ -19,6 +19,19 @@ const automatic=(g:KidsClass)=>"Bola "+colors[g.category]+" — "+days[g.weekday
 const custom=(g:KidsClass)=>g.name===automatic(g)||g.name==="Bola "+colors[g.category]?"":g.name
 const total=(groups:KidsClass[])=>new Set(groups.filter(g=>g.active).flatMap(g=>members(g).map(s=>s.id))).size
 const count=(n:number,noun:string)=>n+" "+noun+(n===1?"":"s")
+
+// Keep the slots in timetable order. A second enrolment adds a slot, never another row.
+function pupilRows(groups:KidsClass[],query:string){
+  const rows=new Map<string,{student:KidsStudent;slots:Map<string,KidsClass>}>()
+  for(const group of groups){
+    for(const student of members(group)){
+      const row=rows.get(student.id)??{student,slots:new Map<string,KidsClass>()}
+      row.slots.set(group.id,group)
+      rows.set(student.id,row)
+    }
+  }
+  return Array.from(rows.values()).filter(r=>matches68(r.student.name,query)).sort((a,b)=>byName(a.student,b.student))
+}
 const overviewLabels={pupils:"Alunos",classes:"Turmas",occupancy:"Ocupação",free:"Vagas livres"}
 const summaryIcons={
   pupils:<><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-4 5-4h4q5 0 5 4v2M16 3a4 4 0 0 1 0 8M19 15q3 1 3 4v2"/></>,
@@ -39,6 +52,7 @@ export function PlanView68({data,save,focus="",back}:Props){
   const [p,set]=useState(original)
   const [query,search]=useState("")
   const [filter,filterBy]=useState<Filter70|null>(null)
+  const [pupil,choosePupil]=useState("")
   const [opened,expand]=useState(()=>focus?original.classes.find(g=>g.active&&isMember(g,focus))?.id||"":"")
   const [onlyFocus,showFocus]=useState(!!focus)
   const [editor,edit]=useState("")
@@ -58,8 +72,10 @@ export function PlanView68({data,save,focus="",back}:Props){
   const values={pupils:summary.pupils,classes:summary.groups.length,occupancy:summary.percent+"%",free:summary.free}
   const selected=filter?capacity70(groups,filter.level):summary
   const matching=filter70(groups,filter)
-  const shown=matching.filter(g=>(!focusedOnly||isMember(g,focus))&&
-    matches68([label(g),g.name,g.teacher,...members(g).map(s=>s.name)].join(" "),query))
+  const listing=filter?.mode==="pupils"
+  const shown=listing?active.filter(g=>!!pupil&&isMember(g,pupil)):
+    matching.filter(g=>(!focusedOnly||isMember(g,focus))&&
+      matches68([label(g),g.name,g.teacher,...members(g).map(s=>s.name)].join(" "),query))
   const modified=JSON.stringify(original)!==JSON.stringify(p)
 
   useEffect(()=>{
@@ -84,13 +100,26 @@ export function PlanView68({data,save,focus="",back}:Props){
   },[modified,busy,data.semesterStart])
 
   function select(op=""){edit(op);destination("");warn("")}
-  function resetFilters(){filterBy(null);search("");showFocus(false)}
+  function resetFilters(){filterBy(null);search("");showFocus(false);choosePupil("")}
+  function scrollResults(returnTo=""){
+    if(typeof window!=="undefined")window.requestAnimationFrame(()=>{
+      const view=document.querySelector<HTMLElement>("[data-term69] [data-results70]")
+      if(!view)return
+      if(returnTo){
+        const button=Array.from(document.querySelectorAll<HTMLButtonElement>("[data-term69] [data-pupil71]")).find(b=>b.dataset.pupil71===returnTo)
+        if(button){button.focus({preventScroll:true});button.scrollIntoView({block:"center"});return}
+      }
+      view.focus({preventScroll:true})
+      const rect=view.getBoundingClientRect()
+      if(rect.top<70||rect.bottom>window.innerHeight-130)view.scrollIntoView({block:"start"})
+    })
+  }
   function applyFilter(next:Filter70|null){
     resetFilters();filterBy(next);expand("");select()
-    if(next&&typeof window!=="undefined")window.requestAnimationFrame(()=>{
-      const view=document.querySelector("[data-term69] [data-results70]")
-      if(view&&view.getBoundingClientRect().bottom>window.innerHeight-130)view.scrollIntoView({block:"start"})
-    })
+    if(next)scrollResults()
+  }
+  function schedule(id:string){
+    choosePupil(id);expand("");select();scrollResults(id?"":pupil)
   }
   function change(next:Plan68,message=""){
     remember(p);set(next);note(message);warn("")
@@ -141,7 +170,7 @@ export function PlanView68({data,save,focus="",back}:Props){
   function studentLine(g:KidsClass,s:KidsStudent){
     const action=(prefix:string)=>prefix+":"+g.id+":"+s.id
     const moving=editor===action("move"),editing=editor===action("fee")
-    return <div key={s.id} className={css.student} data-focus={focus===s.id||undefined}>
+    return <div key={s.id} className={css.student} data-focus={(pupil||focus)===s.id||undefined}>
       <div className={css.line}>
         <strong>{s.name}</strong>
         <div className={css.tools}>
@@ -178,7 +207,7 @@ export function PlanView68({data,save,focus="",back}:Props){
         </span>
         <span className={css.level}>
           {ball(g.category)}Bola {colors[g.category]}{custom(g)&&<small> · {g.name}</small>}
-          {g.active&&(!filter||filter.mode==="pupils"||query)&&<span className={css.roster}>{children.map(s=>s.name.split(" ")[0]).join(", ")||"Sem alunos"}</span>}
+          {g.active&&!listing&&(!filter||query)&&<span className={css.roster}>{children.map(s=>s.name.split(" ")[0]).join(", ")||"Sem alunos"}</span>}
         </span>
         {g.active?<><span className={css.meter} data-meter70={load.tone}>
           <span>{load.used}/{load.capacity}</span>
@@ -215,18 +244,49 @@ export function PlanView68({data,save,focus="",back}:Props){
       </div>}
     </div>
   }
+  function directory(level:Filter70["level"]){
+    const rows=pupilRows(matching,query)
+    const split=rows.length>8?Math.ceil(rows.length/2):rows.length
+    const halves=split<rows.length?[rows.slice(0,split),rows.slice(split)]:[rows]
+    return <div data-pupils71="">
+      <div className={css.listTools} data-results70="" tabIndex={-1}>
+        <h3 aria-live="polite">{level==="ALL"?"Alunos da Branca à Verde":<>{ball(level)}Alunos da Bola {colors[level]}</>}
+          <span>{query.trim()?rows.length+" de "+selected.pupils:rows.length}</span>
+        </h3>
+        <div className={css.controls}>
+          <label className={css.find}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" aria-label="Buscar aluno" placeholder="Buscar aluno" value={query} onChange={e=>search(e.target.value)}/>
+          </label>
+          <button type="button" data-filter70="clear" onClick={()=>applyFilter(null)}>← Voltar à grade</button>
+        </div>
+      </div>
+      {rows.length?<>
+        <div className={css.lists}>
+          {halves.map((half,i)=><div key={i} className={css.half}>
+            <div className={css.listHead} aria-hidden="true"><span>Aluno</span><span>Dia e horário</span></div>
+            {half.map(({student,slots},j)=>
+              <button type="button" key={student.id} data-pupil71={student.id} className={css.person} onClick={()=>schedule(student.id)}>
+                <span className={css.index} aria-hidden="true">{String(i*split+j+1).padStart(2,"0")}</span>
+                <strong>{student.name}</strong>
+                <span className={css.hours}>{Array.from(slots.values()).map(g=>
+                  <span key={g.id} data-slot71={g.id}>{days[g.weekday].slice(0,3)} · {g.startTime}{level==="ALL"&&" · "+colors[g.category]}</span>)}</span>
+                <span aria-hidden="true" className={css.arrow}/>
+              </button>)}
+          </div>)}
+        </div>
+        <p className={css.hint}>Cada aluno aparece uma vez. Clique no nome para ver seus horários.</p>
+      </>:<p>{query?"Nenhum aluno encontrado.":"Nenhum aluno matriculado neste filtro."}</p>}
+    </div>
+  }
   const saved=original.ready?"Programado para "+date(original.start):data.plan68?"Rascunho salvo":"Grade atual mantida"
   return <section className={css.term} data-term69="">
-    <div className={css.line}>
-      <div><h2>Preparar próximo semestre</h2>
-        <p>{data.plan68?"Sua última grade foi carregada.":"As turmas já vêm preenchidas."} Abra apenas as que vão mudar.</p>
-      </div>
-      <button type="button" disabled={busy} onClick={()=>{if(!modified||confirm("Sair sem salvar as alterações?"))back()}}>← Voltar</button>
-    </div>
     <fieldset disabled={busy}>
       <div className={css.dates}>
-        <div>Início <strong>{date(p.start)}</strong></div>
+        <h2>Preparar próximo semestre</h2>
+        <span>Início em {date(p.start)}</span>
         <button type="button" aria-expanded={editor==="dates"} onClick={()=>select(editor==="dates"?"":"dates")}>Datas do semestre</button>
+        <button type="button" onClick={()=>{if(!modified||confirm("Sair sem salvar as alterações?"))back()}}>← Voltar</button>
       </div>
       {editor==="dates"&&<div className={css.tools}>
         {(["start","end","deadline"] as const).map((key,i)=><label key={key}>{["Início das aulas","Última aula regular","Reposições até"][i]}<input type="date" value={p[key]} onChange={e=>change({...p,[key]:e.target.value})}/></label>)}
@@ -236,30 +296,27 @@ export function PlanView68({data,save,focus="",back}:Props){
           <button key={mode} type="button" aria-pressed={filter?.level==="ALL"&&filter.mode===mode} data-filter70={"ALL-"+mode}
             onClick={()=>applyFilter({level:"ALL",mode})}>
             <svg aria-hidden="true" viewBox="0 0 24 24">{summaryIcons[mode]}</svg>
-            <strong>{values[mode]}</strong><span>{overviewLabels[mode]}</span><span aria-hidden="true" className={css.arrow}/>
+            <strong>{values[mode]}</strong><span>{overviewLabels[mode]}</span>
           </button>)}
       </div>
-      <div className={css.caption}><h3>Vagas por bola</h3>
-        <span>Da Branca à Verde, cada aluno conta uma vez no total.</span>
-      </div>
-      <div className={css.levels}>
+      <div className={css.levels} role="group" aria-label="Alunos, turmas e vagas por bola">
         {levels70.map(level=>{
           const stats=capacity70(groups,level),chosen=filter?.level===level
           const title="Bola "+colors[level]
           return <div key={level} className={css.tile} data-chosen={chosen} data-empty={!stats.groups.length}>
-            <button type="button" aria-pressed={chosen&&filter.mode==="free"} data-filter70={level+"-free"} className={css.top}
-              onClick={()=>applyFilter({level,mode:"free"})}>
-              <span className={css.name}>{ball(level)}{title}<span aria-hidden="true" className={css.arrow}/></span>
-              <span className={css.large}><strong>{stats.free}</strong>{stats.free===1?"vaga":"vagas"}{!stats.groups.length&&<small>Sem turma</small>}</span>
-            </button>
-            {(["pupils","classes"] as const).map(mode=>{
-              const label=mode==="pupils"?count(stats.pupils,"aluno"):count(stats.groups.length,"turma")
+            <span className={css.name}>{ball(level)}{title}</span>
+            {(["pupils","classes","free"] as const).map(mode=>{
+              const n=mode==="pupils"?stats.pupils:mode==="classes"?stats.groups.length:stats.free
+              const unit=mode==="pupils"?"aluno":mode==="classes"?"turma":"vaga"
               return <button key={mode} className={css.bottom} type="button" data-filter70={level+"-"+mode} aria-pressed={chosen&&filter.mode===mode}
-                aria-label={title+", "+label} onClick={()=>applyFilter({level,mode})}>{label}</button>
+                aria-label={title+", "+count(n,unit)} onClick={()=>applyFilter({level,mode})}>
+                <strong>{n}</strong> <span>{unit}{n!==1&&"s"}</span>
+              </button>
             })}
           </div>
         })}
       </div>
+      {!listing&&<>
       <div className={css.line}>
         <input aria-label="Buscar turma ou aluno" type="search" placeholder="Buscar turma ou aluno" value={query} onChange={e=>{search(e.target.value);showFocus(false);select()}}/>
         <button type="button" onClick={()=>{
@@ -281,22 +338,26 @@ export function PlanView68({data,save,focus="",back}:Props){
         <button type="button" onClick={()=>select("extra")}>Incluir em outra turma</button>
         {editor==="extra"&&picker(focused)}
       </div>}
-      <div className={css.results} data-results70="">
+      </>}
+      {listing&&!pupil?directory(filter.level):<>
+      <div className={css.results} data-results70="" tabIndex={-1}>
         <div className={css.heading} aria-live="polite">
-          <strong>{filter&&filter.level!=="ALL"?<>{ball(filter.level)}Bola {colors[filter.level]}</>:
-            filter?.mode==="free"?"Vagas disponíveis":filter?.mode==="occupancy"?"Ocupação por turma":filter?.mode==="pupils"?"Alunos por turma":filter?"Branca à Verde":"Todas as turmas"}</strong>
-          <span>{query||focusedOnly||!filter?count(shown.length,"turma"):filter.mode==="occupancy"?
+          <strong>{listing?"Horários de "+people.get(pupil)?.name:filter&&filter.level!=="ALL"?<>{ball(filter.level)}Bola {colors[filter.level]}</>:
+            filter?.mode==="free"?"Vagas disponíveis":filter?.mode==="occupancy"?"Ocupação por turma":filter?"Branca à Verde":"Todas as turmas"}</strong>
+          <span>{listing||query||focusedOnly||!filter?count(shown.length,"turma"):filter.mode==="occupancy"?
             count(summary.used,"matrícula")+" em "+summary.capacity+" lugares":
             filter.mode==="free"?count(selected.free,"vaga")+" em "+count(matching.length,"turma"):
             count(selected.pupils,"aluno")+" em "+count(matching.length,"turma")}</span>
         </div>
         {shown.length>0&&<div className={css.legend}><span>Com vagas</span><span>Lotada</span><span>Acima do limite</span></div>}
-        {(filter||query||focusedOnly)&&<button type="button" onClick={()=>applyFilter(null)} data-filter70="clear">× Limpar filtro</button>}
+        {listing?<button type="button" data-back71="" onClick={()=>schedule("")}>← Voltar aos alunos</button>:
+          (filter||query||focusedOnly)&&<button type="button" onClick={()=>applyFilter(null)} data-filter70="clear">× Limpar filtro</button>}
       </div>
       {shown.length>0&&<div aria-hidden="true" className={css.columns}><span>Dia</span><span>Horário</span><span>Nível</span><span>Ocupação</span><span>Vagas livres</span></div>}
       {shown.length?shown.map(card):<p>{focusedOnly?"Sem matrícula na próxima grade.":query?"Nenhuma turma encontrada.":
         !selected.groups.length?"Nenhuma turma ativa neste nível.":filter?.mode==="free"?"Todas as turmas deste filtro estão lotadas.":
-        filter?.mode==="pupils"?"Nenhum aluno matriculado neste filtro.":"Nenhuma turma encontrada."}</p>}
+        "Nenhuma turma encontrada."}</p>}
+      </>}
     </fieldset>
     <div className={css.actions}>
       {error&&<p role="alert">{error}</p>}
