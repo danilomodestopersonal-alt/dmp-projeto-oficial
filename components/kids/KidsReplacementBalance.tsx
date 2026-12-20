@@ -1,7 +1,7 @@
 "use client";
 
 import {Timeline68} from "./Timeline68";
-import {matches68,status68,timeline68} from "@/lib/kids/directory68";
+import {matches68,status68} from "@/lib/kids/directory68";
 import { useEffect, useMemo, useState } from "react";
 import type { KidsData, KidsLesson } from "@/types/kids";
 import {
@@ -355,7 +355,7 @@ export function KidsReplacementOperationSummary({data,historical=false,compact=f
   const detailRows=detail?(detail==="generated"?allMetric:metric).rows
     .filter(row=>(!studentTarget||row.id===studentTarget)&&(detail==="generated"?true:detail==="attention"?row.pending>=2:rowValue(row,detail)>0&&(detail!=="pending"||row.netBalance>0)&&(detail!=="advance"||row.netBalance<0))&&matches68(row.name,detailSearch))
     .sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")):[];
-  const countDetail=detail?detailRows.reduce((n,row)=>n+(detail==="generated"?timeline68(data,row.id).length:rowValue(row,detail)),0):0;
+  const countDetail=detail?detailRows.reduce((n,row)=>n+(detail==="generated"?row.dueEvents.length+row.replacedEvents.length+row.absentReplacementEvents.length:rowValue(row,detail)),0):0;
   function openDetail(next:OperationDetail){setDetailSearch("");setExpandedStudent(null);setDetail(next);}
   const toReportRows=(kind:OperationDetail,rows:StudentOperationRow[]):ReplacementReportRow[]=>rows.map(row=>({
     name:row.name,
@@ -373,6 +373,7 @@ export function KidsReplacementOperationSummary({data,historical=false,compact=f
   }
   function exportDetailReport(format:"pdf"|"png"){
     if(!detail)return;
+    if(studentTarget&&detailRows[0])return exportStudentReport(detailRows[0],format);
     const title=detailMeta[detail].title;
     const rows=toReportRows(detail,detailRows);
     const total=detailRows.reduce((sum,row)=>sum+(detail==="generated"?rowDates(row,detail).length:rowValue(row,detail)),0);
@@ -434,14 +435,16 @@ export function KidsReplacementOperationSummary({data,historical=false,compact=f
     </section>:null}
 
     {detail?<div className={styles.detailBackdrop} onMouseDown={event=>{if(event.currentTarget===event.target)closeDetail();}}>
-      <section ref={detailRef} className={styles.detailDialog} role="dialog" aria-modal="true" aria-label={detailMeta[detail].title} onKeyDown={event=>{if(studentTarget&&event.key==="Tab"){const controls=[...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled])')].filter(el=>el.getClientRects().length>0);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeDetail();}}}>
+      <section ref={detailRef} style={studentTarget?{gridTemplateRows:"auto minmax(0,1fr)",width:"min(950px,100%)"}:undefined} className={styles.detailDialog} role="dialog" aria-modal="true" aria-label={detailMeta[detail].title} onKeyDown={event=>{if(studentTarget&&event.key==="Tab"){const controls=[...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled])')].filter(el=>el.getClientRects().length>0);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeDetail();}}}>
         <header className={styles.detailHead}>
-          <div><span>{detailMeta[detail].eyebrow}</span><h3>{detailMeta[detail].title}</h3>{detail!=="generated"&&<p>{detailMeta[detail].description}</p>}</div>
+          <div><span>{studentTarget?fmtDate(data.semesterStart)+" a "+fmtDate(data.semesterEnd):detailMeta[detail].eyebrow}</span><h3>{studentTarget?"Reposições de "+(detailRows[0]?.name||"aluno"):detailMeta[detail].title}</h3>{detail!=="generated"&&<p>{detailMeta[detail].description}</p>}</div>
           <div className={styles.detailHeadActions}><button type="button" onClick={()=>exportDetailReport("pdf")}>PDF</button><button type="button" onClick={()=>exportDetailReport("png")}>Imagem</button><button type="button" className={styles.detailClose} onClick={closeDetail} aria-label="Fechar detalhamento">× Fechar</button></div>
         </header>
-        {studentTarget?<div className={styles.detailSummary}>{detailRows[0]?.name} · {status68(detailRows[0]?.netBalance??0)}</div>:<>        <div className={styles.detailSummary}><strong>{detailRows.length}</strong><span>criança{detailRows.length===1?"":"s"} na lista</span><b>{countDetail}</b><span>registro{countDetail===1?"":"s"}</span></div>
+        {studentTarget?<div className={styles.detailList} style={{display:"block",minHeight:0,overflowY:"auto"}}>
+          {detailRows.length?<Timeline68 data={data} id={studentTarget}/>:<p>Cadastro não encontrado.</p>}
+          {onOpenStudent&&detailRows.length>0&&<button type="button" className={styles.detailStudentLink} onClick={()=>{closeDetail();onOpenStudent(studentTarget)}}>Abrir cadastro do aluno →</button>}
+        </div>:<>        <div className={styles.detailSummary}><strong>{detailRows.length}</strong><span>criança{detailRows.length===1?"":"s"} na lista</span><b>{countDetail}</b><span>registro{countDetail===1?"":"s"}</span></div>
         <label className={styles.detailSearch}><span>⌕</span><input value={detailSearch} onChange={event=>{setDetailSearch(event.target.value);setExpandedStudent(null);}} placeholder="Buscar criança..." autoComplete="off"/></label>
-</>}
         <div className={styles.detailList}>
           {detailRows.length?detailRows.map(row=><article className={`${styles.detailRow} ${detail==="generated"?styles.studentControlRow:""}`} key={row.id}>
             <div className={styles.detailStudent}>
@@ -455,7 +458,7 @@ export function KidsReplacementOperationSummary({data,historical=false,compact=f
             })}{detail!=="generated"&&rowDates(row,detail).length===0?<small>Sem eventos no período; saldo oficial preservado.</small>:null}{detail==="generated"?<div className={styles.studentExportActions}><button type="button" onClick={()=>exportStudentReport(row,"pdf")} aria-label={`Exportar PDF de ${row.name}`}>PDF deste aluno</button><button type="button" onClick={()=>exportStudentReport(row,"png")} aria-label={`Exportar imagem de ${row.name}`}>Imagem deste aluno</button></div>:null}{detail==="generated"&&onOpenStudent?<button type="button" className={styles.detailStudentLink} onClick={()=>{setDetail(null);onOpenStudent(row.id);}}>Abrir cadastro do aluno →</button>:null}</div>:null}
             <b className={styles.detailCount}>{rowDisplayValue(row,detail)}</b>
           </article>):<div className={styles.detailEmpty}>Nenhuma criança encontrada neste indicador.</div>}
-        </div>
+        </div></>}
       </section>
     </div>:null}
   </>;

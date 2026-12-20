@@ -5,6 +5,7 @@ import { KIDS_FIRST_BREAK_DAY, KIDS_LAST_BREAK_DAY, KIDS_RETURN, kidsInRecess } 
 import KidsImage59 from "./KidsImage59";
 import png59 from "./KidsImage59.module.css";
 import {Design68,Levels68,PlanView68,Students68,Agenda68} from "./Views68";
+import {Events69} from "./Events69";
 import {All68} from "./All68";
 import Kids52,{KidsPreview52} from "../desktop/Kids52";
 import {useWideWorkspace} from "../desktop/Workspace";
@@ -850,7 +851,7 @@ const relatedGroup = lessonGroup(next);
         <img src="/logo-ctds.png" alt="CT DS Tennis" />
       </header>
       <Design68/>{selector}
-      <nav className={styles.tabs}>
+      <nav className={styles.tabs} data-nav69="">
         {(
           [
             ["dashboard", "Visão geral"],
@@ -1343,48 +1344,19 @@ function NewStudentForm({classes,semesterStart,onClose,onSave}:{classes:KidsClas
 }
 
 function KidsEvents({events,onSave,onDelete,desktop,goAgenda}:{goAgenda?:(day:string)=>void;desktop?:boolean;events:KidsEvent[];onSave:(event:KidsEvent)=>void;onDelete:(eventId:string)=>void}){
-  const [query,setQuery]=useState("");
-  const currentYear=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric"}).format(new Date());
+  const today=kidsSemesterDay(), currentYear=today.slice(0,4);
   const [year,setYear]=useState(currentYear);
-  const [month,setMonth]=useState("ALL");
+  const [month,setMonth]=useState(today.slice(5,7));
   const [editingEvent,setEditingEvent]=useState<KidsEvent|null>(null);
   const [showExport,setShowExport]=useState(false);
-  const years=[...new Set([Number(currentYear),...events.map(item=>item.year)])].sort();
-  const normalized=query.trim().toLocaleLowerCase("pt-BR");
-  const filtered=events.filter(event=>(year==="ALL"||String(event.year)===year)&&(month==="ALL"||event.startDate.slice(5,7)===month)&&(!normalized||`${event.name} ${event.description||""} ${event.notes||""}`.toLocaleLowerCase("pt-BR").includes(normalized))).sort((a,b)=>{
-    const todayKey=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-    const aPast=(a.endDate||a.startDate)<todayKey;const bPast=(b.endDate||b.startDate)<todayKey;
-    if(aPast!==bPast)return aPast?1:-1;
-    return aPast?b.startDate.localeCompare(a.startDate):a.startDate.localeCompare(b.startDate);
-  });
-  const [type68,typeSet]=useState(""),[state68,stateSet]=useState("")
-  const types68={CLINIC:"Clínica",TMC_ADULT:"TMC Adulto",TMC_KIDS:"TMC Kids",RANKING:"Ranking",INTERNAL:"Evento interno",OTHER:"Outro"};
-  const stateOf=(e:KidsEvent)=>e.status==="CANCELLED"?"Cancelado":e.status==="COMPLETED"||(e.endDate||e.startDate)<kidsSemesterDay()?"Realizado":e.startDate<=kidsSemesterDay()?"Em andamento":"Programado"
-  const found=filtered.filter(e=>(!type68||(e.type||"OTHER")===type68)&&(!state68||stateOf(e)===state68)).sort((a,b)=>a.startDate.localeCompare(b.startDate))
-  const visibleYears=year==="ALL"?years:[Number(year)]
-  const createEvent=()=>{
-    const today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-    setEditingEvent({id:`event-${crypto.randomUUID()}`,name:"",startDate:today,endDate:today,year:Number(today.slice(0,4)),status:"PROGRAMMED",type:"OTHER",description:"",notes:"",driveUrl:""});
-  };
+  const choose=(y:string,m:string)=>{setYear(y);setMonth(m)};
+  const createEvent=()=>setEditingEvent({id:`event-${crypto.randomUUID()}`,name:"",startDate:today,endDate:today,year:Number(currentYear),status:"PROGRAMMED",type:"OTHER",description:"",notes:"",driveUrl:""});
   const duplicateEvent=(event:KidsEvent)=>setEditingEvent({...event,id:`event-${crypto.randomUUID()}`,name:`${event.name} — cópia`});
   return <section className={styles.panel}>
-    <div className={styles.panelHead}>
-      <div><h2>Eventos DS Tennis</h2><p>Calendário anual, informações e pastas de trabalho no Google Drive.</p></div>
-      <div className={styles.eventHeaderActions}><button onClick={()=>setShowExport(true)}>Exportar</button><button className={styles.primary} onClick={createEvent}>+ Novo evento</button></div>
-    </div>
-    <div className={styles.eventFilters}><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar evento..."/><select value={year} onChange={event=>setYear(event.target.value)}><option value="ALL">Todos os anos</option>{years.map(value=><option key={value} value={value}>{value}</option>)}</select><select value={month} onChange={event=>setMonth(event.target.value)}><option value="ALL">Todos os meses</option>{Array.from({length:12},(_,index)=>{const value=String(index+1).padStart(2,"0");return <option key={value} value={value}>{new Date(2026,index,1).toLocaleDateString("pt-BR",{month:"long"})}</option>;})}</select></div>
-    <div className="d68"><div className="bar68"><b>{found.length} eventos</b>
-    <select aria-label="Tipo" value={type68} onChange={e=>typeSet(e.target.value)}><option value="">Todos os tipos</option>{Object.entries(types68).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
-    <select aria-label="Situação" value={state68} onChange={e=>stateSet(e.target.value)}><option value="">Todas as situações</option>{["Programado","Em andamento","Realizado","Cancelado"].map(v=><option key={v}>{v}</option>)}</select></div>
-    <div className="bar68"><button aria-pressed={month==="ALL"} onClick={()=>setMonth("ALL")}>Todos</button>{Array.from({length:12},(_,i)=>{const key=String(i+1).padStart(2,"0");return <button key={key} aria-pressed={key===month} onClick={()=>setMonth(key)}>{["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][i]}{events.some(e=>(year==="ALL"||String(e.year)===year)&&e.startDate.slice(5,7)===key)?" •":""}</button>})}</div>
-    {visibleYears.map(y=>Array.from({length:12},(_,i)=>{const m=String(i+1).padStart(2,"0"),key=y+"-"+m,items=found.filter(e=>e.startDate.startsWith(key))
-     if(month!=="ALL"&&month!==m||!items.length&&(normalized||type68||state68))return null
-     return <div key={key}><h3 style={{textTransform:"capitalize",fontSize:items.length?18:14,color:items.length?"#134e3d":"#617970"}}>{new Date(key+"-01T12:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}{!items.length&&" · Sem eventos"}</h3>
-     {items.map(event=><details key={event.id}><summary>{formatDate(event.startDate)} · {event.name} · {types68[event.type||"OTHER"]} · {stateOf(event)}</summary>
-      <KidsEventCard event={event} onEdit={()=>setEditingEvent(event)} onDuplicate={()=>duplicateEvent(event)} onDelete={()=>{if(confirm("Excluir este evento da agenda?"))onDelete(event.id)}}/>
-      {goAgenda&&<button onClick={()=>goAgenda(event.startDate)}>Ver na agenda do DMP</button>}</details>)}</div>}))}
-    {!found.length&&<p>Nenhum evento encontrado.</p>}</div>
-    {editingEvent?<KidsEventEditor event={editingEvent} onClose={()=>setEditingEvent(null)} onSave={event=>{onSave(event);setEditingEvent(null);}}/>:null}
+    <Events69 events={events} today={today} year={year} month={month} choose={choose}
+      edit={setEditingEvent} duplicate={duplicateEvent} remove={onDelete} goAgenda={goAgenda}
+      create={createEvent} showExport={()=>setShowExport(true)}/>
+    {editingEvent?<KidsEventEditor event={editingEvent} onClose={()=>setEditingEvent(null)} onSave={event=>{onSave(event);choose(event.startDate.slice(0,4),event.startDate.slice(5,7));setEditingEvent(null);}}/>:null}
     {showExport?<EventExportModal events={events} defaultYear={year==="ALL"?currentYear:year} onClose={()=>setShowExport(false)}/>:null}
   </section>;
 }
@@ -1450,31 +1422,6 @@ function EventExportModal({events,defaultYear,onClose}:{events:KidsEvent[];defau
     <div className={styles.exportPreview}><div className={styles.exportPreviewHead}><div><small>PRÉ-VISUALIZAÇÃO</small><h3>{title}</h3></div><img src="/logo-ctds.png" alt="CT DS Tennis"/></div>{selected.length?selected.map(event=><article key={event.id}><time>{new Date(`${event.startDate}T12:00:00`).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})}</time><div><strong>{event.name}</strong><small>{shortDate(event)} · {eventStatusLabel(event)}</small>{includeDescription&&event.description?<p>{event.description}</p>:null}</div></article>):<p>Nenhum evento encontrado com estes filtros.</p>}</div>
     <div className={styles.modalActions}><button onClick={onClose}>Cancelar</button><button className={styles.primary} disabled={!selected.length} onClick={generate}>Gerar {format==="IMAGE"?"imagem":format==="PDF"?"PDF":"lista"}</button></div>
   </section></div>;
-}
-
-function KidsEventCard({event,onEdit,onDuplicate,onDelete}:{event:KidsEvent;onEdit:()=>void;onDuplicate:()=>void;onDelete:()=>void}){
-  const date=event.endDate&&event.endDate!==event.startDate?`${formatDate(event.startDate)} a ${formatDate(event.endDate)}`:formatDate(event.startDate);
-  const todayKey=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const past=(event.endDate||event.startDate)<todayKey;
-  const status=event.status||(past?"COMPLETED":"PROGRAMMED");
-  const statusLabels:Record<NonNullable<KidsEvent["status"]>,string>={PROGRAMMED:"Programado",CONFIRMED:"Confirmado",COMPLETED:"Concluído",CANCELLED:"Cancelado"};
-  const typeLabels:Record<NonNullable<KidsEvent["type"]>,string>={CLINIC:"Clínica",TMC_ADULT:"TMC Adulto",TMC_KIDS:"TMC Kids",RANKING:"Ranking",INTERNAL:"Evento interno",OTHER:"Outro"};
-  return <article className={`${styles.eventCard} ${status==="COMPLETED"||status==="CANCELLED"?styles.eventPast:""}`}>
-    <div className={styles.eventDate}><span>{new Date(`${event.startDate}T12:00:00`).toLocaleDateString("pt-BR",{month:"short"}).replace(".","")}</span><strong>{new Date(`${event.startDate}T12:00:00`).getDate()}</strong></div>
-    <div className={styles.eventInfo}>
-      <small>{date}</small>
-      <h3>{event.name}</h3>
-      <div className={styles.eventMeta}><span>{typeLabels[event.type||"OTHER"]}</span><span>{statusLabels[status]}</span></div>
-      {event.description?<p>{event.description}</p>:null}
-      {event.notes?<small className={styles.eventNotes}>Obs.: {event.notes}</small>:null}
-    </div>
-    <div className={styles.eventActions}>
-      {event.driveUrl?<a href={event.driveUrl} target="_blank" rel="noreferrer">📁 Abrir pasta</a>:null}
-      <button onClick={onEdit}>Editar</button>
-      <button onClick={onDuplicate}>Duplicar</button>
-      <button className={styles.dangerButton} onClick={onDelete}>Excluir</button>
-    </div>
-  </article>;
 }
 
 function KidsEventEditor({event,onClose,onSave}:{event:KidsEvent;onClose:()=>void;onSave:(event:KidsEvent)=>void}){

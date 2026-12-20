@@ -1,10 +1,12 @@
 "use client"
 import {useState,useMemo} from "react"
-import type {KidsClass,KidsData,KidsLesson,KidsCategory,Plan68,KidsStudent} from "@/types/kids"
+import type {KidsClass,KidsData,KidsLesson,KidsCategory,KidsStudent} from "@/types/kids"
 import type {FinanceData} from "@/types/financeiro"
-import {kidsSemesterDay,semesterLabel,newPlan68,checkPlan68} from "@/lib/kids/semesters"
-import {kidsStudentHistory} from "@/lib/kids/student-history"
-import {kidsLessonClass,kidsClassAt,classDefinition} from "@/lib/kids/class-history"
+import {kidsSemesterDay,semesterLabel} from "@/lib/kids/semesters"
+import {PlanView68} from "./Term69"
+import {Lessons69} from "./Lessons69"
+export {PlanView68}
+import {kidsLessonClass,kidsClassAt} from "@/lib/kids/class-history"
 import {computeKidsStudentReplacementBalance,isKidsFifthMonthlyLesson} from "@/lib/kids/replacement-balance"
 import {matches68,status68} from "@/lib/kids/directory68"
 import {Timeline68} from "./Timeline68"
@@ -13,7 +15,6 @@ const levels=Object.keys(colors) as KidsCategory[]
 const dayNames=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"]
 const money=(n?:number)=>n==null?"A definir":n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})
 const date=(d:string)=>d.split("-").reverse().join("/")
-const cap=(g:KidsClass)=>["RED","ORANGE"].includes(g.category)?6:4
 const slot=(g:KidsClass)=>dayNames[g.weekday]+" · "+g.startTime
 const dot=(l:KidsCategory)=><span><i style={{display:"inline-block",width:13,height:13,borderRadius:"50%",border:"1px solid #0002",marginRight:6,background:({WHITE:"#fff",PURPLE:"#904bc7",RED:"#d9364c",ORANGE:"#f68c19",GREEN:"#86c144",YELLOW:"#efcd28"})[l]}}/>{colors[l]}</span>
 export function Design68(){return <style>{`
@@ -40,40 +41,6 @@ export function Levels68({data,open}:{data:KidsData;open:(l:string)=>void}){
  const counts=levels.map(l=>kids.filter(x=>x.groups[0].category===l).length)
  return <div className="d68"><h3>Alunos por categoria · {kids.length} ativos</h3><div className="bar68">{levels.map((l,i)=>l!=="YELLOW"||counts[i]?<button style={{flex:1}} key={l} onClick={()=>open(l)}>{dot(l)}<br/><strong style={{fontSize:22}}>{counts[i]}</strong></button>:null)}</div>{kids.some(x=>new Set(x.groups.map(g=>g.category)).size>1)&&<small>Para alunos em mais de um nível, o total considera a primeira turma ativa.</small>}</div>
 }
-export function PlanView68({data,save,focus="",back}:{data:KidsData;save:Save;focus?:string;back:()=>void}){
- const [p,set]=useState<Plan68>(()=>structuredClone(data.plan68||newPlan68(data)))
- const [q,find]=useState(""),[error,say]=useState(""),[busy,wait]=useState(false)
- const names=registry(data.classes),[id,pick]=useState(focus||names[0]?.s.id||"")
- const student=names.find(x=>x.s.id===id)?.s
- const fee=p.classes.flatMap(g=>g.students).find(s=>s.active&&s.id===id)?.monthlyAmount??student?.monthlyAmount
- function update(g:KidsClass,d:Partial<KidsClass>){set({...p,classes:p.classes.map(x=>x===g?{...x,...d}:x)})}
- async function store(ready:boolean){
-  const plan={...p,ready}
-  try{checkPlan68(data,plan);wait(true);if(await save({...data,plan68:plan},ready?"Turmas programadas para "+date(p.start):"Rascunho salvo."))back();else say("Não foi possível confirmar a gravação. Confira o aviso.")}catch(e){say((e as Error).message)}finally{wait(false)}
- }
- return <div className="d68"><button onClick={back}>← Voltar</button><h2>Preparar próximo semestre</h2>
- <p>{data.plan68?.ready?"Programado para "+date(data.plan68.start):"Em preparação"} · As edições abaixo são para o próximo período.</p>
- <div className="bar68">{(["start","end","deadline"] as const).map((key,i)=><label key={key}>{["Início das aulas","Última aula regular","Reposições até"][i]}<input type="date" value={p[key]} onChange={e=>set({...p,[key]:e.target.value})}/></label>)}</div>
- <h3>Matrícula e mensalidade</h3><div className="bar68"><input placeholder="Buscar criança" value={q} onChange={e=>find(e.target.value)}/><select aria-label="Aluno" value={id} onChange={e=>pick(e.target.value)}>{names.filter(x=>x.s.id===id||matches68(x.s.name,q)).map(({s})=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
- <label>Valor mensal final (R$)<input type="number" min="0" step=".01" disabled={!p.classes.some(g=>g.students.some(s=>s.id===id&&s.active))} value={fee??""} onChange={e=>{const monthlyAmount=e.target.value===""?undefined:Number(e.target.value);set({...p,classes:p.classes.map(g=>({...g,students:g.students.map(s=>s.id===id?{...s,monthlyAmount}:s)}))})}}/></label></div>
- <p>Marque as turmas de <b>{student?.name}</b>. Desmarque a origem para transferir.</p>
- {p.classes.map(g=>{
-  const students=g.students.filter(s=>s.active),has=students.some(s=>s.id===id)
-  return <article key={g.id}><div className="bar68"><button aria-pressed={has} disabled={!student||!g.active} onClick={()=>{
-   if(!student)return
-   const list=g.students.filter(s=>s.id!==id)
-   update(g,{students:[...list,{...student,active:!has,monthlyAmount:fee}]})
-  }}>{has?"✓ Matriculado":"+ Incluir"}</button>{dot(g.category)} <b>{g.name} · {slot(g)}</b><span className={students.length>cap(g)?"warn68":""}>{students.length}/{cap(g)} vagas ocupadas</span></div>
- <details><summary>Editar turma e ver alunos</summary><p>{students.map(x=>x.name).join(", ")||"Sem alunos"}</p>
- <div className="bar68">{(["name","teacher","startTime","endTime"] as const).map((key,j)=><label key={key}>{["Turma","Professor","Início","Fim"][j]}<input type={j>1?"time":"text"} value={g[key]} onChange={e=>update(g,{[key]:e.target.value})}/></label>)}
- <select aria-label="Dia" value={g.weekday} onChange={e=>update(g,{weekday:+e.target.value})}>{dayNames.map((v,i)=><option value={i} key={v}>{v}</option>)}</select>
- <select aria-label="Nível" value={g.category} onChange={e=>update(g,{category:e.target.value as KidsCategory})}>{levels.map(l=><option value={l} key={l}>{colors[l]}</option>)}</select>
- <button onClick={()=>update(g,{active:!g.active})}>{g.active?"Desativar":"Ativar"}</button>
- <button disabled={!!students.length} onClick={()=>set({...p,classes:p.classes.filter(x=>x!==g)})}>Remover turma vazia</button></div></details></article>})}
- <button onClick={()=>set({...p,classes:[...p.classes,{id:crypto.randomUUID(),category:"RED",name:"Nova turma",active:true,teacher:"",weekday:1,startTime:"08:00",endTime:"09:00",updatedAt:new Date().toISOString(),students:[]}]})}>＋ Nova turma</button>
- <p>Somente turmas programadas entram automaticamente em vigor. Salvar como rascunho retira a programação desta grade.</p>
- {error&&<p role="alert">{error}</p>}<div className="bar68"><button disabled={busy} onClick={()=>store(false)}>Salvar rascunho</button><button aria-pressed disabled={busy} onClick={()=>{if(confirm("Ativar esta grade automaticamente em "+date(p.start)+"?"))void store(true)}}>Programar ativação</button></div></div>
-}
 export function Students68({data,initial,level,edit,save,report,finance}:{data:KidsData;initial:string;level:string;edit:(id:string)=>void;save:Save;report:(id:string)=>void;finance:FinanceData|null}){
  const [id,pick]=useState(initial),[tab,choose]=useState("Cadastro"),[query,find]=useState(""),[inactive,toggle]=useState(false),[course,courseSet]=useState(""),[l,set]=useState(level),[plan,next]=useState(false)
  const groups=useMemo(()=>data.classes.map(g=>kidsClassAt(g,kidsSemesterDay())),[data])
@@ -86,8 +53,7 @@ export function Students68({data,initial,level,edit,save,report,finance}:{data:K
  <div className="line68"><b>Aluno</b><b>Nível</b><b>Dias e horários</b><b>Reposições</b></div>
  {list.map(({s,groups,b})=><button className="line68" key={s.id} onClick={()=>{pick(s.id);choose("Cadastro")}}><b>{s.name}</b><span>{Array.from(new Set(groups.map(g=>g.category))).map(k=><span key={k}>{dot(k)} </span>)}</span><span>{groups.map(slot).join(" / ")}</span><span>{status68(b.due-b.replaced)}</span><b>›</b></button>)}{!list.length&&<p>Nenhum aluno encontrado.</p>}</div>
  if(plan)return <PlanView68 data={data} save={save} focus={id} back={()=>next(false)}/>
- const {s,groups:linked}=selected,h=kidsStudentHistory(data,id),b=computeKidsStudentReplacementBalance(data,id)
- const {present,absent,cancelled}=h.metrics
+ const {s,groups:linked}=selected
  const entries=(finance?.dsKids||[]).filter(x=>x.studentId===id&&!x.excludedFromTotals&&x.competence>=data.semesterStart.slice(0,7)&&x.competence<=data.semesterEnd.slice(0,7)).sort((a,b)=>b.competence.localeCompare(a.competence))
  const fields=(title:string,a:string[][])=><article><h3>{title}</h3>{a.map(([k,v])=><p key={k}><small>{k}</small><br/><strong>{v||"Não informado"}</strong></p>)}</article>
  return <div className="d68"><div className="bar68"><button onClick={()=>pick("")}>← Voltar aos alunos</button><select value="now" onChange={e=>next(e.target.value==="next")} aria-label="Período"><option value="now">{semesterLabel(data)} · Atual</option><option value="next">Próximo semestre · Preparação</option></select></div>
@@ -95,8 +61,7 @@ export function Students68({data,initial,level,edit,save,report,finance}:{data:K
  <div className="bar68">{["Cadastro","Financeiro","Aulas do semestre","Reposições"].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>choose(x)}>{x}</button>)}</div>
  {tab==="Cadastro"?<div className="split68">{fields("Dados do aluno",[["Nome",s.name],["Nascimento",s.birthDate?date(s.birthDate):""],["Observações",s.notes||""]])}{fields("Responsáveis",[["Mãe",[s.motherName,s.motherPhone].filter(Boolean).join(" · ")],["Pai",[s.fatherName,s.fatherPhone].filter(Boolean).join(" · ")],["Financeiro",s.financialResponsible||""]])}</div>:
  tab==="Financeiro"?<><div className="split68">{fields("Turmas e mensalidade",[["Turmas",linked.map(g=>g.name+" · "+slot(g)).join(" / ")],["Valor mensal final",money(s.monthlyAmount)],["Vencimento",s.dueDay?String(s.dueDay):""]])}<article><h3>Valores do semestre</h3>{entries.length?entries.map(e=><p key={e.id}>{e.competence} · {money(e.amount)}</p>):"Sem lançamentos vinculados disponíveis."}</article></div><button onClick={()=>edit(id)}>Editar turmas e valor</button> <button onClick={()=>next(true)}>Preparar próximo semestre</button></>:
- tab==="Reposições"?<><h3>{status68(b.due-b.replaced)}</h3><p>{b.due} geradas · {b.replaced} reposições feitas · {b.realized||0} com presença · {b.consumedAbsences||0} com falta</p><Timeline68 data={data} id={id}/></>:
- <><h3>{present} presenças · {absent} faltas · {cancelled} canceladas · {present+absent?Math.round(100*present/(present+absent))+"%":"—"} de frequência</h3>{h.rows.filter(x=>x.id.startsWith("lesson:")).map(x=><article key={x.id}><b>{date(x.date)} · {x.type} · {x.title}</b><p>{x.detail}</p></article>)}</>}</div>
+ tab==="Reposições"?<Timeline68 data={data} id={id}/>:<Lessons69 key={id} data={data} id={id}/>}</div>
 }
 function shift(day:string,n:number){return new Date(Date.parse(day+"T12:00Z")+n*86400000).toISOString().slice(0,10)}
 export function Agenda68({data,open,create,initial=""}:{data:KidsData;open:(id:string)=>void;create:()=>void;initial?:string}){

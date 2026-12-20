@@ -1,0 +1,232 @@
+"use client"
+import {useEffect,useState} from "react"
+import type {KidsClass,KidsData,KidsCategory,Plan68,KidsStudent} from "@/types/kids"
+import {checkPlan68} from "@/lib/kids/semesters"
+import {matches68} from "@/lib/kids/directory68"
+import {enroll,isMember,members,occupiedSlot,rosterPeople,seats,startRoster,tuition} from "@/lib/kids/roster69"
+import css from "./Term69.module.css"
+
+const colors={WHITE:"Branca",PURPLE:"Roxa",RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"}
+const paint={WHITE:"#fafafa",PURPLE:"#955ac4",RED:"#da4c58",ORANGE:"#f78c24",GREEN:"#47aa5c",YELLOW:"#f8d34b"}
+const days=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"]
+const date=(d:string)=>d.split("-").reverse().join("/")
+const bySlot=(a:KidsClass,b:KidsClass)=>Number(b.active)-Number(a.active)||
+  ((a.weekday+6)%7-(b.weekday+6)%7)||a.startTime.localeCompare(b.startTime)||a.name.localeCompare(b.name,"pt-BR")
+const byName=(a:KidsStudent,b:KidsStudent)=>a.name.localeCompare(b.name,"pt-BR")
+const label=(g:KidsClass)=>days[g.weekday]+" às "+g.startTime+" · "+(custom(g)||"Bola "+colors[g.category])
+const automatic=(g:KidsClass)=>"Bola "+colors[g.category]+" — "+days[g.weekday].toLocaleLowerCase("pt-BR")+", "+Number(g.startTime.slice(0,2))+"h"+(g.startTime.slice(3)==="00"?"":g.startTime.slice(3))
+const custom=(g:KidsClass)=>g.name===automatic(g)||g.name==="Bola "+colors[g.category]?"":g.name
+const total=(groups:KidsClass[])=>new Set(groups.filter(g=>g.active).flatMap(g=>members(g).map(s=>s.id))).size
+type Props={data:KidsData;save:(d:KidsData,msg:string)=>Promise<boolean>;focus?:string;back:()=>void}
+
+export function PlanView68({data,save,focus="",back}:Props){
+  const [original]=useState(()=>startRoster(data))
+  const [p,set]=useState(original)
+  const [query,search]=useState("")
+  const [opened,expand]=useState(()=>focus?original.classes.find(g=>g.active&&isMember(g,focus))?.id||"":"")
+  const [onlyFocus,showFocus]=useState(!!focus)
+  const [editor,edit]=useState("")
+  const [to,destination]=useState("")
+  const [price,amount]=useState("")
+  const [msg,note]=useState("")
+  const [error,warn]=useState("")
+  const [busy,wait]=useState(false)
+  const [undo,remember]=useState<Plan68|null>(null)
+  const groups=p.classes.slice().sort(bySlot)
+  const active=groups.filter(g=>g.active)
+  const people=new Map([...rosterPeople(data.classes),...rosterPeople(p.classes)])
+  const outside=Array.from(people.values()).filter(s=>data.classes.some(g=>g.active&&isMember(g,s.id))&&!active.some(g=>isMember(g,s.id))).sort(byName)
+  const focused=people.get(focus)
+  const focusedOnly=onlyFocus&&!!focused
+  const shown=groups.filter(g=>(!focusedOnly||isMember(g,focus))&&
+    matches68([label(g),g.name,g.teacher,...members(g).map(s=>s.name)].join(" "),query))
+  const modified=JSON.stringify(original)!==JSON.stringify(p)
+
+  useEffect(()=>{
+    if(!modified||busy)return
+    const leave=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true}
+    const period=(e:Event)=>{
+      if(e.target instanceof HTMLSelectElement && e.target.closest('[aria-label="Consulta de semestres"]') &&
+        !confirm("Sair sem salvar as alterações da próxima grade?")){
+        e.target.value=data.semesterStart
+        e.stopPropagation()
+      }
+    }
+    const navigate=(e:MouseEvent)=>{
+      const t=e.target
+      if(!(t instanceof Element)||t.closest("[data-term69]")||!t.closest("a,button"))return
+      if(!confirm("Sair sem salvar as alterações da próxima grade?")){e.preventDefault();e.stopPropagation()}
+    }
+    window.addEventListener("beforeunload",leave)
+    document.addEventListener("click",navigate,true)
+    document.addEventListener("change",period,true)
+    return ()=>{window.removeEventListener("beforeunload",leave);document.removeEventListener("click",navigate,true);document.removeEventListener("change",period,true)}
+  },[modified,busy,data.semesterStart])
+
+  function select(op=""){edit(op);destination("");warn("")}
+  function change(next:Plan68,message=""){
+    remember(p);set(next);note(message);warn("")
+  }
+  function update(g:KidsClass,d:Partial<KidsClass>,message=""){
+    const group={...g,...d}
+    if(!custom(g)&&d.name===undefined&&(d.category||d.weekday!==undefined||d.startTime!==undefined)){
+      group.name=automatic(group)
+    }
+    change({...p,classes:p.classes.map(x=>x.id===g.id?group:x)},message)
+  }
+  function move(s:KidsStudent,target:string,from?:KidsClass){
+    const g=groups.find(x=>x.id===target)
+    if(!g)return
+    if(members(g).length>=seats(g)&&!confirm("Essa turma já está lotada. Incluir mesmo assim?"))return
+    try{
+      change(enroll(p,s,target,from?.id),s.name+" · "+(from?"Transferência para ":"Matrícula em ")+label(g))
+      select();search("");showFocus(false);expand(g.id)
+    }catch(e){warn((e as Error).message)}
+  }
+  async function store(ready:boolean){
+    const plan={...p,ready}
+    try{
+      checkPlan68(data,plan)
+      if(ready&&!confirm("Programar "+active.length+" turmas com "+total(active)+" alunos para "+date(p.start)+"? A grade atual continua até a virada."+(outside.length?" Sem turma no próximo semestre: "+outside.map(s=>s.name).join(", ")+".":"")))return
+      if(!ready&&original.ready&&!confirm("Salvar como rascunho cancela a programação desta grade. Continuar?"))return
+      wait(true)
+      if(await save({...data,plan68:plan},ready?"Turmas programadas para "+date(p.start):"Rascunho salvo."))back()
+      else warn("Gravação não confirmada. Confira o aviso antes de tentar novamente.")
+    }catch(e){warn((e as Error).message)}finally{wait(false)}
+  }
+  function targets(s:KidsStudent,from?:KidsClass){
+    return active.filter(g=>!isMember(g,s.id)&&!occupiedSlot(p,s.id,g,from?.id))
+  }
+  function picker(s:KidsStudent,from?:KidsClass){
+    const list=targets(s,from)
+    return <div className={css.tools}>
+      <select aria-label="Turma de destino" value={to} onChange={e=>destination(e.target.value)}>
+        <option value="">{list.length?"Escolha a turma de destino":"Nenhum outro horário disponível"}</option>
+        {list.map(g=><option key={g.id} value={g.id}>{label(g)} · {g.teacher} · {members(g).length}/{seats(g)}</option>)}
+      </select>
+      <button type="button" disabled={!to} className={css.primary} onClick={()=>move(s,to,from)}>{from?"Confirmar troca":"Incluir"}</button>
+      <button type="button" onClick={()=>select()}>Cancelar</button>
+    </div>
+  }
+  function studentLine(g:KidsClass,s:KidsStudent){
+    const action=(prefix:string)=>prefix+":"+g.id+":"+s.id
+    const moving=editor===action("move"),editing=editor===action("fee")
+    return <div key={s.id} className={css.student} data-focus={focus===s.id||undefined}>
+      <div className={css.line}>
+        <strong>{s.name}</strong>
+        <div className={css.tools}>
+          <button type="button" onClick={()=>select(moving?"":action("move"))} disabled={!g.active}>Transferir</button>
+          <button type="button" onClick={()=>{amount(s.monthlyAmount?.toString()??"");select(editing?"":action("fee"))}}>Mensalidade</button>
+          <button type="button" onClick={()=>{
+            if(confirm("Retirar "+s.name+" apenas de "+label(g)+" no próximo semestre?")){
+              update(g,{students:g.students.map(x=>x.id===s.id?{...x,active:false}:x)},s.name+" saiu da turma na próxima grade.");select()
+            }
+          }}>Retirar</button>
+        </div>
+      </div>
+      {moving&&picker(s,g)}
+      {editing&&<div className={css.tools}>
+        <label>Valor mensal total (R$)<input type="number" min="0" step="0.01" value={price} onChange={e=>amount(e.target.value)}/></label>
+        <button type="button" className={css.primary} disabled={!price||Number(price)<0||!Number.isFinite(+price)||Math.abs(+price*100-Math.round(+price*100))>0.000001} onClick={()=>{
+          change(tuition(p,s.id,+price),"Valor mensal atualizado na próxima grade de "+s.name+".");select()
+        }}>Aplicar valor</button>
+        <button type="button" onClick={()=>select()}>Cancelar</button>
+      </div>}
+    </div>
+  }
+  function card(g:KidsClass){
+    const children=members(g).sort(byName)
+    const open=opened===g.id
+    const options=!open||editor!=="add"?[]:Array.from(people.values()).filter(s=>!isMember(g,s.id)&&!occupiedSlot(p,s.id,g)).sort(byName)
+    return <div key={g.id} className={css.card}>
+      <button type="button" className={css.group} aria-expanded={open} onClick={()=>{expand(open?"":g.id);select()}}>
+        <span>{days[g.weekday]} · {g.startTime}</span>
+        <span><i style={{background:paint[g.category]}}/>Bola {colors[g.category]}{custom(g)&&<small> · {g.name}</small>}</span>
+        <span className={css.roster}>{g.active?children.map(s=>s.name.split(" ")[0]).join(", ")||"Sem alunos":"Turma inativa"}</span>
+        <span className={children.length>seats(g)?css.limit:css.count}>{children.length}/{seats(g)}<small> vagas</small></span>
+        <span aria-hidden="true">{open?"⌃":"⌄"}</span>
+      </button>
+      {open&&<div className={css.content}>
+        <div className={css.line}><span>{g.teacher} · {g.startTime} – {g.endTime}</span>
+          <div className={css.tools}>
+            <button type="button" onClick={()=>select(editor==="group"?"":"group")}>Editar turma</button>
+            <button type="button" onClick={()=>select(editor==="add"?"":"add")} disabled={!g.active}>+ Incluir aluno</button>
+          </div>
+        </div>
+        {editor==="group"&&<div className={css.tools}>
+          {(["name","teacher","startTime","endTime"] as const).map((k,i)=><label key={k}>{["Nome da turma","Professor","Início","Fim"][i]}<input type={i>1?"time":"text"} value={g[k]} onChange={e=>update(g,{[k]:e.target.value})}/></label>)}
+          <label>Dia<select value={g.weekday} onChange={e=>update(g,{weekday:+e.target.value})}>{days.map((v,i)=><option value={i} key={v}>{v}</option>)}</select></label>
+          <label>Nível<select value={g.category} onChange={e=>update(g,{category:e.target.value as KidsCategory})}>{(Object.keys(colors) as KidsCategory[]).map(l=><option key={l} value={l}>{colors[l]}</option>)}</select></label>
+          <button type="button" onClick={()=>{if(!g.active||confirm("Desativar a turma apenas na próxima grade?"))update(g,{active:!g.active})}}>{g.active?"Desativar":"Ativar"}</button>
+          {!children.length&&!g.students.length&&<button type="button" onClick={()=>{change({...p,classes:p.classes.filter(x=>x.id!==g.id)},"Turma vazia removida.");expand("");select()}}>Remover turma vazia</button>}
+          <button type="button" onClick={()=>select()}>Concluir</button>
+        </div>}
+        {editor==="add"&&<div className={css.tools}>
+          <select aria-label="Aluno para incluir" value={to} onChange={e=>destination(e.target.value)}>
+            <option value="">Escolha um aluno</option>
+            {options.map(s=><option key={s.id} value={s.id}>{s.name}{s.active?"":" (inativo)"}</option>)}
+          </select>
+          <button type="button" disabled={!to} className={css.primary} onClick={()=>{const s=people.get(to);if(s)move(s,g.id)}}>Incluir nesta turma</button>
+          <button type="button" onClick={()=>select()}>Cancelar</button>
+        </div>}
+        {children.map(s=>studentLine(g,s))}
+      </div>}
+    </div>
+  }
+  const saved=original.ready?"Programado para "+date(original.start):data.plan68?"Rascunho salvo":"Grade atual mantida"
+  return <section className={css.term} data-term69="">
+    <div className={css.line}>
+      <div><h2>Preparar próximo semestre</h2>
+        <p>{data.plan68?"Sua última grade foi carregada.":"As turmas já vêm preenchidas."} Abra apenas as que vão mudar.</p>
+      </div>
+      <button type="button" disabled={busy} onClick={()=>{if(!modified||confirm("Sair sem salvar as alterações?"))back()}}>← Voltar</button>
+    </div>
+    <fieldset disabled={busy}>
+      <div className={css.overview}>
+        <div><strong>{active.length}</strong> turmas</div>
+        <div><strong>{total(active)}</strong> alunos</div>
+        <div>Início <strong>{date(p.start)}</strong></div>
+        <button type="button" aria-expanded={editor==="dates"} onClick={()=>select(editor==="dates"?"":"dates")}>Datas do semestre</button>
+      </div>
+      {editor==="dates"&&<div className={css.tools}>
+        {(["start","end","deadline"] as const).map((key,i)=><label key={key}>{["Início das aulas","Última aula regular","Reposições até"][i]}<input type="date" value={p[key]} onChange={e=>change({...p,[key]:e.target.value})}/></label>)}
+      </div>}
+      <div className={css.line}>
+        <input aria-label="Buscar turma ou aluno" type="search" placeholder="Buscar turma ou aluno" value={query} onChange={e=>{search(e.target.value);showFocus(false);select()}}/>
+        <button type="button" onClick={()=>{
+          const id=crypto.randomUUID()
+          change({...p,classes:[...p.classes,{id,category:"RED",name:"Nova turma",active:true,teacher:"",weekday:1,startTime:"08:00",endTime:"09:00",updatedAt:new Date().toISOString(),students:[]}]})
+          search("");showFocus(false);expand(id);select("group")
+        }}>+ Nova turma</button>
+      </div>
+      {outside.length>0&&<details className={css.unassigned}>
+        <summary>{outside.length} {outside.length===1?"aluno atual sem turma":"alunos atuais sem turma"} na próxima grade</summary>
+        {outside.map(s=><div key={s.id} className={css.line}><strong>{s.name}</strong>
+          <button type="button" onClick={()=>select("assign:"+s.id)}>Escolher turma</button>
+          {editor==="assign:"+s.id&&picker(s)}
+        </div>)}
+      </details>}
+      {focusedOnly&&<div className={css.tools}>
+        <strong>{focused.name}</strong>
+        <button type="button" onClick={()=>{showFocus(false);select()}}>Ver todas as turmas</button>
+        <button type="button" onClick={()=>select("extra")}>Incluir em outra turma</button>
+        {editor==="extra"&&picker(focused)}
+      </div>}
+      {shown.length?shown.map(card):<p>{focusedOnly?"Sem matrícula na próxima grade.":"Nenhuma turma encontrada."}</p>}
+    </fieldset>
+    <div className={css.actions}>
+      {error&&<p role="alert">{error}</p>}
+      <div className={css.line}>
+        <div className={css.tools} role="status">
+          <b>{modified?"Alterações não salvas":saved}</b>
+          {msg&&<span>{msg}</span>}
+          {undo&&<button type="button" disabled={busy} onClick={()=>{set(undo);remember(null);note("");select()}}>Desfazer</button>}
+        </div>
+        <div className={css.tools}>
+          <button type="button" disabled={busy} onClick={()=>store(false)}>Salvar rascunho</button>
+          <button type="button" disabled={busy} className={css.primary} onClick={()=>store(true)}>Programar para {date(p.start)}</button>
+        </div>
+      </div>
+    </div>
+  </section>
+}

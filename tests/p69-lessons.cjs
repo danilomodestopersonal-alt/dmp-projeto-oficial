@@ -1,0 +1,40 @@
+"use strict";
+const assert = require("node:assert/strict");
+const React = require("react");
+const {renderToStaticMarkup} = require("react-dom/server");
+const H = require("./p47-harness.cjs");
+let filter = "all";
+const load = H.loader({react:{...React, useState:initial=>[initial==="all"?filter:initial,()=>{}]}});
+const {Lessons69} = load("components/kids/Lessons69.tsx");
+const {kidsStudentHistory} = load("lib/kids/student-history.ts");
+const data = H.fixture();
+data.lessons.find(l=>l.status==="CANCELLED").cancelReason="RAIN";
+data.lessons.find(l=>l.date==="2026-08-10").attendance[H.id]="ABSENT";
+const before = JSON.stringify(data);
+const draw=(value,source=data)=>{
+  filter=value;
+  return renderToStaticMarkup(React.createElement(Lessons69,{data:source,id:H.id}));
+};
+const rows=(html,kind)=>html.split('<details data-tone="'+kind+'">').length-1;
+const all=draw("all");
+const {metrics}=kidsStudentHistory(data,H.id);
+for(const [name,total] of [["present",metrics.present],["absent",metrics.absent],["cancelled",metrics.cancelled]]){
+  const filtered=draw(name);
+  assert.equal(rows(all,name),total,name);
+  assert.equal(rows(filtered,name),total,name);
+  assert.equal(filtered.split("<summary>").length-1,total);
+}
+assert.match(all,/OBJETIVO_PRESERVADO/);
+assert.match(all,/Aula regular · Chuva/);
+assert.match(all,/Filtrar aulas do semestre/);
+assert.match(all,/5ª aula do mês/);
+assert.match(all,/09:00/);
+assert.match(all,/17:00/);
+assert.ok(!all.includes("Reposição pendente"));
+assert.ok(!draw("replacement").includes("Aula regular"));
+assert.ok(draw("replacement").includes("Reposição"));
+const empty=draw("all",{...data,lessons:[],replacements:[],replacementUsages:[]});
+assert.match(empty,/Sem aulas no semestre/);
+assert.ok(!empty.includes("NaN"));
+assert.equal(JSON.stringify(data),before);
+console.log("PASS P69 • Aulas do semestre, totais, filtros, horários e detalhes");

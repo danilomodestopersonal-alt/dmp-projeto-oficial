@@ -3,18 +3,32 @@ import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {initials} from "./desk52";
 
-type Entry={status68?:string;id:string;name:string;due:number;replaced:number;absentReplacementEvents:unknown[];pending:number};
+type Entry={netBalance?:number;status68?:string;id:string;name:string;due:number;replaced:number;absentReplacementEvents:unknown[];pending:number};
 type Props={all?:boolean;rows:Entry[];period:string;search:string;more:boolean;open:(id:string)=>void};
 
 
+function Balance69({entry}:{entry:Entry}) {
+  const {netBalance:n,status68:full}=entry;
+  if(n==null)return <b>{full??entry.pending}</b>;
+  const tone=n<0?"advance":n>0?"due":"clear";
+  return <b className="balance69" data-tone={tone} title={full}>
+    <span aria-hidden="true">{n<0?"−"+Math.abs(n)+" antec.":n>0?n+" a repor":"✓ Em dia"}</span>
+    <span className="sr69">{full}</span>
+  </b>;
+}
+
 function Table({rows,open,all}:{all?:boolean;rows:Entry[];open?:Props["open"]}) {
-  const labels=["Aluno","Geradas","Com presença","Faltas com consumo",all?"Saldo":"A repor"];
+  const compact=Boolean(all&&open);
+  const labels=compact?["Aluno","Geradas","Presenças","Faltas","Saldo"]:["Aluno","Geradas","Com presença","Faltas com consumo",all?"Saldo":"A repor"];
   return <table aria-label={all?"Todos os alunos":"Reposições pendentes"}>
     <colgroup>{labels.map(label=><col key={label}/>)}</colgroup>
     <thead><tr>{labels.map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{rows.map(k=><tr key={k.id} onClick={open?()=>open(k.id):undefined}>
       <td>{open?<button type="button" className="n52"><i aria-hidden="true">{initials(k.name)}</i>{k.name}</button>:k.name}</td>
-      <td>{k.due}</td><td>{k.replaced}</td><td>{k.absentReplacementEvents.length}</td><td><b>{k.status68??k.pending}</b></td>
+      <td>{k.due}{compact&&<span className="mini69"> {k.due===1?"gerada":"geradas"}</span>}</td>
+      <td>{k.replaced}{compact&&<span className="mini69"> {k.replaced===1?"presença":"presenças"}</span>}</td>
+      <td>{k.absentReplacementEvents.length}{compact&&<span className="mini69"> {k.absentReplacementEvents.length===1?"falta":"faltas"}</span>}</td>
+      <td>{compact?<Balance69 entry={k}/>:<b>{k.status68??k.pending}</b>}</td>
     </tr>)}</tbody>
   </table>;
 }
