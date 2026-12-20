@@ -4,6 +4,7 @@ import { preserveExternalReplacements, ExternalReplacementError } from "@/lib/ki
 import {teachingMetadataPreserved} from "@/lib/kids/personal-teaching";
 import { applyKidsClassChange } from "@/lib/kids/class-history";
 import { reconcileChamadaReplacements } from "@/lib/kids/chamada-replacement";
+import { settleAddedMakeups70 } from "@/lib/kids/automatic-attendance";
 import { AbsenceError, reconcileAbsenceRights } from "@/lib/kids/individual-absence";
 import { isAuthorized } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -136,6 +137,7 @@ export async function PUT(request: NextRequest) {
     }
 
     body = preserveExternalReplacements(current.rows[0]?.payload || null, body);
+    if(current.rows.length)body=settleAddedMakeups70(current.rows[0].payload,body,new Date().toISOString());
 
     const result = await client.query(
       `

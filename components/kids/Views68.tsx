@@ -1,5 +1,6 @@
 "use client"
-import {useState,useMemo} from "react"
+import {useState,useMemo,useEffect} from "react"
+import agenda from "./Agenda70.module.css"
 import type {KidsClass,KidsData,KidsLesson,KidsCategory,KidsStudent} from "@/types/kids"
 import type {FinanceData} from "@/types/financeiro"
 import {kidsSemesterDay,semesterLabel} from "@/lib/kids/semesters"
@@ -23,8 +24,8 @@ export function Design68(){return <style>{`
 .d68 h2,.d68 h3{color:#134d40;margin:10px 0}.d68 button,.d68 input,.d68 select,.bar68 button{border:1px solid #d6e2df;background:white;padding:10px 14px;border-radius:10px;color:#16473d;font:inherit;max-width:100%;min-width:0}
 .d68 button,.bar68 button{cursor:pointer;font-weight:600}.d68 button:hover{background:#ebf8ee}.d68 button[aria-pressed=true],.bar68 button[aria-pressed=true]{background:#105b48;color:white}
 .d68 .line68{width:100%;display:grid;grid-template-columns:1.6fr 1fr 1.5fr 1fr 16px;text-align:left;align-items:center;gap:10px;padding:15px 10px;border:0;border-radius:0;border-bottom:1px solid #dae7df}
-.d68 .split68{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.d68 article,.d68 details{border:1px solid #dfe9e3;border-radius:14px;padding:14px;margin:8px 0}.d68 summary{cursor:pointer;font-weight:700}.d68 p{margin:10px 0}.d68 small{font-size:13px}.d68 .hero68{padding:21px;background:#124c3d;color:white;border-radius:14px}.hero68 h2{color:white}.d68 label{display:grid;gap:4px;font-size:14px}.d68 .cal68{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:4px}.d68 .cal68 button{padding:7px 0;font-size:14px}.d68 .cal68 small{display:block;font-size:11px}.d68 .warn68{color:#9d5202;background:#fff3d7;padding:4px;border-radius:6px}
-@media(max-width:740px){.d68 .split68{grid-template-columns:1fr}.d68 .line68{grid-template-columns:1fr 1fr;font-size:14px}.d68 .line68>:last-child{display:none}.d68 .cal68 button{font-size:12px}.d68 .bar68 button{font-size:13px;padding:9px}}
+.d68 .split68{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.d68 article,.d68 details{border:1px solid #dfe9e3;border-radius:14px;padding:14px;margin:8px 0}.d68 summary{cursor:pointer;font-weight:700}.d68 p{margin:10px 0}.d68 small{font-size:13px}.d68 .hero68{padding:21px;background:#124c3d;color:white;border-radius:14px}.hero68 h2{color:white}.d68 label{display:grid;gap:4px;font-size:14px}
+@media(max-width:740px){.d68 .split68{grid-template-columns:1fr}.d68 .line68{grid-template-columns:1fr 1fr;font-size:14px}.d68 .line68>:last-child{display:none}.d68 .bar68 button{font-size:13px;padding:9px}}
 `}</style>}
 type Save=(d:KidsData,msg:string)=>Promise<boolean>
 function registry(groups:KidsClass[]){
@@ -64,29 +65,130 @@ export function Students68({data,initial,level,edit,save,report,finance}:{data:K
  tab==="Reposições"?<Timeline68 data={data} id={id}/>:<Lessons69 key={id} data={data} id={id}/>}</div>
 }
 function shift(day:string,n:number){return new Date(Date.parse(day+"T12:00Z")+n*86400000).toISOString().slice(0,10)}
+const fullDay=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"]
+const weekday=(v:string)=>new Date(v+"T12:00Z").getUTCDay()
+const situation={COMPLETED:"Realizada",CANCELLED:"Cancelada",SCHEDULED:"Agendada",HOLIDAY:"Feriado",SYNC:"Aguardando sincronização"}
+type AgendaStatus=keyof typeof situation
+function mark(status:AgendaStatus,category?:KidsCategory,key?:string){
+ return <span key={key} className={agenda.mark} data-status={status} data-ball={category||"NEUTRAL"} aria-hidden="true"/>
+}
+function agendaLesson(data:KidsData,l:KidsLesson){
+ const g=kidsLessonClass(data,l)
+ const time=l.replacementStartTime||g?.startTime||""
+ const end=l.replacementEndTime||g?.endTime
+ const category=l.replacementCategory||g?.category
+ const ball=category?"Bola "+colors[category]:""
+ const title=l.replacementName||g?.name||ball||"Reposição"
+ const custom=ball&&title!==ball&&!title.startsWith(ball+" — ")&&title!=="Aula avulsa de reposição · "+ball?title:""
+ const extra=l.kind==="REPLACEMENT"
+ const fifth=!extra&&isKidsFifthMonthlyLesson(data,l)
+ const added=l.replacementStudentIds||[]
+ const regular=extra?[]:(g?.students||[]).filter(s=>s.active&&(!s.startDate||s.startDate<=l.date))
+ const ids=new Set([...regular.map(s=>s.id),...added])
+ const reason=l.cancelReason==="RAIN"?"Chuva":l.cancelReasonOther
+ const kind=extra?"Aula de reposição":fifth?"5ª aula do mês":"Aula regular"
+ const note=l.status==="CANCELLED"&&reason?reason:
+   !extra&&added.length?kind+" com "+added.length+(added.length===1?" reposição":" reposições"):kind
+ const names=data.classes.flatMap(c=>c.students.filter(s=>ids.has(s.id)).map(x=>x.name))
+ return {l,time,category,ball,title,custom,note,students:ids.size,hasReplacement:extra||fifth||added.length>0,
+   // Use Brasília time even when the browser is in another time zone.
+   endsAt:end?Date.parse(l.date+"T"+end+"-03:00"):NaN,
+   text:[title,ball,kind,reason,l.objective,l.plannedPlan,l.actualPlan,...names].join(" ")}
+}
 export function Agenda68({data,open,create,initial=""}:{data:KidsData;open:(id:string)=>void;create:()=>void;initial?:string}){
- const today=kidsSemesterDay(),[d,set]=useState(today),[mode,view]=useState(initial?"Semestre":"Semana"),[q,find]=useState(""),[state,filter]=useState(initial),[group,pick]=useState("")
- const start=shift(d,-((new Date(d+"T12:00Z").getUTCDay()+6)%7)),month=d.slice(0,7)+"-01"
- const slots=useMemo(()=>data.lessons.map(l=>{
- const g=kidsLessonClass(data,l),time=l.replacementStartTime||g?.startTime||"",end=l.replacementEndTime||g?.endTime||"23:59"
- const title=l.replacementName||g?.name||"Reposição"
- const kind=l.kind==="REPLACEMENT"?"Reposição":isKidsFifthMonthlyLesson(data,l)?"5ª aula do mês":"Regular"
- const ids=l.kind==="REPLACEMENT"?l.replacementStudentIds||[]:Array.from(new Set([...(g?.students||[]).filter(s=>s.active&&(!s.startDate||s.startDate<=l.date)).map(x=>x.id),...l.replacementStudentIds||[]]))
- const status=l.status==="COMPLETED"?"Realizada":l.status==="CANCELLED"?"Cancelada":l.status==="HOLIDAY"?"Feriado":Date.parse(l.date+"T"+end+"-03:00")<Date.now()?"Chamada pendente":"Agendada"
- return {l,title,time,status,kind,ids,text:[title,l.objective,l.plannedPlan,l.actualPlan,...data.classes.flatMap(c=>c.students.filter(s=>ids.includes(s.id)).map(x=>x.name))].join(" ")}
- }).sort((a,b)=>a.l.date.localeCompare(b.l.date)||a.time.localeCompare(b.time)),[data,today,mode])
- const week=slots.filter(x=>x.l.date>=start&&x.l.date<=shift(start,6)&&(!group||x.l.classId===group))
- const visible=slots.filter(x=>(mode==="Semestre"||x.l.date===d)&&(!group||x.l.classId===group)&&(!state||x.status===state||state==="Reposições"&&x.kind!=="Regular")&&matches68(x.text,q))
- if(mode==="Semestre")visible.reverse()
- const move=(n:number)=>{if(mode==="Semana")set(shift(d,7*n));else{const a=new Date(month+"T12:00Z");a.setUTCMonth(a.getUTCMonth()+n);set(a.toISOString().slice(0,10))}}
- const days=Array.from({length:mode==="Semana"?7:31},(_,i)=>shift(mode==="Semana"?start:month,i)).filter(x=>mode==="Semana"||x.slice(0,7)===month.slice(0,7))
- return <div className="d68"><div className="bar68"><h2>Agenda Kids</h2>{["Semana","Mês","Semestre"].map(v=><button aria-pressed={mode===v} key={v} onClick={()=>view(v)}>{v}</button>)}<button onClick={()=>{set(today);view("Semana");filter("");find("");pick("")}}>Hoje</button><button onClick={create}>＋ Reposição</button></div>
- <div className="bar68"><input placeholder="Aluno, turma ou conteúdo" value={q} onChange={e=>find(e.target.value)}/><select aria-label="Turma" value={group} onChange={e=>pick(e.target.value)}><option value="">Todas as turmas</option>{data.classes.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
- <select aria-label="Situação" value={state} onChange={e=>filter(e.target.value)}><option value="">Todas</option>{["Agendada","Realizada","Cancelada","Feriado","Reposições","Chamada pendente"].map(t=><option key={t}>{t}</option>)}</select></div>
- {mode!=="Semestre"&&<><div className="bar68"><button aria-label="Anterior" onClick={()=>move(-1)}>‹</button><b>{mode==="Semana"?date(start)+" a "+date(shift(start,6)):new Date(month+"T12:00Z").toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</b><button aria-label="Próximo" onClick={()=>move(1)}>›</button><input type="date" value={d} onChange={e=>e.target.value&&set(e.target.value)}/></div>
- {mode==="Semana"&&<p>{week.filter(x=>x.status!=="Feriado").length} previstas · {week.filter(x=>x.status==="Realizada").length} realizadas · {week.filter(x=>x.status==="Cancelada").length} canceladas · {week.filter(x=>x.status==="Chamada pendente").length} chamadas pendentes</p>}
- <div className="cal68">{["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=><b key={x}>{x}</b>)}{days.map((v,i)=><button key={v} style={{gridColumn:i?undefined:(new Date(v+"T12:00Z").getUTCDay()+6)%7+1}} aria-pressed={v===d} onClick={()=>set(v)}>{v.slice(-2)}<small>{Array.from(new Set(slots.filter(x=>x.l.date===v&&(!group||group===x.l.classId)).map(x=>x.status==="Cancelada"?"🔴":x.status==="Feriado"?"⚪":x.kind!=="Regular"?"🟠":x.status==="Realizada"?"🟢":"🔵"))).join("")||" "}</small></button>)}</div></>}
- <h3>{mode==="Semestre"?semesterLabel(data):date(d)}</h3>
- {visible.map(x=><button className="line68" key={x.l.id} onClick={()=>open(x.l.id)}><b>{mode==="Semestre"?date(x.l.date)+" ":""}{x.time}</b><span>{x.title}</span><span>{x.kind} · {x.ids.length} alunos</span><span className={x.status==="Chamada pendente"?"warn68":""}>{x.status}</span><b>›</b></button>)}
- {!visible.length&&<p>Nenhuma aula neste período com os filtros selecionados.</p>}</div>
+ const today=kidsSemesterDay(),[d,set]=useState(today),[mode,view]=useState(initial?"Semestre":"Semana")
+ const [q,find]=useState(""),[state,filter]=useState(initial),[group,pick]=useState("")
+ const [now,clock]=useState(()=>Date.now())
+ const start=shift(d,-((weekday(d)+6)%7)),month=d.slice(0,7)+"-01"
+ const slots=useMemo(()=>data.lessons.map(l=>agendaLesson(data,l))
+   .sort((a,b)=>a.l.date.localeCompare(b.l.date)||a.time.localeCompare(b.time)),[data])
+ // Passing the end time never writes attendance or assumes that a credit has been consumed.
+ useEffect(()=>{
+   const tick=()=>clock(Date.now())
+   const timer=window.setInterval(tick,60000)
+   document.addEventListener("visibilitychange",tick)
+   return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",tick)}
+ },[])
+ const entries=slots.map(x=>{
+   const status:AgendaStatus=x.l.status==="SCHEDULED"&&x.endsAt<=now?"SYNC":x.l.status
+   return {...x,status}
+ })
+ const matches=entries.filter(x=>(!group||x.l.classId===group)&&(!state||situation[x.status]===state||
+   (state==="Reposições"&&x.hasReplacement))&&(!q||matches68(x.text,q)))
+ const byDate=new Map<string,typeof matches>()
+ for(const x of matches){
+   const list=byDate.get(x.l.date)
+   if(list)list.push(x)
+   else byDate.set(x.l.date,[x])
+ }
+ const visible=mode==="Semestre"?matches.slice().reverse():byDate.get(d)||[]
+ const move=(n:number)=>{
+   if(mode==="Semana")set(shift(d,7*n))
+   else{const a=new Date(month+"T12:00Z");a.setUTCMonth(a.getUTCMonth()+n);set(a.toISOString().slice(0,10))}
+ }
+ const weekly=mode==="Semana"
+ const days=Array.from({length:weekly?7:31},(_,i)=>shift(weekly?start:month,i)).filter(x=>weekly||x.slice(0,7)===month.slice(0,7))
+ const period=days.flatMap(v=>byDate.get(v)||[])
+ const count=(key:AgendaStatus)=>period.filter(x=>x.status===key).length
+ const stat=(n:number,label:string)=><span><b>{n}</b> {label}{n===1?"":"s"}</span>
+ const legend:AgendaStatus[]=["COMPLETED","CANCELLED","SCHEDULED"]
+ if(count("HOLIDAY"))legend.push("HOLIDAY")
+ if(count("SYNC"))legend.push("SYNC")
+ const states=["Agendada","Realizada","Cancelada","Feriado","Reposições"]
+ if(state===situation.SYNC||entries.some(x=>x.status==="SYNC"))states.push(situation.SYNC)
+ return <div className={"d68 "+agenda.panel} data-agenda70="">
+   <div className="bar68">
+     <h2>Agenda Kids</h2>
+     {["Semana","Mês","Semestre"].map(v=><button type="button" aria-pressed={mode===v} key={v} onClick={()=>view(v)}>{v}</button>)}
+     <button type="button" onClick={()=>{set(today);view("Semana");filter("");find("");pick("")}}>Hoje</button>
+     <button type="button" onClick={create}>＋ Reposição</button>
+   </div>
+   <div className={agenda.filters}>
+     <input aria-label="Aluno, turma ou conteúdo" placeholder="Aluno, turma ou conteúdo" value={q} onChange={e=>find(e.target.value)}/>
+     <select aria-label="Turma" value={group} onChange={e=>pick(e.target.value)}><option value="">Todas as turmas</option>{data.classes.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
+     <select aria-label="Situação" value={state} onChange={e=>filter(e.target.value)}><option value="">Todas</option>{states.map(t=><option key={t}>{t}</option>)}</select>
+   </div>
+   {mode!=="Semestre"&&<>
+     <div className={agenda.period}>
+       <div>
+         <button type="button" aria-label="Anterior" onClick={()=>move(-1)}>‹</button>
+         <b>{weekly?date(start)+" a "+date(shift(start,6)):new Date(month+"T12:00Z").toLocaleDateString("pt-BR",{month:"long",year:"numeric",timeZone:"America/Sao_Paulo"})}</b>
+         <button type="button" aria-label="Próximo" onClick={()=>move(1)}>›</button>
+       </div>
+       <input type="date" aria-label="Data da agenda" value={d} onChange={e=>e.target.value&&set(e.target.value)}/>
+     </div>
+     {weekly&&<div className={agenda.totals} data-week70="">
+       {stat(period.length-count("HOLIDAY"),"prevista")}
+       {stat(count("COMPLETED"),"realizada")}
+       {stat(count("CANCELLED"),"cancelada")}
+     </div>}
+     <div className={"cal68 "+agenda.calendar} role="group" aria-label={weekly?"Aulas da semana":"Aulas do mês"} data-weekly={weekly}>
+       {!weekly&&["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=><b key={x}>{x}</b>)}
+       {days.map((v,i)=>{
+         const items=byDate.get(v)||[]
+         const summary=items.map(x=>[x.time,x.ball||x.title,situation[x.status]].join(" ")).join(". ")
+         return <button type="button" key={v} data-day={v} style={{gridColumn:i?undefined:(weekday(v)+6)%7+1}}
+           aria-label={[fullDay[weekday(v)],date(v),summary||"Sem aulas"].join(". ")}
+           aria-pressed={v===d} aria-current={v===today?"date":undefined} onClick={()=>set(v)}>
+           {weekly&&<span>{dayNames[weekday(v)]}</span>}<b>{v.slice(-2)}</b>
+           <span className={agenda.dots}>{items.map(x=>mark(x.status,x.category,x.l.id))}</span>
+         </button>
+       })}
+     </div>
+     <div className={agenda.legend} data-legend70="">{legend.map(k=><span key={k}>{mark(k)}{situation[k]}</span>)}</div>
+   </>}
+   <div className={agenda.entries}>
+     <h3 aria-live="polite">{mode==="Semestre"?semesterLabel(data):fullDay[weekday(d)]+", "+date(d)}<small>{visible.length} {visible.length===1?"aula":"aulas"}</small></h3>
+     {visible.map(x=><button type="button" key={x.l.id} data-lesson70={x.l.id} onClick={()=>open(x.l.id)}>
+       <b>{mode==="Semestre"&&<span>{date(x.l.date)} </span>}{x.time}</b>
+       <span className={agenda.label}>{mark(x.status,x.category)}<span>{x.ball||x.title}
+         {x.custom&&<small>{x.custom}</small>}
+       </span></span>
+       <span className={agenda.note}>{x.note} · {x.students} {x.students===1?"aluno":"alunos"}</span>
+       <span className={agenda.badge} data-state={x.status}>{situation[x.status]}</span>
+       <span aria-hidden="true">›</span>
+     </button>)}
+     {!visible.length&&<p>Nenhuma aula neste período com os filtros selecionados.</p>}
+   </div>
+ </div>
 }

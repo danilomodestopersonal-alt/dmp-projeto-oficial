@@ -195,6 +195,44 @@ export default function KidsPage({ goAgenda,onBack, openRequest, openStudentId }
   useEffect(() => {
     void load();
   }, []);
+  // Read completed attendance without re-running load(), finance reconciliation or a save.
+  useEffect(()=>{
+    if(!data||loading||saving||preparing||lessonId||classId||studentId||showNewStudentForm||
+      showReplacementForm||openRequest||openStudentId||selectedPeriod&&selectedPeriod!==data.semesterStart||
+      !["agenda","dashboard","replacements"].includes(tab))return;
+    const ends=data.lessons.filter(l=>l.status==="SCHEDULED").map(l=>{
+      const end=l.replacementEndTime||kidsLessonClass(data,l)?.endTime;
+      return end?Date.parse(l.date+"T"+end+":00-03:00"):NaN;
+    }).filter(Number.isFinite);
+    if(!ends.length)return;
+    let live=true,reading=false,last=0;
+    const key="dmp_kids_cloud_updated_at";
+    const sync=async()=>{
+      const now=Date.now();
+      if(!live||reading||document.visibilityState!=="visible"||!ends.some(t=>t<=now))return;
+      const recent=ends.some(t=>t<=now&&now-t<10*60000);
+      if(now-last<(recent?15000:300000))return;
+      const initial=window.sessionStorage.getItem(key);
+      if(!initial)return;
+      reading=true;last=now;
+      try{
+        const response=await fetchKidsWithHistory();
+        if(!response.ok)return;
+        const snapshot=await response.json();
+        if(!live||!snapshot.updatedAt||snapshot.data?.version!==1||snapshot.data.semesterStart!==data.semesterStart||
+          window.sessionStorage.getItem(key)!==initial||!(Date.parse(snapshot.updatedAt)>Date.parse(initial)))return;
+        const fresh=normalizeKidsData(snapshot.data);
+        const merged=financeData?mergeFinanceProfiles(fresh,financeData):fresh;
+        window.sessionStorage.setItem(key,String(snapshot.updatedAt));
+        setData(merged);
+      }catch{/* Leave the version and the current view together until the next successful read. */}
+      finally{reading=false}
+    };
+    void sync();
+    const timer=window.setInterval(sync,20000);
+    document.addEventListener("visibilitychange",sync);
+    return ()=>{live=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",sync)};
+  },[data,financeData,loading,saving,preparing,lessonId,classId,studentId,showNewStudentForm,showReplacementForm,openRequest,openStudentId,selectedPeriod,tab]);
   // Also turn the semester on a long-lived tab, without discarding an open edit.
   useEffect(()=>{
     if(!data||preparing||(!data.plan68?.ready&&data.semesterEnd!==KIDS_LAST_BREAK_DAY)||saving||loading||lessonId||studentId||classId||showReplacementForm||showNewStudentForm||tab==="events")return;
@@ -643,7 +681,7 @@ const relatedGroup = lessonGroup(next);
     }
     setLessonId(null);
   }
-  function createReplacementLesson(input:{date:string;startTime:string;endTime:string;category:KidsCategory;studentIds:string[];classId?:string;rosterMode:"LEVEL_ALL"|"CUSTOM"}) {
+  async function createReplacementLesson(input:{date:string;startTime:string;endTime:string;category:KidsCategory;studentIds:string[];classId?:string;rosterMode:"LEVEL_ALL"|"CUSTOM"}) {
     if(!data)return;
     if((data.semesterEnd===KIDS_LAST_BREAK_DAY&&input.date>=KIDS_RETURN)||(data.semesterStart===KIDS_RETURN&&input.date<KIDS_RETURN)){
       setNotice("Escolha uma data do semestre atual. Reposições do recesso pertencem ao segundo semestre de 2026.");
@@ -680,7 +718,9 @@ const relatedGroup = lessonGroup(next);
       replacementStatus:"NONE",
       updatedAt:new Date().toISOString(),
     };
-    void persist({...data,lessons:[...data.lessons,nextLesson]},"Reposição individual criada.");
+    if(saving)return;
+    const saved=await persist({...data,lessons:[...data.lessons,nextLesson]},"Reposição individual criada.");
+    if(!saved)return;
     setShowReplacementForm(false);
     setTab("replacements");
     setLessonId(id);
@@ -1296,7 +1336,7 @@ const relatedGroup = lessonGroup(next);
           onSave={updateLesson}
         />
       ) : null}
-      {showReplacementForm ? <ReplacementLessonForm replacements={data.replacements||[]} students={allStudentProfiles} classes={classes} lessons={lessons} onClose={()=>setShowReplacementForm(false)} onSave={createReplacementLesson}/> : null}
+      {showReplacementForm ? <ReplacementLessonForm saving={saving} replacements={data.replacements||[]} students={allStudentProfiles} classes={classes} lessons={lessons} onClose={()=>setShowReplacementForm(false)} onSave={createReplacementLesson}/> : null}
       {showNewStudentForm?<NewStudentForm classes={classes.filter(item=>item.active)} semesterStart={data.semesterStart} onClose={()=>setShowNewStudentForm(false)} onSave={createStudent}/>:null}
       {classId ? (
         <ClassEditor
@@ -1454,6 +1494,7 @@ function ReplacementBoard({replacements,students}:{replacements:KidsReplacement[
 
 
 function ReplacementLessonForm({
+  saving,
   replacements,
   students,
   classes,
@@ -1465,6 +1506,7 @@ function ReplacementLessonForm({
   students: KidsStudent[];
   classes: KidsClass[];
   lessons: KidsLesson[];
+  saving: boolean;
   onClose: () => void;
   onSave: (input: {date:string;startTime:string;endTime:string;category:KidsCategory;studentIds:string[];classId?:string;rosterMode:"LEVEL_ALL"|"CUSTOM"}) => void;
 }) {
@@ -1540,7 +1582,7 @@ function ReplacementLessonForm({
           <h2>Reposição individual</h2>
           <p>Escolha a criança e onde ela fará a aula. Não é necessário vincular uma aula cancelada.</p>
         </div>
-        <button onClick={onClose}>Fechar</button>
+        <button onClick={onClose} disabled={saving}>Fechar</button>
       </div>
 
       <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12}}>
@@ -1620,8 +1662,8 @@ function ReplacementLessonForm({
       </div>
 
       <div className={styles.modalActions}>
-        <button onClick={onClose}>Cancelar</button>
-        <button className={styles.primary} disabled={!selected.length||!date} onClick={save}>
+        <button onClick={onClose} disabled={saving}>Cancelar</button>
+        <button className={styles.primary} disabled={saving||!selected.length||!date} onClick={save}>
           Salvar reposição
         </button>
       </div>

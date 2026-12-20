@@ -17,12 +17,14 @@ export async function runAutomaticAttendance(pool:Pick<Pool,'connect'>){
     if(!lock.rows[0]?.locked){await client.query('ROLLBACK');return {state:'BUSY'};}
     const clock=await client.query('SELECT clock_timestamp() AS now');
     const now=new Date(clock.rows[0].now).toISOString();
-    const current=await client.query('SELECT payload FROM dmp_data WHERE id = $1 FOR UPDATE',['kids_v1']);
+    const current=await client.query('SELECT payload, updated_at FROM dmp_data WHERE id = $1 FOR UPDATE',['kids_v1']);
     if(!current.rows[0]){await client.query('ROLLBACK');return {state:'NO_KIDS_DATA'};}
     const checkpoint=await client.query('SELECT payload FROM dmp_data WHERE id = $1',[ATTENDANCE_JOB_ID]);
     const raw:KidsData=current.rows[0].payload;
     const active=activeKidsSemester(raw,kidsSemesterDay(new Date(now)));
-    const result=consolidateKidsAttendance(active,checkpoint.rows[0]?.payload as AttendanceJobState|undefined,now);
+    const persistedAt=active===raw&&current.rows[0].updated_at
+      ?new Date(current.rows[0].updated_at).toISOString():undefined;
+    const result=consolidateKidsAttendance(active,checkpoint.rows[0]?.payload as AttendanceJobState|undefined,now,persistedAt);
     const changed=result.changed||active!==raw;
     if(changed)await client.query('UPDATE dmp_data SET payload = $2, updated_at = clock_timestamp() WHERE id = $1',['kids_v1',JSON.stringify(result.data)]);
     await client.query('INSERT INTO dmp_data (id,payload,updated_at) VALUES ($1,$2,clock_timestamp()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at',[ATTENDANCE_JOB_ID,JSON.stringify(result.state)]);

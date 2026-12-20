@@ -1,0 +1,45 @@
+{
+  "base": "c325e93026131ae69de9144945d32c93a580f3d5",
+  "files": {
+    "app/api/kids/route.ts": {
+      "before": "16064b14353eaeb812fcaf28b12e49efa273777f775cb64f3b6e2033bde16ba0",
+      "after": "4bc145c5bfa99c97e0008483310e527b21c24ff7059103465253997edd5ee342"
+    },
+    "components/kids/Agenda70.module.css": {
+      "before": null,
+      "after": "0142510739d71dc16167f30ebf6fae194429842ee60f4d5d0c348a6f297d0e94"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "6c096dd38825f887c25f079ec1c015c2975d743cc71637c23b8a91456c01dde3",
+      "after": "05b7d19428835170d3920d4df00a261b37654be6b44fd000cebe2dd63ff889c5"
+    },
+    "components/kids/Term69.module.css": {
+      "before": "002c41532d654da038462940324eb39cbbb318209ed4f103ddf065093b6aa3a5",
+      "after": "ad5000faf6f83775fab22e37870395edf5fa45ac4f431abbcd151fd447201919"
+    },
+    "components/kids/Term69.tsx": {
+      "before": "94351ce74942fcf8bcec90f3ff207e9eed27857d75ad219ff2b851520c633291",
+      "after": "e3a286636bd9714bcc58d1570e6d8d4b65c95e3583977faaccae6fbdcdb49baf"
+    },
+    "components/kids/Views68.tsx": {
+      "before": "3e78a43d1e6756105095cb2c2fbcdcd9fc9e33c3dc4f3b2980eeeab1a2a3b1e3",
+      "after": "d259f8ac37bda7668c19eb86789556820cd2c35021054b4951df0116a8225126"
+    },
+    "lib/kids/automatic-attendance-server.ts": {
+      "before": "262b2fccf52cefad89a296dd4470f1b99334a55a7b9038e0528030f48a1a0406",
+      "after": "5331f730c2f4bb77cca4ca2a7a3ec5a8712f67d64320ce3096ecaab5063b9d9f"
+    },
+    "lib/kids/automatic-attendance.ts": {
+      "before": "77f7d20b6aad8b95b74443726c048696d454f1d59b92b6e868b00e02bb3564f0",
+      "after": "031b6977684106a3c02e211b88dcbdd2c99681cc685e7c85c486b3729020915a"
+    },
+    "lib/kids/capacity70.ts": {
+      "before": null,
+      "after": "cccd015201305b58500638f2c4c89bba5e0e8477c89df6f9840c78c3d74040f6"
+    },
+    "lib/kids/reviewed-attendance70.ts": {
+      "before": null,
+      "after": "b33a74cae8b7eda901b8e385f20e085f585f96ec7d290fb2ae4eb9d364a01cfb"
+    }
+  }
+}
