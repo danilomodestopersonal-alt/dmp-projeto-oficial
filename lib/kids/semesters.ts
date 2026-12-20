@@ -1,4 +1,4 @@
-import type { KidsClass, KidsData, KidsLesson } from "@/types/kids";
+import type { Plan68, KidsClass, KidsData, KidsLesson } from "@/types/kids";
 import { checkKidsReturnSchedule, classDefinition, kidsClassAt } from "./class-history";
 import {
   KIDS_FIRST_BREAK_DAY, KIDS_LAST_BREAK_DAY, KIDS_LAST_REGULAR,
@@ -66,10 +66,10 @@ function continuingRoster(group:KidsClass):KidsClass {
   return {...classDefinition(group),history:[{from:KIDS_RETURN,value:start},...future]};
 }
 
-function nextSchedule(classes:KidsClass[], existing:KidsLesson[], updatedAt:string) {
+function nextSchedule(classes:KidsClass[], existing:KidsLesson[], updatedAt:string,start:string=KIDS_RETURN,end:string=KIDS_GRID_THROUGH) {
   const lessons=structuredClone(existing);
   const regular=new Set(existing.filter(l=>l.kind!=="REPLACEMENT").map(l=>JSON.stringify([l.classId,l.date])));
-  for(let t=Date.parse(KIDS_RETURN+"T12:00:00Z");t<=Date.parse(KIDS_GRID_THROUGH+"T12:00:00Z");t+=86400000){
+  for(let t=Date.parse(start+"T12:00:00Z");t<=Date.parse(end+"T12:00:00Z");t+=86400000){
     const date=new Date(t).toISOString().slice(0,10);
     const weekday=new Date(t).getUTCDay();
     for(const group of classes){
@@ -89,7 +89,56 @@ function nextSchedule(classes:KidsClass[], existing:KidsLesson[], updatedAt:stri
 
 /** Projection only. The first successful locked write persists exactly this view.
  * The switch is keyed by the actual semester, never by the last job run. */
+
+export function newPlan68(data:KidsData):Plan68{
+ const start=new Date(Date.parse(data.semesterEnd+"T12:00:00Z")+86400000).toISOString().slice(0,10)
+ const yr=start.slice(0,4),first=start.slice(5,7)<="06"
+ const end=yr+(first?"-06-30":"-12-19")
+ return {start,end,deadline:first?yr+"-07-31":String(+yr+1)+"-01-31",ready:false,classes:data.classes.map(g=>classDefinition(kidsClassAt(g,start)))}
+}
+export function checkPlan68(data:KidsData,p:Plan68){
+ const fail=(msg:string)=>{throw new AbsenceError("PLAN68",msg,400)}
+ for(const d of [p.start,p.end,p.deadline]){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)fail("Confira as datas.")
+ }
+ if(p.start<=data.semesterEnd||p.start>p.end||p.end>p.deadline||Date.parse(p.deadline)-Date.parse(data.semesterEnd)>366*86400000)fail("O novo período deve vir após o atual e durar até um ano.")
+ if(data.semesterEnd===KIDS_LAST_BREAK_DAY&&p.start!==KIDS_RETURN)fail("O próximo semestre começa em 01/02/2027.")
+ if(!Array.isArray(p.classes)||typeof p.ready!=="boolean"||new Set(p.classes.map(g=>g.id)).size!==p.classes.length||p.ready&&!p.classes.some(g=>g.active))fail("Confira as turmas.")
+ const ids=new Set(data.classes.flatMap(g=>g.students.map(s=>s.id)))
+ const amounts=new Map<string,number|undefined>()
+ for(const g of p.classes){
+  if(!g.id||!g.name?.trim()||!g.teacher?.trim()||g.history||!Number.isInteger(g.weekday)||g.weekday<0||g.weekday>6||!["WHITE","PURPLE","RED","ORANGE","GREEN","YELLOW"].includes(g.category)||![g.startTime,g.endTime].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||g.startTime>=g.endTime)fail("Confira nome, categoria, professor e horários.")
+  if(new Set(g.students.map(x=>x.id)).size!==g.students.length)fail("Matrícula duplicada.")
+  for(const s of g.students){
+   if(!ids.has(s.id)||s.monthlyAmount!==undefined&&(!Number.isFinite(s.monthlyAmount)||s.monthlyAmount<0))fail("Confira aluno e mensalidade.")
+   if(g.active&&s.active){
+    if(amounts.has(s.id)&&amounts.get(s.id)!==s.monthlyAmount)fail("Confira o valor mensal nas duas turmas de "+s.name)
+    amounts.set(s.id,s.monthlyAmount)
+   }
+  }
+ }
+ if(p.ready){
+  checkKidsReturnSchedule(data.classes,p.classes)
+  for(const a of p.classes)for(const b of p.classes)if(a.active&&b.active&&a.id!==b.id&&a.weekday===b.weekday&&a.startTime<b.endTime&&b.startTime<a.endTime&&a.students.some(s=>s.active&&b.students.some(v=>v.active&&v.id===s.id)))fail("Aluno em duas turmas no mesmo horário.")
+ }
+}
+function activate68(data:KidsData,p:Plan68):KidsData{
+ const {archivedSemesters=[],plan68,...old}=data
+ const people=new Map<string,KidsClass["students"][number]>()
+ for(const g of data.classes)for(const x of g.students)if(!people.has(x.id)||x.active)people.set(x.id,x)
+ const groups=p.classes.map(g=>({...classDefinition(g),students:g.students.map(x=>{
+  const now=people.get(x.id)
+  return {...x,...now,active:x.active,monthlyAmount:x.monthlyAmount,startDate:x.active?p.start:x.startDate}
+ })}))
+ const existing=data.lessons.filter(l=>l.date>=p.start)
+ const closed={...old,classes:isTransition(data)?archiveRosters(data):data.classes,lessons:old.lessons.filter(l=>l.date<p.start),events:old.events?.filter(e=>e.startDate<p.start)}
+ return {version:1,semesterStart:p.start,semesterEnd:p.deadline,regularEnd68:p.end,classes:groups,
+  lessons:nextSchedule(groups,existing,data.updatedAt,p.start,p.end),updatedAt:data.updatedAt,
+  events:data.events,deletedEventIds:data.deletedEventIds,replacements:[],replacementUsages:[],externalReplacements:[],
+  archivedSemesters:[...archivedSemesters.filter(x=>x.semesterStart!==old.semesterStart),closed]}
+}
 export function activeKidsSemester(raw:KidsData,day=kidsSemesterDay()):KidsData {
+  if(raw.plan68?.ready&&day>=raw.plan68.start)return activate68(raw,raw.plan68)
   if(!isTransition(raw))return raw;
   const suspended=raw.lessons.filter(l=>kidsInRecess(l.date)&&l.kind!=="REPLACEMENT");
   const split=day>=KIDS_FIRST_BREAK_DAY&&raw.classes.some(g=>!g.history?.some(v=>v.from===KIDS_FIRST_BREAK_DAY));
@@ -137,6 +186,10 @@ export function protectKidsSemester(current:KidsData|null,input:KidsData,day=kid
     throw new AbsenceError("SEMESTER_CHANGED","O semestre mudou. Reabra Aulas Kids antes de salvar.",409);
   }
   const next:KidsData={...clean,semesterEnd:current.semesterEnd};
+  if(current.plan68&&!next.plan68)next.plan68=current.plan68;
+  if(next.plan68&&JSON.stringify(next.plan68)!==JSON.stringify(current.plan68))checkPlan68(current,next.plan68)
+  if(current.regularEnd68)next.regularEnd68=current.regularEnd68;else delete next.regularEnd68;
+  if(current.regularEnd68&&next.lessons.some(l=>l.date<current.semesterStart||l.date>current.semesterEnd||l.kind!=="REPLACEMENT"&&l.date>current.regularEnd68!))throw new AbsenceError("PERIOD68","Data fora do período da turma.",409)
   if(current.archivedSemesters)next.archivedSemesters=current.archivedSemesters;
   if(current.suspendedRegularLessons)next.suspendedRegularLessons=current.suspendedRegularLessons;
   if(current.semesterStart===KIDS_RETURN){

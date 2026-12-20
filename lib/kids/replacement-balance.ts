@@ -152,7 +152,7 @@ export function computeKidsClassReplacementBalance(
 
   events.sort((a, b) => b.date.localeCompare(a.date) || a.type.localeCompare(b.type));
   const due = events.filter((item) => item.type === "DUE").length;
-  const replaced = events.filter((item) => item.type === "REPLACED").length;
+  const replaced = events.filter((item) => item.type === "REPLACED" && item.stage==="REALIZED").length;
   return { classId, className, due, replaced, balance: replaced - due, events };
 }
 
@@ -178,7 +178,7 @@ function individualReplacementEvents(data:KidsData,studentId:string,throughDate:
     const recorded=(data.replacementUsages||[]).filter(u=>u.studentId===studentId&&u.lessonId===lessonId);
     const statuses=new Set([attendance,...recorded.map(u=>u.attendance),lesson?.attendance?.[studentId]].filter(Boolean));
     const stage=statuses.size>1?"UNCONFIRMED":replacementStage([...statuses][0]);
-    const label=stage==="REALIZED" ? external ? [`Reposição realizada com outro professor: ${external.teacher}`,`Categoria ${({RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"})[external.category]}`,external.time,external.notes].filter(Boolean).join(" · ") : "Reposição individual realizada" : stage==="CONSUMED_ABSENCE" ? "Reposição consumida · falta registrada" : "Consumo registrado · conferir presença";
+    const label=stage==="REALIZED" ? external ? [`Reposição realizada com outro professor: ${external.teacher}`,`Categoria ${({RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"})[external.category]}`,external.time,external.notes].filter(Boolean).join(" · ") : "Reposição individual realizada" : stage==="CONSUMED_ABSENCE" ? "Reposição consumida · falta registrada" : "Consumo registrado · conferir presença";
     events.set(lessonId,{id:`student:${studentId}:${lessonId}:replacement`,classId:lesson?.classId||fallbackClassId||"replacement",className:external?`Outro professor · ${external.teacher}`:group?.name||lesson?.replacementName||"Aula avulsa de reposição",date,type:"REPLACED",source,label,lessonId,stage});
   };
   for(const lesson of data.lessons)if((lesson.replacementStudentIds||[]).includes(studentId)&&lessonHeld(lesson,throughDate))add(lesson.id,lesson.date,lesson.attendance?.[studentId],"INDIVIDUAL_REPLACEMENT");
@@ -227,7 +227,8 @@ export function computeKidsStudentReplacementBalance(data:KidsData,studentId:str
   const unique=new Map<string,KidsReplacementBalanceEvent>();
   for(const event of events){const key=JSON.stringify([event.type,event.lessonId]);const prior=unique.get(key);if(prior?.source==="FIFTH_CLASS"&&event.type==="REPLACED")continue;unique.set(key,event);}
   const ordered=[...unique.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.className.localeCompare(b.className,"pt-BR")||a.id.localeCompare(b.id));
-  const due=ordered.filter(e=>e.type==="DUE").length,replaced=ordered.filter(e=>e.type==="REPLACED").length;
+  const settled=ordered.filter(e=>e.type==="DUE"||e.stage==="REALIZED"||e.stage==="CONSUMED_ABSENCE");
+  const due=ordered.filter(e=>e.type==="DUE").length,replaced=settled.filter(e=>e.type==="REPLACED").length;
   const count=(stage:KidsReplacementBalanceEvent["stage"])=>ordered.filter(e=>e.type==="REPLACED"&&e.stage===stage).length;
   return {classId:`student:${studentId}`,className:"Saldo da criança",due,replaced,balance:replaced-due,events:ordered,realized:count("REALIZED"),consumedAbsences:count("CONSUMED_ABSENCE"),anticipated:count("ANTICIPATED"),unconfirmed:count("UNCONFIRMED")};
 }
@@ -235,13 +236,13 @@ export function computeKidsStudentReplacementBalance(data:KidsData,studentId:str
 /** Shared chronological balance allocation; it does not persist a new link between records. */
 export function kidsReplacementLedger(balance:KidsReplacementBalance){
   const order=(a:KidsReplacementBalanceEvent,b:KidsReplacementBalanceEvent)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
-  const due=balance.events.filter(e=>e.type==="DUE").sort(order),used=balance.events.filter(e=>e.type==="REPLACED").sort(order);
+  const due=balance.events.filter(e=>e.type==="DUE").sort(order),used=balance.events.filter(e=>e.type==="REPLACED"&&(e.stage==="REALIZED"||e.stage==="CONSUMED_ABSENCE")).sort(order);
   return {due,used,pending:due.slice(used.length),advance:used.slice(due.length),entries:due.map((credit,index)=>({credit,replacement:used[index],status:used[index]?(used[index].stage==="ANTICIPATED"?"ANTICIPATED" as const:"RESOLVED" as const):"PENDING" as const}))};
 }
 
 export function kidsReplacementExplanation(balance:KidsReplacementBalance){
   if(balance.realized===undefined)return "";
-  return `Saldo: ${balance.due} créditos − ${balance.realized} realizadas − ${balance.consumedAbsences||0} consumidos por falta − ${balance.anticipated||0} antecipados${balance.unconfirmed?` − ${balance.unconfirmed} consumos a conferir`:""} = ${balance.balance > 0 ? `${balance.balance} créditos em adiantamento` : `${-balance.balance} a repor`}. A falta consome o crédito, mas não é presença. Antecipação não é aula realizada.`;
+  return `Saldo de aulas a repor: ${-balance.balance}. Reposições feitas: ${balance.realized+(balance.consumedAbsences||0)}. Agendamentos sem chamada não alteram o saldo.`;
 }
 
 export function kidsBalanceSigned(value: number) {

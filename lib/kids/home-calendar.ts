@@ -3,7 +3,7 @@ import type {KidsData,KidsCategory} from "@/types/kids";
 import {kidsLessonClass} from "./class-history";
 import {homeKidsCard} from "./home-card";
 
-const labels:Record<KidsCategory,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"};
+const labels:Record<KidsCategory,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"};
 // Verified read-only on 22/10/2026 against the Calendar occurrence (including its
 // recurringEventId) and kids_v1. No matching by title/time for this legacy bridge.
 const legacyLinks=[{seriesId:"69i3id9hcgom2bb6coq3ib9k70s38b9o6crjab9ichj36dpg71hm2phm6c_R20260813T180000",classId:"kids-class-turma-de-quinta-15h",from:"2026-10-22"}];

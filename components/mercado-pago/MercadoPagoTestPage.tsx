@@ -1,6 +1,7 @@
 "use client";
 import {DsReturnReconciliation} from "./DsReturnReconciliation";
 import {pixTitle,type PixMetadata} from "../../lib/mercado-pago/pix-payer";
+import {legacy68} from "../../lib/mercado-pago/legacy68";
 import { expenseOptionsForPayment } from "../../lib/mercado-pago/expense-options";
 import { outgoingIdentityHint, outgoingIdentityTitle, type OutgoingIdentity } from "../../lib/mercado-pago/outgoing-identity";
 import { ExpenseAllocationEditor, allocationAmount, allocationError, type ExpenseOption, type ExpenseSplit, type RemainderChoice } from "./ExpenseAllocationEditor";
@@ -111,6 +112,8 @@ import {MobileExplanation} from "./MobileExplanation";
 
 export default function MercadoPagoTestPage({wideWorkspace=false,financeData,financeBusy=false,financeRefreshKey=0,onFinanceChanged,onBalanceChanged}:Props&{wideWorkspace?:boolean}){
   const [data,setData]=useState<ApiData|null>(null);
+  const [hidden68,hide68]=useState("");
+  useEffect(()=>{try{hide68(localStorage.getItem("dmp.hideCvcAug68")||"")}catch{}},[])
   const [filter,setFilter]=useState<Filter>("ALL");
   const [q,setQ]=useState("");
   const [loading,setLoading]=useState(true);
@@ -291,6 +294,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   }
 
   const currentExpenses:ExpenseOption[]=financeData?financeData.expenses.map(e=>{const paid=e.payments.reduce((s,p)=>s+p.amount,0);return {id:e.id,name:e.name,competence:e.competence,dueDay:e.dueDay,expectedAmount:e.expectedAmount,paid,remaining:Math.max(0,e.expectedAmount-paid),closed:financeData.competences[e.competence]?.status==="CLOSED"};}):data?.financeContext.expenses||[];
+  const legacy=legacy68(currentExpenses);
   function expenseOptions(move:Move):ExpenseOption[]{
     return currentExpenses.map(item=>{
       const previous=editingId===move.id?move.expenseReconciliation?.allocations.find(a=>a.expenseId===item.id)?.payment.amount||0:0;
@@ -537,7 +541,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
                     <small style={{color:"#71796d"}}>A soma precisa fechar exatamente o valor do PIX. Esta divisão vale somente para esta movimentação.</small>
                   </div>:null}
                   {choice.target==="EXPENSE"?<div className={styles.fullField}>
-                    {!choice.splitExpenses?<><label><span>Conta do plano</span><select value={choice.targetId} onChange={e=>{const item=currentExpenses.find(x=>x.id===e.target.value);patchChoice(move,{targetId:e.target.value,targetName:item?.name||"",expenseSplits:item?[{targetId:item.id,amount:String(item.remaining).replace(".",",")}]:[],...(item&&item.competence<move.dateKey.slice(0,7)?{ruleChoice:"ONCE" as const}:{})});}}><option value="">Selecione...</option>{expenseOptionsForPayment(currentExpenses,move.dateKey).map(item=><option key={item.id} value={item.id}>{item.name} · {item.competence} · {money.format(item.remaining)} em aberto</option>)}</select></label>{choice.targetId?allocationEditor(move):null}</>:<>{allocationEditor(move)}<button type="button" className="secondary" onClick={()=>patchChoice(move,{splitExpenses:false,expenseSplits:[]})}>Voltar à seleção simples</button></>}
+                    {!choice.splitExpenses?<><label><span>Conta do plano</span><select value={choice.targetId} onChange={e=>{const item=currentExpenses.find(x=>x.id===e.target.value);patchChoice(move,{targetId:e.target.value,targetName:item?.name||"",expenseSplits:item?[{targetId:item.id,amount:String(item.remaining).replace(".",",")}]:[],...(item&&item.competence<move.dateKey.slice(0,7)?{ruleChoice:"ONCE" as const}:{})});}}><option value="">Selecione...</option>{expenseOptionsForPayment(currentExpenses,move.dateKey).filter(x=>move.dateKey<="2026-08-31"||x.id===choice.targetId||x.id!==legacy?.id||hidden68!==x.id).map(item=><option key={item.id} value={item.id}>{item.name} · {item.competence} · {money.format(item.remaining)} em aberto</option>)}</select></label>{legacy&&move.dateKey>"2026-08-31"&&<details><summary>Cartão CVC · agosto de 2026</summary><p>Este ajuste só muda as sugestões da seleção simples neste navegador. Não registra pagamento nem altera o saldo. Uma conta já selecionada continua visível.</p><button type="button" onClick={()=>{const value=hidden68===legacy.id?"":legacy.id;hide68(value);try{localStorage.setItem("dmp.hideCvcAug68",value)}catch{setMessage("Preferência temporária nesta tela.")}}}>{hidden68===legacy.id?"Mostrar novamente":"Ocultar nas sugestões"}</button></details>}{choice.targetId?allocationEditor(move):null}</>:<>{allocationEditor(move)}<button type="button" className="secondary" onClick={()=>patchChoice(move,{splitExpenses:false,expenseSplits:[]})}>Voltar à seleção simples</button></>}
                   </div>:null}
                   {choice.target==="DS_RETURN"?<DsReturnReconciliation fingerprint={move.fingerprint} identity={outgoingIdentityTitle(move.outgoingIdentity)} data={financeData} disabled={financeBusy} onSaved={async()=>{await onFinanceChanged?.();await load(true);}}/>:null}
                   {choice.target==="OTHER_RECEIPT"?<label className={styles.fullField}><span>Motivo do recebimento</span><input required maxLength={300} value={choice.receiptDescription} onChange={e=>patchChoice(move,{receiptDescription:e.target.value,ruleChoice:"ONCE"})} placeholder="Ex.: Venda de equipamento"/></label>:null}

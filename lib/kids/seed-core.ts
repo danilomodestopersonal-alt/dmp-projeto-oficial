@@ -25,7 +25,7 @@ const seedClasses:SeedClass[]=[
   {name:"Turma de sábado 10h",weekday:6,startTime:"10:00",category:"RED",students:[]},
 ];
 
-const categoryName:Record<KidsCategory,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"};
+const categoryName:Record<KidsCategory,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"};
 const weekdayName=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
 const kidsEvents:KidsEvent[]=[
   {id:"event-clinica-ricardo-2026",name:"Clínica Técnica com Ricardo",startDate:"2026-09-13",description:"Treinamento Técnico-Tático — Situações de Fundo de Quadra.",year:2026},
@@ -63,8 +63,8 @@ export function createKidsSeed(rosters:readonly (readonly string[])[]=[]):KidsDa
 export function normalizeKidsData(source:KidsData):KidsData{
   const now=new Date().toISOString();
   const rawClasses=source.classes.map(group=>{
-    const category=(group.category as string)==="PURPLE"?"RED":group.category;
-    return {...group,category,name:group.history?.length?group.name:kidsClassName(category,group.weekday,group.startTime),teacher:group.teacher||"Danilo Modesto",students:group.students.map(student=>({...student}))};
+    const category=group.category;
+    return {...group,category,name:source.regularEnd68||group.history?.length?group.name:kidsClassName(category,group.weekday,group.startTime),teacher:group.teacher||"Danilo Modesto",students:group.students.map(student=>({...student}))};
   });
   const aliases=new Map<string,string>();
   const profiles=new Map<string,KidsClass["students"][number]>();

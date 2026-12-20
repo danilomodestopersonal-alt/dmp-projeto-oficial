@@ -1,4 +1,4 @@
-export type KidsCategory = "RED" | "ORANGE" | "GREEN" | "YELLOW";
+export type KidsCategory = "WHITE" | "PURPLE" | "RED" | "ORANGE" | "GREEN" | "YELLOW";
 export type KidsAttendanceStatus = "PRESENT" | "ABSENT";
 export type KidsLessonStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED" | "HOLIDAY";
 export type KidsReplacementStatus = "NONE" | "PENDING" | "SCHEDULED" | "COMPLETED";
@@ -118,7 +118,10 @@ export type KidsAbsenceAudit = {
   revision?:number; sourceEventId?:string;
 };
 
+export type Plan68={start:string;end:string;deadline:string;classes:KidsClass[];ready:boolean};
 export type KidsData = {
+  plan68?: Plan68;
+  regularEnd68?:string;
   // Snapshot owned by the server. A snapshot never nests earlier semesters.
   archivedSemesters?:KidsData[];
   // Preserve unexpected legacy occurrences, without showing or auto-confirming them.

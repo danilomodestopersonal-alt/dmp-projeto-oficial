@@ -1149,7 +1149,7 @@ function mergeKidsFinance(finance:FinanceData,kids:KidsData):FinanceData{
   for(const {student,category} of profiles.values()){
     if(student.monthlyAmount===undefined)continue;const index=merged.findIndex(item=>normalize(item.studentName)===normalize(student.name));
     const billingMode=student.billingMode==="ONE_TIME"?"SINGLE":student.billingMode==="INSTALLMENTS"?"INSTALLMENT":"RECURRING";
-    const next:DsKidEntry={id:index>=0?merged[index].id:`kids-${student.id}-${competence}`,competence,studentName:student.name,amount:student.monthlyAmount||0,dueDay:student.dueDay||null,billingMode,tennisCategory:category==="YELLOW"?"GREEN":category,installmentTotal:student.installmentCount||null,installmentCurrent:index>=0?merged[index].installmentCurrent:null};
+    const next:DsKidEntry={id:index>=0?merged[index].id:`kids-${student.id}-${competence}`,competence,studentName:student.name,amount:student.monthlyAmount||0,dueDay:student.dueDay||null,billingMode,tennisCategory:category==="YELLOW"?"GREEN":category==="WHITE"||category==="PURPLE"?null:category,installmentTotal:student.installmentCount||null,installmentCurrent:index>=0?merged[index].installmentCurrent:null};
     if(index>=0)merged[index]=next;else merged.push(next);
   }
   return {...finance,dsKids:[...finance.dsKids.filter(item=>item.competence!==competence),...merged]};

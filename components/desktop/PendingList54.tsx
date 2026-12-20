@@ -3,29 +3,30 @@ import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {initials} from "./desk52";
 
-type Entry={id:string;name:string;due:number;replaced:number;absentReplacementEvents:unknown[];pending:number};
-type Props={rows:Entry[];period:string;search:string;more:boolean;open:(id:string)=>void};
-const labels=["Aluno","Geradas","Com presença","Faltas com consumo","A repor"];
+type Entry={status68?:string;id:string;name:string;due:number;replaced:number;absentReplacementEvents:unknown[];pending:number};
+type Props={all?:boolean;rows:Entry[];period:string;search:string;more:boolean;open:(id:string)=>void};
 
-function Table({rows,open}:{rows:Entry[];open?:Props["open"]}) {
-  return <table aria-label="Reposições pendentes">
+
+function Table({rows,open,all}:{all?:boolean;rows:Entry[];open?:Props["open"]}) {
+  const labels=["Aluno","Geradas","Com presença","Faltas com consumo",all?"Saldo":"A repor"];
+  return <table aria-label={all?"Todos os alunos":"Reposições pendentes"}>
     <colgroup>{labels.map(label=><col key={label}/>)}</colgroup>
     <thead><tr>{labels.map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{rows.map(k=><tr key={k.id} onClick={open?()=>open(k.id):undefined}>
       <td>{open?<button type="button" className="n52"><i aria-hidden="true">{initials(k.name)}</i>{k.name}</button>:k.name}</td>
-      <td>{k.due}</td><td>{k.replaced}</td><td>{k.absentReplacementEvents.length}</td><td><b>{k.pending}</b></td>
+      <td>{k.due}</td><td>{k.replaced}</td><td>{k.absentReplacementEvents.length}</td><td><b>{k.status68??k.pending}</b></td>
     </tr>)}</tbody>
   </table>;
 }
 
-export function PendingList54({rows,period,search,more,open}:Props) {
+export function PendingList54({all,rows,period,search,more,open}:Props) {
   const [job,setJob]=useState<{popup:Window;issued:string}|null>(null);
   const [error,setError]=useState("");
   function printList(){
     const popup=window.open("","_blank");
     if(!popup){setError("Permita a abertura da janela de impressão para imprimir a lista.");return}
     popup.opener=null;
-    popup.document.title="DMP Kids · Reposições pendentes";
+    popup.document.title=all?"DMP Kids · Todos os alunos":"DMP Kids · Reposições pendentes";
     popup.document.documentElement.lang="pt-BR";
     setError("");
     setJob({popup,issued:new Date().toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})});
@@ -54,8 +55,8 @@ export function PendingList54({rows,period,search,more,open}:Props) {
       </button>
     </div>
     {error&&<p role="alert">{error}</p>}
-    <div className="pending54" tabIndex={0} role="region" aria-label="Alunos com reposições pendentes">
-      <Table rows={rows} open={open}/>
+    <div className="pending54" tabIndex={0} role="region" aria-label={all?"Todos os alunos":"Alunos com reposições pendentes"}>
+      <Table all={all} rows={rows} open={open}/>
     </div>
     {job&&createPortal(<div className="sheetPrint54">
       <style>{`
@@ -74,9 +75,9 @@ export function PendingList54({rows,period,search,more,open}:Props) {
         .sheetPrint54 col:nth-child(4){width:19%}
         .sheetPrint54 th{background:#eef4f0;color:#153e33;font-size:9pt}
       `}</style>
-      <h1>DMP Kids · Reposições pendentes</h1>
+      <h1>DMP Kids · {all?"Reposições de todos os alunos":"Reposições pendentes"}</h1>
       <p>{period} · Emissão em {job.issued} · {count}{more?" · 2 ou mais":""}{search.trim()&&" · Busca por “"+search.trim()+"”"}</p>
-      <Table rows={rows}/>
+      <Table all={all} rows={rows}/>
     </div>,job.popup.document.body)}
   </>;
 }

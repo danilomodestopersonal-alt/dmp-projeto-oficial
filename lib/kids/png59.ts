@@ -4,7 +4,7 @@ const fixed=`
  html,body{margin:0!important;padding:0!important;background:#fff!important}
  .report-sheet{box-sizing:border-box!important;width:${inner}px!important;max-width:none!important;
  padding:0!important;margin:0!important;box-shadow:none!important;display:flow-root}
- .report-attendance{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .report-attendance{grid-template-columns:repeat(4,minmax(0,1fr))!important}
  .report-groups li{grid-template-columns:1fr 1fr!important}
 `;
 function check(signal:AbortSignal){if(signal.aborted)throw new DOMException("Prévia substituída","AbortError")}

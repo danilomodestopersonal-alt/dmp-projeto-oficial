@@ -4,7 +4,7 @@ import {useWeekHeader} from "../weekScroll57";
 import type {Student,CalendarEvent} from "@/types/models";
 import {conflict,hhmm,midnight,weekLayout,type Slot} from "./week52";
 type Info={people:Student[];ball?:string;fixed?:boolean;absent:(s:Student)=>boolean};
-const balls:Record<string,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"};
+const balls:Record<string,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"};
 export function Week52({events,days,info,compact,today,open,student,fit,connected,scroll}:{
  events:CalendarEvent[];days:string[];info:(e:CalendarEvent)=>Info;compact:boolean;today:string;open:(e:CalendarEvent)=>void;student:(s:string)=>void;fit:(s:Slot)=>void;connected:boolean;scroll:{current:{key:string;y:number}};
 }){

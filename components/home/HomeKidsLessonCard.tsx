@@ -7,7 +7,7 @@ import {homeKidsCard} from "@/lib/kids/home-card";
 import type {KidsLessonOpenRequest} from "@/components/kids/KidsPage";
 import styles from "./HomeKidsLessonCard.module.css";
 
-const categories={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",YELLOW:"Amarela"};
+const categories={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"};
 export default function HomeKidsLessonCard({event,request,data,onData,onOpen,tone}:{tone?:LessonTone;event:CalendarEvent;request:KidsLessonOpenRequest;data:KidsData|null;onData:(data:KidsData)=>void;onOpen:(event:CalendarEvent)=>void}){
   const card=homeKidsCard(data,request);
   const saving=useRef(false);

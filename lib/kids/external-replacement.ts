@@ -2,7 +2,7 @@ import type { KidsCategory, KidsData, KidsExternalReplacement, KidsExternalRepla
 import { computeKidsStudentReplacementBalance, KIDS_REPLACEMENT_BALANCE_START } from './replacement-balance';
 import { kidsLessonClass } from './class-history';
 
-export const externalCategoryLabels:Record<KidsCategory,string>={RED:'Vermelha',ORANGE:'Laranja',GREEN:'Verde',YELLOW:'Amarela'};
+export const externalCategoryLabels:Record<KidsCategory,string>={RED:'Vermelha',ORANGE:'Laranja',GREEN:'Verde',WHITE:'Branca',PURPLE:'Roxa',YELLOW:'Amarela'};
 const PREFIX='external-replacement:';
 export const externalUsageRef=(id:string)=>PREFIX+id;
 export class ExternalReplacementError extends Error {

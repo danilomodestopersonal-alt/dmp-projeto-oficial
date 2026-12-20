@@ -17,9 +17,9 @@ async function check(){
  HTMLAnchorElement.prototype.click=function(){assert(this.download.endsWith('.png'),'unexpected destination');downloads++};
  const fake=(key,value)=>Object.defineProperty(navigator,key,{configurable:true,value});
  fake('clipboard',{write:async files=>{if(deny)throw Error('denied');assert((await files[0].getType('image/png')).size>10000,'not a PNG');clips++}});
- fake('share',async({files})=>{shares++;assert(files[0].type==='image/png','native share');throw new DOMException('Cancelled','AbortError')});
+ fake('share',async({files,text})=>{assert(text.includes('first')&&text.includes('2º semestre'),'mobile text');shares++;assert(files[0].type==='image/png','native share');throw new DOMException('Cancelled','AbortError')});
  fake('canShare',({files})=>!!files.length);
- const render=(key='first')=>flushSync(()=>root.render(React.createElement('div',{className:styles.actions},React.createElement('select'),React.createElement('select'),React.createElement('button',null,'Imprimir / PDF'),React.createElement('button',null,'Compartilhar'),React.createElement(Action,{key,title:key,period:'2º semestre',html:key==='first'?one:many,contacts:[{label:'Exemplo',phone:'(11) 99999-0000'}]}))));
+ const render=(key='first')=>flushSync(()=>root.render(React.createElement('div',{className:styles.actions},React.createElement('select'),React.createElement('select'),React.createElement('button',null,'Imprimir / PDF'),React.createElement('button',null,'Compartilhar'),React.createElement(Action,{key,semester:"2º semestre",title:key,period:'2º semestre',html:key==='first'?one:many,contacts:[{label:'Exemplo',phone:'(11) 99999-0000'}]}))));
  render();
  assert(document.documentElement.scrollWidth<=innerWidth,'action overflow');
  if(innerWidth<700)assert(label('Imprimir / PDF').offsetTop===label('Compartilhar').offsetTop&&label('Baixar imagem').offsetTop===label('Enviar pelo WhatsApp').offsetTop&&label('Imprimir / PDF').offsetTop<label('Baixar imagem').offsetTop,'mobile rows');
@@ -38,9 +38,15 @@ async function check(){
   await click('Enviar pelo WhatsApp');await click('Copiar imagem');
   await wait(()=>document.body.innerText.includes('Ctrl+V'),'clipboard');
   const link=()=>document.querySelector('a[target="_blank"]').href;
-  assert(link()==='https://web.whatsapp.com/','manual');
-  const select=document.querySelector('section select');select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));await pause(20);
-  assert(link()==='https://wa.me/5511999990000','responsible');
+  const select=document.querySelector('section select');
+  assert(select.value==='1','responsible preselection');
+  const url=new URL(link());
+  assert(url.origin==='https://wa.me'&&url.pathname==='/5511999990000','responsible');
+  assert(url.searchParams.get('text').includes('first')&&url.searchParams.get('text').includes('2º semestre'),'message');
+  select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));await pause(30);
+  assert(!document.querySelector('a[href^="https://wa.me/"]'),'no stale recipient');
+  select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));await pause(30);
+  assert(link()===url.href,'responsible restored');
   deny=true;await click('Copiar imagem');assert(document.body.innerText.includes('Não cole')&&clips===1,'denied');
   await click('Fechar');await click('Baixar imagem');await wait(()=>downloads===1,'download');
   render('other');assert(!label('Copiar imagem')&&!document.querySelector('img'),'reset');
@@ -51,10 +57,11 @@ async function check(){
  if(innerWidth===390){
   fake('userAgent','Android Test');
   await click('Enviar pelo WhatsApp');
+  assert(shares===0,'confirm native share');await click('Compartilhar imagens');
   await wait(()=>shares===1&&!document.querySelector('section'),'cancel');
   assert(downloads===0,'unexpected download');
   fake('canShare',()=>false);
-  await click('Enviar pelo WhatsApp');await wait(()=>label('Baixar página 1'),'fallback');
+  await click('Enviar pelo WhatsApp');await click('Compartilhar imagens');await wait(()=>label('Baixar página 1'),'fallback');
   assert(shares===1&&downloads===0,'no double share');
  }
  return {shares,downloads};

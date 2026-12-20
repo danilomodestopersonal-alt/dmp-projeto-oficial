@@ -1,0 +1,117 @@
+{
+  "base": "64b2aff2eae1a0e8d39d862f988279fe01855aa8",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "6e2843dd3d236052fe30a4f1c5452f386f4542195cad94ae2dc03874a9f89a03",
+      "after": "ed3525e7921741815435dc2fde361418e96fad88305d0baf3b142c65205c39bf"
+    },
+    "components/WidgetWeekAgenda.tsx": {
+      "before": "fe782ba836f57e66e0a23a9ef070184667075d9f53a8841bd983b5e35ab7ad90",
+      "after": "024d7722efa000d6b3f53452b97bb7be1fe7ab2ebddca9bdf4567e81044a1502"
+    },
+    "components/desktop/AgendaWeek52.tsx": {
+      "before": "09aa1d75b6f94a66af7706ac335cd95814714dbcaf655cb565ff52ff3f36be03",
+      "after": "4eaacc76b50e4c618c3903ad35afe7608f3676e947a5a65ab6f9882e4856db51"
+    },
+    "components/desktop/Kids52.tsx": {
+      "before": "64dd95ada7f22e8b37796eb37f8e1bba299ea449891acbdb13a814b62b06ecd4",
+      "after": "e156ca6c57918e6d7e37d1b152089eb4bb9c31dad121dc1c20c9c695ba9b2ec4"
+    },
+    "components/desktop/PendingList54.tsx": {
+      "before": "7f606b11d7469cf0846cf7a3ce3ea9d583a49cc640508c34378712ae048b7b42",
+      "after": "2c0525ab11d56c03460934c5d7b7c1e11a40bacf7a46376d68f0e7d5b9039ef1"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "fd96e97a2ecb56f75d4faa3abc39dbdad53cd6d098ce2af40fc84288ec0dcb9c",
+      "after": "2f0947e3e1c65e0c19d24adbbf63231df33d8e0a256faafb4e40e79dff5ac7e0"
+    },
+    "components/home/HomeKidsLessonCard.tsx": {
+      "before": "ba462f3e0a6f04e08642478c16f094f25e89e1f8221d4a65f338d577705a8856",
+      "after": "e40033577357f09a8fc4ef43c02cb7b0a05ee341795a0bacceb11e5096272d14"
+    },
+    "components/kids/All68.tsx": {
+      "before": null,
+      "after": "6fc0baf0f3bfb1ceadc052ca5bb271c823c20d35b1714e2fc89cdbb8a5915ad5"
+    },
+    "components/kids/KidsImage59.tsx": {
+      "before": "5c3d0080881740936b828c6797394f1cc2b697b314136075da6ac147d913b475",
+      "after": "c27499c2f7de149e48ff20209d84c856be3167fa7e553aab65c9107cbc457909"
+    },
+    "components/kids/KidsPage.tsx": {
+      "before": "781abeef41c59bae9f66dd7fcbf2632b1519ee978ecb9f5dcf76b7f8fcbc2dd8",
+      "after": "b883e099a711e8ddaad007d4c9e0f7f5c74921aab5df421f9728db8b473b2866"
+    },
+    "components/kids/KidsReplacementBalance.tsx": {
+      "before": "f738b91c5898dbb2e9c516992af0d14f051fd3a9e034b587e4bd4d3a8142f91d",
+      "after": "a8ed1e1964cbcddc27225505970bb364a88cbf2fa1b206d233fe790acc611910"
+    },
+    "components/kids/PermanentClassForm.tsx": {
+      "before": "2d66a6ab4444629566bad1920f83cf5b7eabfada19c0b6f39b344c30783b297b",
+      "after": "abf07c30dbdb4725fb23392209009cb6a094aafcb73d87b9408fcc18f29059f3"
+    },
+    "components/kids/Timeline68.tsx": {
+      "before": null,
+      "after": "a29ef76cace6adc042100efb5fe0c38cf6ff76eb35ea5aae4ed5582589f1bcc4"
+    },
+    "components/kids/Views68.tsx": {
+      "before": null,
+      "after": "3602e5aff49a9af12bd50f8b20a36c8c95ab9b8f6dd498700f8bbf5c6da7b070"
+    },
+    "components/mercado-pago/MercadoPagoTestPage.tsx": {
+      "before": "8ff19497f73ea6c4f56c23ffa6685637462a8b17b4467327ba5b07b0c4ee6630",
+      "after": "08eb1527d347a5aab2771332631a09a454554e277eaef8d833cc992529e4cf64"
+    },
+    "lib/kids/class-history.ts": {
+      "before": "11478007efd6995ff243ad1f4948cda759ffdf77cd6b7931078b7f6786d686a6",
+      "after": "6c7b4c250b2df0ad538ce56315440cc4bef46e8ae17b35c8850c739ab06fca31"
+    },
+    "lib/kids/directory68.ts": {
+      "before": null,
+      "after": "468d919ce17097475927c53b564d4b2d337d140454e104d7aacc92150db6a7f9"
+    },
+    "lib/kids/external-replacement.ts": {
+      "before": "70bf01e44bd2ea61e6f0f9d25e1e41d2cce8b1c3ebcc7cb37e75ab3ac47b5d9b",
+      "after": "e9fd8216ed10de076787e4576fcdb268b7014217b9b65c09bb8c5f260a1fc2b0"
+    },
+    "lib/kids/home-calendar.ts": {
+      "before": "f422686427399258e0e59f33e2495f4bfad1c99b04f541d532e3eb1c0c4b864e",
+      "after": "c95d4ac5d9ddc286385447ad22b6531a25bb59012e0241404a2a6e1c2ea7599f"
+    },
+    "lib/kids/png59.ts": {
+      "before": "27de8dc127d0b028bced20bb9ba731f7c0ea38390f7c5a6f6ac23561215aae83",
+      "after": "d0b2eb6eed96ebd6e040cdbb0312bd95b859b05af576ee23675b1e59f5f1b5f3"
+    },
+    "lib/kids/replacement-balance.ts": {
+      "before": "46c71a766df00311014183178c97eed04deee9fd2cccb860976b44d7bc87dd58",
+      "after": "e1d8ae21a6bbb4ce4c601dee050c94b243ce20581030a052bd1ec43dfea9bfa3"
+    },
+    "lib/kids/seed-core.ts": {
+      "before": "5b124986dbdd6c768bba0a22808f4728b9ea671d4a53f9cb4daa6b27d48af5e2",
+      "after": "ff948b6ced56086274e37ec8e70502c6a61a7826920ff48411f6c644ed9b0cc6"
+    },
+    "lib/kids/semesters.ts": {
+      "before": "2f76155de3627fee8d773f5a0d119688ee83c5f8236af250e6e187705455fb08",
+      "after": "45d7995a7666f70569955c9ecbb0ccca2847dc99afb3cbc8eb42051871ca6aad"
+    },
+    "lib/kids/student-history.ts": {
+      "before": "8ec08003056a7cced58f64bd1012c29c71940125aad70bd7d6d6bc2fa8532189",
+      "after": "26e985a6943f8cd6667620fe84d9dc607c32cd81484ac9d22e6ac617ee6a9629"
+    },
+    "lib/kids/student-report.ts": {
+      "before": "19d61fb90ea5443cb468f4a8c7b0b78067eada686510f69264bfab1a02a50028",
+      "after": "8776a60e17012ba83fea8a8e6075e95896da1cbbabf0f5753dcae0f3f9d280ce"
+    },
+    "lib/mercado-pago/legacy68.ts": {
+      "before": null,
+      "after": "4ec5aa7051bb024c6b8327f8ef6d18dbe99188a55ed4fd0f32229a2f6e26946c"
+    },
+    "lib/widget/links.ts": {
+      "before": "ca38e96435fb12f15faebdc7b73813cb7811b57b5c5c3a48e05fa38d01537f7e",
+      "after": "9a77c45791712d7a54685756598705d95ed18a7b1d464c1ca2a72aeca120bc93"
+    },
+    "types/kids.ts": {
+      "before": "e6a534c4bebe3bf94bb6bc115fcd5a4a5921ac4279f93d9a17e646756b7705a5",
+      "after": "fef38a384cf3114a3b97cb96488b4cf0152792d4fa414122ca4b613574a9b475"
+    }
+  }
+}
