@@ -2,6 +2,8 @@ import type { KidsClass, KidsData } from "@/types/kids";
 import type { KidsReplacementBalance, KidsReplacementBalanceEvent } from "./replacement-balance";
 import { kidsBalanceSigned, kidsReplacementExplanation } from "./replacement-balance";
 import { kidsLessonClass } from "./class-history";
+import { KIDS_LAST_REGULAR, kidsInRecess } from "./calendar";
+import { semesterLabel } from "./semesters";
 
 // Presentation only: all counts and events come from the existing Kids engines.
 type Metrics = { present:number; absent:number; cancelled:number; rate:number; replaced:number; pending:number };
@@ -10,6 +12,17 @@ const date = (value:string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("
 const category = {RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"};
 const weekdays = ["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
 const timeRange = (start?:string,end?:string) => start ? (end && end !== start ? `${start}–${end}` : start) : "—";
+
+// Only the family-facing heading uses the regular calendar. Keep semesterEnd
+// intact for attendance, credits and makeups held during the break.
+export function kidsStudentReportPeriod(data: KidsData) {
+  const { semesterStart, semesterEnd, regularEnd68 } = data;
+  const coversBreak = semesterStart <= KIDS_LAST_REGULAR && kidsInRecess(semesterEnd);
+  const regularEnd = regularEnd68 && semesterStart <= regularEnd68 && regularEnd68 <= semesterEnd
+    ? regularEnd68
+    : coversBreak ? KIDS_LAST_REGULAR : semesterEnd;
+  return `${semesterLabel(data)} · Aulas regulares de ${date(semesterStart)} a ${date(regularEnd)}`;
+}
 
 export const kidsStudentReportCss = `
 .kids-student-report{color:#173d37;font:10.5pt/1.35 Arial,sans-serif;overflow-wrap:anywhere}

@@ -74,6 +74,7 @@ check([...events,slot('again','12:30','c')],[...records,records[0],records[1]],'
 check(events,records.map(r=>r.id==='c'?{...r,source:'ATTENDANCE'}:r),'acbdef','attended attended attended pending absent pending');
 check(events.map(e=>e===pair?{...pair,matchedStudentIds:['b']}:e),records,'abcdef','attended attended absent pending absent pending');
 check([...events,slot('A','07:30','g')],records,'acbgdef','attended absent attended pending pending absent pending');
-const legacy=check(events,[...records,session('g','FREE')],'acbdefg',pattern+' attended');
-A.ok(legacy.includes('7º · Sem horário · Guto · Presença'));
+const legacy=check(events,[...records,session('g','FREE')],'gacbdef','attended '+pattern);
+A.ok(legacy.includes('1º · Sem horário · Guto · Presença'));
+A.ok(legacy.includes('2º · 05:30 · Ana · Presença'));
 console.log('PASS P65 • Barra por aluno, horários compartilhados, pendências, correções, faltas e contagens da agenda.');

@@ -1,0 +1,195 @@
+/* P72. The top row keeps its intrinsic height when weather / music change.
+   Only the centre column scrolls. Both rails keep their independent controls. */
+@layer dmpDesktop52 {
+@media screen and (min-width:1000px) {
+  main[data-desk=today].dashboard-shell .dashboard-main:has(.home-desktop-layout) {
+    display:flex!important;flex-direction:column!important;min-height:0!important;
+    height:100vh!important;height:100dvh!important
+  }
+  main[data-desk=today] .dashboard-main>.dashboard-topbar {flex:none!important}
+  main[data-desk=today] .dashboard-main>.home-desktop-layout {
+    flex:1 1 auto!important;min-height:0!important;max-height:none!important
+  }
+  main[data-desk=today] .home-desktop-layout>.home-main-content {
+    box-sizing:border-box;height:100%!important;min-height:0!important;
+    overflow:auto!important;overscroll-behavior-y:contain;overflow-anchor:none;
+    scroll-padding-block:var(--summary-height72,110px) 14px;
+    scrollbar-width:thin;scrollbar-color:#94afa2 transparent
+  }
+  main[data-desk=today] .home-main-content>[data-home-size-key=highlights],
+  main[data-desk=today] .home-main-content>[data-home-size-key=highlights]>.today-highlight-grid {
+    display:contents!important
+  }
+  main[data-desk=today] .home-main-content:has(.lessons72>:nth-child(4)){--summary-height72:158px}
+  main[data-desk=today] .home-main-content>*,
+  main[data-desk=today] .home-main-content .today-highlight-grid>* {flex-shrink:0!important}
+  main[data-desk=today] .home-main-content .today-summary-card {
+    position:sticky!important;top:0!important;z-index:9!important;box-sizing:border-box;
+    background:#fff!important;padding:9px 13px!important;overflow:visible!important;
+    box-shadow:0 6px 0 var(--paper,#f3f7f4),0 10px 9px -8px #103c311a!important
+  }
+  /* Keep the four counters and the progress strip in the same grid as
+     the title, with Kids and Meus treinos in independent, bounded columns. */
+  :is(main,#dmp-home-modern)[data-desk=today] .home-main-content .today-summary-card>div {
+    --training72:136px;--dayGap72:7px;
+    display:grid!important;grid-template-columns:auto repeat(4,minmax(0,1fr)) auto var(--training72)!important;
+    grid-template-rows:minmax(43px,auto) 23px!important;gap:5px var(--dayGap72)!important;
+    align-items:center!important;align-content:center!important;min-height:74px!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card>div>strong {
+    grid-area:1/1!important;min-width:0!important;max-width:none!important;margin:0!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .home-card-title-toggle {
+    gap:7px!important;min-height:36px!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-title64 {
+    display:block!important;min-height:32px!important;line-height:1.13!important;
+    font-size:14px!important;letter-spacing:-.2px;white-space:normal!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64 {display:contents!important}
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[data-home-metric] {
+    display:grid!important;grid-area:1/auto!important;width:100%!important;min-width:0!important;
+    grid-template-columns:auto auto auto!important;grid-template-rows:23px auto!important;
+    align-items:center!important;align-content:center!important;justify-content:center!important;
+    gap:2px 5px!important;border:0!important;background:transparent!important;
+    margin:0!important;padding:0!important;height:auto!important;min-height:42px!important;
+    border-radius:7px!important;font-variant-numeric:tabular-nums
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[data-home-metric]:hover {
+    background:#f0f7f3!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[aria-expanded=true] {
+    background:#e5f5eb!important;box-shadow:inset 0 0 0 1px #258060!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric]::before {
+    margin:0!important;grid-area:1/1!important;justify-self:center!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric]::after {
+    margin:0!important;grid-area:1/3!important;width:14px!important;justify-self:center!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric]>b {
+    grid-area:1/2!important;font-size:19px!important;line-height:1!important;margin:0!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric] .home-metric-label {
+    grid-area:2/1/3/-1!important;min-height:0!important;line-height:1.15!important;
+    font-size:12px!important;font-weight:500!important;color:#234e40!important;
+    text-transform:none!important;white-space:nowrap!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64 .day-progress64 {
+    grid-area:2/1/3/6!important;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;
+    align-items:center!important;gap:9px!important;margin:0!important;padding:0!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .day-progress64>i {
+    grid-area:1/2!important;width:100%!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .day-progress64>span+span {grid-area:1/3!important}
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card>div:not(:has(.day-progress64)) {
+    grid-template-rows:auto!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[data-home-metric=workouts] {
+    grid-area:1/7/-1/8!important;background:#eff6e2!important;align-self:center!important;
+    height:74px!important;min-height:0!important;grid-template-columns:auto auto auto!important;
+    grid-template-rows:25px auto!important;gap:3px 5px!important;border-radius:10px!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric=workouts]::before {
+    content:""!important;display:block!important;width:18px!important;height:18px!important;
+    background:#587b26!important;border-radius:0!important;
+    mask:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-linecap='round' stroke-width='2.2'%3E%3Cpath d='M5 10v4m-3-2h3m14-2v4m0-2h3M8 6v12m8-12v12M8 12h8M5 8v8m14-8v8'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(-40deg)!important
+  }
+  /* P72-R1. Empty, loading and error states remain visible at every desktop
+     width. Only workout details (spans with a title) can be collapsed. */
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64 .lines54 {
+    display:grid!important;grid-area:3/1/4/-1!important;justify-self:center!important;
+    width:calc(var(--training72) - 4px)!important;max-width:100%!important;
+    min-width:0!important;text-align:center!important;line-height:12px!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64 .lines54>span:not([title]):only-child {
+    white-space:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;
+    font-size:11px!important;line-height:12px!important;color:#30543b!important
+  }
+  @container centre (width < 1300px) {
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64 .lines54:has(>span[title]) {
+      display:none!important
+    }
+  }
+  @container centre (min-width:1300px) {
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64 .lines54 {
+      grid-area:2/1/3/-1!important;max-width:166px!important
+    }
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .lines54[data-training72=info]>span {
+      font-size:11px!important;line-height:13px!important
+    }
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .today-kids-inline.kids64 {
+    display:grid!important;grid-area:1/6/-1/7!important;grid-template-columns:auto auto!important;
+    grid-template-rows:auto!important;align-self:center!important;gap:8px!important;
+    align-items:center!important;padding:0 0 0 9px!important;margin:0!important;
+    border-left:1px solid #dce8df!important;overflow:visible!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64 .kids64-title {
+    display:grid!important;grid-area:1/1!important;min-width:0!important;gap:3px!important;
+    justify-items:center!important;text-align:center!important;font-size:13px!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64-title>span {width:28px;height:18px;margin:0;float:none}
+  main[data-desk=today] .lessons72 {
+    display:grid;grid-area:1/2;min-width:0;max-height:130px;overflow:auto;
+    scrollbar-width:thin;gap:2px;align-content:start
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64 .today-kids-inline-row {
+    display:flex!important;grid-column:1!important;align-items:center!important;gap:6px!important;
+    min-height:23px!important;width:100%!important;padding:0 6px 0 3px!important;
+    border-color:var(--stripe)!important;background:color-mix(in srgb,var(--shade) 38%,white)!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64 .today-kids-inline-row:focus-visible {
+    outline:2px solid #146145!important;outline-offset:-2px!important
+  }
+  main[data-desk=today] .lessons72 [data-ball=PURPLE] {--stripe:#894cb8;--shade:#f7eeff}
+  main[data-desk=today] .lessons72 [data-ball=WHITE] {--stripe:#a5b5ac;--shade:#fafafa}
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64 .today-kids-inline-row>b {
+    min-width:0!important;white-space:nowrap!important;font-size:13px!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64 .today-kids-inline-row>span {
+    white-space:nowrap!important;font-size:12px!important;font-weight:500!important
+  }
+  main[data-desk=today] .lessons72 .ball72 {
+    display:inline-block;vertical-align:-1px;width:12px;height:12px;margin-right:4px;
+    border-radius:50%;background:var(--stripe);
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 13Q13 12 13 0M7 20Q7 7 20 7' stroke='white' stroke-width='1.4' fill='none'/%3E%3C/svg%3E")
+  }
+  main[data-desk=today] .lessons72 [data-ball=WHITE] .ball72 {background-color:#fff;box-shadow:inset 0 0 0 1px #94aca0}
+  main[data-desk=today] .lessons72 .prefix72 {display:none}
+  @container centre (min-width:1300px) {
+    :is(main,#dmp-home-modern)[data-desk=today] .home-main-content .today-summary-card>div {
+      --training72:178px;--dayGap72:8px;grid-template-rows:minmax(40px,auto) 24px!important
+    }
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-title64 {
+      font-size:16px!important;white-space:nowrap!important;line-height:32px!important
+    }
+    main[data-desk=today] .summary-title64 br {display:none}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[data-home-metric] {
+      grid-template-rows:28px!important;grid-template-columns:auto auto auto auto!important;gap:3px 5px!important
+    }
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric] .home-metric-label {
+      grid-area:1/3!important;font-size:13px!important
+    }
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric]::after {grid-area:1/4!important}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .day-progress64>span {font-size:13px!important}
+    main[data-desk=today] .lessons72 .prefix72 {display:inline}
+  }
+  @container centre (max-width:850px) {
+    :is(main,#dmp-home-modern)[data-desk=today] .home-main-content .today-summary-card>div {--training72:100px;--dayGap72:3px}
+    :is(main,#dmp-home-modern)[data-desk=today] .home-main-content .today-summary-card {padding:7px!important}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .kids64 .kids64-title {display:none!important}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .today-kids-inline.kids64 {gap:0!important;padding-left:4px!important}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-title64 {font-size:13px!important}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .home-card-title-toggle .glyph58 {display:none!important}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-home-metric] .home-metric-label {font-size:11px!important}
+  }
+  @container centre (max-width:590px) {
+    :is(main,#dmp-home-modern)[data-desk=today] .home-main-content .today-summary-card>div {--training72:78px}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .today-kids-inline.kids64 {grid-area:3/1/4/-1!important;justify-self:start}
+    main[data-desk=today] .lessons72 {display:flex;flex-wrap:wrap}
+    :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[data-home-metric=workouts] {grid-row:1/3!important}
+  }
+}
+}

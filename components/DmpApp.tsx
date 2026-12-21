@@ -25,6 +25,7 @@ import "./home/summary64.css";
 import {DayProgress64,daySegments65} from "./home/DayProgress64";
 import "./desktop/p54.css";
 import "./home/header64.css";
+import "./home/summary72.css";
 import {dayWorkouts,lessonTones,railDate,showLessonColors} from "./desktop/day54";
 import {MobileWeek} from "./mobile/MobileWeek";
 import {Fragment} from "react";
@@ -2807,6 +2808,20 @@ function TodayHighlights({trainingStatus="ready",retryTraining,wide=false,gears=
   const workouts=wide&&trainingReady?dayWorkouts(performanceActivities,gears):[];
   const isDay=selectedMetric?["programmed","attended","absent","remaining","workouts"].includes(selectedMetric):showSummary;
   const expanded=selectedMetric||showMonthClosing||showSummary;
+  // A pinned counter can be opened far down the day. Reveal its panel and
+  // return to that same class after closing (including Escape and toggles).
+  const agendaPosition72=useRef<number|null>(null);
+  useLayoutEffect(()=>{
+    const column=wide?document.querySelector<HTMLElement>('main[data-desk=today] .home-main-content'):null;
+    if(!column){agendaPosition72.current=null;return;}
+    if(isDay&&expanded){
+      if(agendaPosition72.current===null)agendaPosition72.current=column.scrollTop;
+      column.scrollTop=0;
+    }else if(agendaPosition72.current!==null){
+      if(!expanded)column.scrollTop=agendaPosition72.current;
+      agendaPosition72.current=null;
+    }
+  },[wide,isDay,expanded]);
   const closeDetails=()=>{
     if(wide)document.querySelector<HTMLElement>('.today-highlight-grid [aria-expanded="true"]')?.focus({preventScroll:true});
     setShowSummary(false);setShowMonthClosing(false);setSelectedMetric(null);
@@ -3139,16 +3154,16 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
         className="today-highlight-card today-summary-card"
       >
         <div>
-          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showSummary} aria-controls={wide&&showSummary?"desk-home-details":undefined} onClick={()=>{setShowMonthClosing(false);setSelectedMetric(null);setShowSummary(value=>!value);}}>{wide?<><span className="glyph58"><HomeIcon58 name="summary"/></span><span className="summary-title64">Resumo<br/>do dia</span></>:"Resumo do dia"}</button></strong>
+          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showSummary} aria-controls={wide&&showSummary?"desk-home-details":undefined} onClick={()=>{setShowMonthClosing(false);setSelectedMetric(null);setShowSummary(value=>!value);}}>{wide?<><span className="glyph58"><HomeIcon58 name="summary"/></span><span className="summary-title64">Resumo{" "}<br/>do dia</span></>:"Resumo do dia"}</button></strong>
 
           <span className="highlight-lines summary-metrics64">
-            <small {...metricAction("programmed")}><b>{programmed}</b><span className="home-metric-label">alunos programados</span></small>
-            <small {...metricAction("attended")}><b>{attended.length}</b><span className="home-metric-label">atendidos</span></small>
-            <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">ausências</span></small>
-            <small {...metricAction("remaining")}><b>{remaining.length}</b><span className="home-metric-label">ainda faltam</span></small>
+            <small {...metricAction("programmed")}><b>{programmed}</b><span className="home-metric-label">{wide?"Programados":"alunos programados"}</span></small>
+            <small {...metricAction("attended")}><b>{attended.length}</b><span className="home-metric-label">{wide?"Atendidos":"atendidos"}</span></small>
+            <small {...metricAction("absent")}><b>{absent.length}</b><span className="home-metric-label">{wide?"Ausências":"ausências"}</span></small>
+            <small {...metricAction("remaining")}><b>{remaining.length}</b><span className="home-metric-label">{wide?"Ainda faltam":"ainda faltam"}</span></small>
             {wide&&<small {...metricAction("workouts")}>
               <b>{trainingReady?workouts.length:"—"}</b><span className="home-metric-label">Meus treinos</span>
-              <span className="lines54">
+              <span className="lines54" data-training72={workouts.length||!trainingReady?"info":"empty"}>
                 {!workouts.length&&<span>{trainingReady?"Nenhum treino":trainingMessage}</span>}
                 {workouts.slice(0,2).map(({activity,summary})=><span key={activity.id} title={summary}>{workoutLabel(activity,summary)}</span>)}
                 {workouts.length>2&&<span>+{workouts.length-2} {workouts.length===3?"treino":"treinos"}</span>}
@@ -3174,8 +3189,9 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                 )}
               </div>
             </div>:
-            <span className="today-kids-inline kids64" style={{gridTemplateRows:`repeat(${kids.length},auto)`}} role="group" aria-label="Aulas Kids de hoje">
+            <span className="today-kids-inline kids64" role="group" aria-label="Aulas Kids de hoje">
               <span className="kids64-title"><span aria-hidden="true"/>Aulas<br/>Kids</span>
+              <span className="lessons72">
               {kids.map(({event,kids:item})=>
                 <span
                   className="today-kids-inline-row"
@@ -3189,10 +3205,11 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
                     onKids(event);
                   }}
                 >
-                  <b>{desktop?formatCalendarTime(event).replace(":","h"):formatCalendarTime(event)}</b>
-                  <span>{categoryLabelForHome(item.category)}</span>
+                  <b>{formatCalendarTime(event)}</b>
+                  <span><span className="ball72" aria-hidden="true"/><span className="prefix72">Bola </span>{categoryLabelForHome(item.category)}</span>
                 </span>
               )}
+              </span>
             </span>}
         </div>
       </section>
@@ -3797,7 +3814,9 @@ function kidsCalendarRequest(event:CalendarEvent):KidsLessonOpenRequest|null{
   if(event.allDay)return null;
   const name=normalizeName(event.summary);
   let category:KidsCategory|null=null;
-  if(/\b(vermelho|vermelha)\b/.test(name))category="RED";
+  if(/\b(?:kids|bola)\b.*\b(?:branco|branca)\b/.test(name))category="WHITE";
+  else if(/\b(?:kids|bola)\b.*\b(?:roxo|roxa)\b/.test(name))category="PURPLE";
+  else if(/\b(vermelho|vermelha)\b/.test(name))category="RED";
   else if(/\blaranja\b/.test(name))category="ORANGE";
   else if(/\bverde\b/.test(name))category="GREEN";
   else if(/\b(amarelo|amarela)\b/.test(name))category="YELLOW";
@@ -3810,6 +3829,8 @@ function kidsCalendarRequest(event:CalendarEvent):KidsLessonOpenRequest|null{
 }
 
 function categoryLabelForHome(category:KidsCategory){
+  if(category==="WHITE")return "Branca";
+  if(category==="PURPLE")return "Roxa";
   if(category==="RED")return "Vermelha";
   if(category==="ORANGE")return "Laranja";
   if(category==="GREEN")return "Verde";

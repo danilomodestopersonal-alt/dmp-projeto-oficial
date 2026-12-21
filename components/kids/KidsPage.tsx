@@ -11,7 +11,7 @@ import {All68} from "./All68";
 import Kids52,{KidsPreview52} from "../desktop/Kids52";
 import {useWideWorkspace} from "../desktop/Workspace";
 import {BackButton} from "../navigation/PageNavigation";
-import { kidsStudentReportBody, kidsStudentReportDocument } from "@/lib/kids/student-report";
+import { kidsStudentReportBody, kidsStudentReportDocument, kidsStudentReportPeriod } from "@/lib/kids/student-report";
 import {KidsTeacherSubstitution} from '@/components/calendar/AgendaOperations';
 import { mergeKidsStudentRegistryGroup } from "@/lib/kids/class-history";
 import { addChamadaReplacement, removeChamadaReplacement, chamadaSaveMatches } from "@/lib/kids/chamada-replacement";
@@ -3246,7 +3246,7 @@ function buildReport(
   return {
     layout: "kids-student",
     title: `Relatório de ${name}`,
-    subtitle: `Período: ${formatDate(data.semesterStart)} a ${formatDate(data.semesterEnd)}`,
+    subtitle: kidsStudentReportPeriod(data),
     body,
     text: `${name}: ${present} presenças, ${absent} faltas, ${cancelled} aulas canceladas e ${rate}% de frequência.`,
   };

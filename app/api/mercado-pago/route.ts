@@ -671,10 +671,29 @@ function releaseOperationLabel(code:string,kind:MoveKind,description:string){
   if(value==="payment")return description||"Pagamento Mercado Pago";
   return description||clean(code).replace(/_/g," ")||"Movimentação Mercado Pago";
 }
+// The two 35-day reports can roll over separately. A release may still be
+// visible after its matching debit has fallen out of the settlement report.
+// Consult only saved operation IDs (current and legacy). Never pair entries
+// by date, amount alone, customer, description, item or external reference.
+function bookedDebitKeys(state:MpState){
+  const keys=new Set<string>();
+  for(const [key,decision] of Object.entries(state.decisions)){
+    if(!decision||!["EXPENSE","EXTRA"].includes(decision.target))continue;
+    if(decision.fingerprint&&decision.fingerprint!==key)continue;
+    const match=/^([^|]+)\|(?:[a-z0-9 ]+\|)?OUT\|(\d+\.\d{2})$/.exec(key);
+    if(!match||/^(?:0+|sem-source|n[\/. ]?a|null|none|undefined|-)$/i.test(match[1]))continue;
+    keys.add(match[1]+"|"+match[2]);
+  }
+  return keys;
+}
 function releaseMovements(rows:AnyRow[],settlementRows:AnyRow[],settlement:Movement[],state:MpState):Movement[]{
   const result:Movement[]=[];
+  const priorDebits=bookedDebitKeys(state);
   const settlementSources=new Set(settlement.filter(item=>item.sourceId).map(item=>`${item.sourceId}|${item.kind}`));
   const settlementReferences=new Set(settlementRows.flatMap(rowReferenceKeys));
+  const incomingReferences=new Set(settlementRows.filter(row=>
+    (numberValue(row.SETTLEMENT_NET_AMOUNT)||numberValue(row.REAL_AMOUNT)||numberValue(row.TRANSACTION_AMOUNT))>0
+  ).flatMap(rowReferenceKeys));
   const settlementSignatures=new Set(settlement.map(item=>`${item.dateKey}|${item.kind}|${item.amount.toFixed(2)}|${item.learningKey}`));
   const reserveCounterparts=new Set<string>();
   for(const row of rows){
@@ -691,15 +710,21 @@ function releaseMovements(rows:AnyRow[],settlementRows:AnyRow[],settlement:Movem
     if(["initial available balance","available balance","total","subtotal"].includes(recordType))return;
     const credit=Math.abs(numberValue(row.NET_CREDIT_AMOUNT));
     const debit=Math.abs(numberValue(row.NET_DEBIT_AMOUNT));
-    let rawAmount=credit-debit;
-    if(!rawAmount&&recordType==="release")rawAmount=numberValue(row.GROSS_AMOUNT);
+    const net=credit-debit;
+    const rawAmount=net||(recordType==="release"?numberValue(row.GROSS_AMOUNT):0);
     if(!rawAmount)return;
     const kind:MoveKind=rawAmount<0?"OUT":"IN";
     const amount=Math.abs(rawAmount);
-    if(kind==="IN"&&releaseCounterpartKeys(row,amount).some(key=>reserveCounterparts.has(key)))return;
+    // Explicit reversals can legitimately reuse the original debit's ID.
+    const reversal=kind==="IN"&&/\b(refund\w*|reversal|reversed|reversao|estorno\w*|devolucao|reembolso\w*|chargeback\w*|cashback|cancel\w*)\b/.test(
+      normalizeKey([row.RECORD_TYPE,row.DESCRIPTION,row.SALE_DETAIL,row.OPERATION_TAGS,row.TRANSACTION_TYPE,row.PAYMENT_METHOD].join(" "))
+    );
     const sourceId=clean(row.SOURCE_ID);
+    const reversalOfDebit=net>0&&reversal&&sourceId&&settlementSources.has(`${sourceId}|OUT`);
+    if(kind==="IN"&&!reversalOfDebit&&releaseCounterpartKeys(row,amount).some(key=>reserveCounterparts.has(key)))return;
     if(sourceId&&settlementSources.has(`${sourceId}|${kind}`))return;
-    if(rowReferenceKeys(row).some(reference=>settlementReferences.has(reference)))return;
+    const referencesToCheck=reversalOfDebit?incomingReferences:settlementReferences;
+    if(rowReferenceKeys(row).some(reference=>referencesToCheck.has(reference)))return;
     const rawDate=row.TRANSACTION_APPROVAL_DATE||row.DATE||"";
     const dateKey=movementDateKey(rawDate);
     const operation=clean(row.DESCRIPTION)||clean(row.RECORD_TYPE)||"RELEASE";
@@ -713,10 +738,34 @@ function releaseMovements(rows:AnyRow[],settlementRows:AnyRow[],settlement:Movem
     const paymentType=clean(row.PAYMENT_METHOD_TYPE||row.PAYMENT_METHOD);
     const reference=compactRef(row.EXTERNAL_REFERENCE||row.ITEM_ID);
     const detail=["Relatório de Liberações",paymentType,reference].filter(Boolean).join(" · ");
-    result.push({...classifyMovement({
+    const move=classifyMovement({
       pix:reportPixPayer(row,kind),sourceId,date:rawDate||String(index),dateKey,description,detail,operation,kind,amount,paymentType,fee:0,
       identityKey:finalIdentity.key,identityLabel:finalIdentity.label,historical:Boolean(dateKey&&dateKey<CUTOVER_DATE),emergency,
-    },state),...(kind==="OUT"?{outgoingIdentity:reportOutgoingIdentity(row)}:{})});
+    },state);
+    const mirror=sourceId&&priorDebits.has(sourceId+"|"+amount.toFixed(2))
+      &&recordType==="release"&&!reversal&&!move.pix&&!identity.key
+      &&!clean(row.PAYER_NAME)&&!clean(row.SENDER_NAME)
+      &&normalizeKey(paymentType)==="available money"
+      &&(!clean(row.PAYMENT_METHOD)||normalizeKey(row.PAYMENT_METHOD)==="available money")
+      &&["release","payment","payout","movement","movimentacao","movimentacao mercado pago","available money"].includes(normalizeKey(operation));
+    // Gross is not evidence of money received. Keep an audit entry, never
+    // an actionable income, and never overwrite an existing decision.
+    const undecidedCredit=kind==="IN"&&!move.historical&&!decisionFor(state,move.fingerprintAliases);
+    if(undecidedCredit&&!net&&(reversal||move.pix||identity.key||clean(row.PAYER_NAME)||clean(row.SENDER_NAME)
+      ||(!clean(row.NET_CREDIT_AMOUNT)&&!clean(row.NET_DEBIT_AMOUNT)))){
+      result.push({...move,status:"REVIEW",canLearn:false,canAuto:false,ruleMode:undefined,ruleKey:undefined,
+        confidence:0,reason:"Confira no extrato. O relatório traz valor bruto sem confirmação do crédito líquido."});
+      return;
+    }
+    if(undecidedCredit&&(mirror||!net)){
+      const reason=mirror
+        ?"Liberação com o mesmo identificador e valor de uma saída já conciliada. Nenhuma receita lançada."
+        :"Valor bruto sem crédito líquido no relatório de liberações. Nenhuma receita lançada.";
+      result.push({...move,status:"TECHNICAL",technical:true,reason,confidence:0,
+        canLearn:false,canAuto:false,ruleMode:undefined,ruleKey:undefined,suggestedTarget:"IGNORE",suggestedTargetName:undefined});
+      return;
+    }
+    result.push({...move,...(kind==="OUT"?{outgoingIdentity:reportOutgoingIdentity(row)}:{})});
   });
   return result;
 }
@@ -724,7 +773,10 @@ function unifiedMovements(settlementRows:AnyRow[],releaseRows:AnyRow[],state:MpS
   const settlement=settlementMovements(settlementRows,releaseRows,state);
   const releases=releaseMovements(releaseRows,settlementRows,settlement,state);
   const unique=new Map<string,Movement>();
-  for(const movement of [...settlement,...releases])if(!unique.has(movement.fingerprint))unique.set(movement.fingerprint,movement);
+  for(const movement of [...settlement,...releases]){
+    const previous=unique.get(movement.fingerprint);
+    if(!previous||(previous.technical&&!movement.technical))unique.set(movement.fingerprint,movement);
+  }
   return [...unique.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,750);
 }
 function releaseBalance(rows:AnyRow[]){
@@ -1429,6 +1481,7 @@ export async function POST(request:NextRequest){
       const snapshot=input.action!=="UNDO"?await buildOverview():null;
       const move=snapshot?.movements.find(m=>m.fingerprint===body.fingerprint);
       if(input.action!=="UNDO"&&!move)throw new DsReturnError("PIX não localizado no relatório atual. Atualize a leitura.");
+      if(move?.technical)throw new DsReturnError("Este movimento é técnico e não altera o Financeiro.");
       return NextResponse.json(await dsReturnTransaction(move,input,request.headers.get("x-dmp-expected-updated-at")));
     }
 

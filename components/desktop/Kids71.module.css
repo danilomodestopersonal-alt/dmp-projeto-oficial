@@ -14,9 +14,6 @@ main .root[data-kview] :is(.groups,.columns) :global(.sheet52){padding:clamp(12p
 main .root .term>section{padding:0!important;margin:0!important;border:0!important;background:none!important;gap:5px 14px}
 .root .term>section strong{font-size:clamp(16px,1.28vw,20px)}
 .root .term>section span{font-size:clamp(12px,.98vw,14px)}
-/* Libera o estilo próprio de Levels68, sem as regras antigas de .kid52 para botões. */
-main .root[data-kview] [data-levels71] :is(button,h3){all:revert-layer!important}
-main .root[data-kview] [data-levels71] button:focus-visible{outline:2px solid #519e75!important;outline-offset:-3px!important}
 .root .search{position:relative;margin-left:auto;flex:0 0 clamp(210px,22vw,340px)}
 main .root[data-kview] .search input[type=search]{width:100%!important;min-height:35px!important;padding:6px 11px 6px 32px!important;font-weight:450!important}
 .root .search svg,.root .metrics svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
