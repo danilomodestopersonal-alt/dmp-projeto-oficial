@@ -81,12 +81,13 @@ main .root .today[data-closed71=true] [data-home-kids-card] li button{display:no
 /* Os filtros não fazem parte da área rolável. A seleção fica visível até na última linha. */
 .root .table{max-height:clamp(258px,calc(100dvh - 332px),860px);overflow:auto;scroll-padding-top:39px;scrollbar-color:#94b3a6 #edf4ef;scrollbar-width:thin;outline-offset:2px;border-radius:6px}
 .root .table:focus-visible{outline:2px solid #519e75}
-.root .seats .table{max-height:clamp(190px,14.7vw,233px)}
+/* Na Visão geral a página inteira rola. A aba Turmas mantém sua lista independente. */
+.root .seats .table{max-height:none;overflow:visible}
 main .root[data-kview] .table table{border-collapse:separate;border-spacing:0;width:100%;text-align:left}
 main .root[data-kview] .table :is(th,td){padding:3px clamp(5px,.78vw,13px)!important;vertical-align:middle!important;line-height:1.25!important;font-size:clamp(13px,1.04vw,16px)!important;overflow-wrap:normal}
 main .root[data-kview] .table th{position:sticky;top:0;z-index:1;font-size:clamp(12px,.95vw,14px)!important;height:36px}
 main .root[data-kview] .seats .table :is(th,td){padding:2px clamp(3px,.58vw,10px)!important;font-size:clamp(12px,.97vw,15px)!important}
-main .root[data-kview] .seats .table th{font-size:clamp(11.5px,.87vw,13px)!important;height:31px}
+main .root[data-kview] .seats .table th{position:static;font-size:clamp(11.5px,.87vw,13px)!important;height:31px}
 main .root[data-kview] .table :is(th,td):last-child{width:21px;padding-left:0!important;text-align:center}
 main .root[data-kview] .table button:is(:global(.n52),[aria-pressed]){
   min-height:27px!important;border:0!important;background:transparent!important;padding:0!important;color:inherit!important;

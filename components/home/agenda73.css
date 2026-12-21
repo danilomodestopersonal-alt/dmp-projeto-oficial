@@ -1,0 +1,122 @@
+/* Agenda de hoje • Personal. A lista de alunos define a altura do horário. */
+@layer dmpDesktop52 {
+  @media screen and (min-width:1000px) {
+    main[data-desk=today] .calendar-preview-list:has(> [data-side-time]) {
+      gap:8px!important;
+    }
+    main[data-desk=today] .calendar-preview-row[data-side-time] {
+      display:grid!important;
+      grid-template-columns:clamp(89px,7vw,108px) minmax(0,1fr)!important;
+      padding:0!important;
+      gap:0!important;
+      align-items:stretch!important;
+      border-left-width:3px!important;
+      --hour-bg:#eff6f1;
+    }
+    main[data-desk=today] .calendar-preview-row[data-side-time][data-lesson54=ended] {
+      --hour-bg:#e4eee7;
+      border-left-color:#78a58d!important;
+    }
+    main[data-desk=today] .calendar-preview-row[data-side-time][data-lesson54=next] {
+      --hour-bg:#eff8d8;
+    }
+    main[data-desk=today] .calendar-preview-row[data-side-time][data-current] {
+      --hour-bg:#d9f1e6;
+    }
+    main[data-desk=today] [data-side-time]>.calendar-slot-main {
+      display:contents!important;
+    }
+    main[data-desk=today] [data-side-time] .hour73 {
+      box-sizing:border-box;
+      grid-area:1/1!important;
+      width:100%!important;
+      min-width:0!important;
+      min-height:46px!important;
+      align-self:stretch!important;
+      display:flex!important;
+      flex-flow:column nowrap!important;
+      justify-content:center!important;
+      align-items:center!important;
+      gap:3px!important;
+      padding:4px 2px!important;
+      margin:0!important;
+      border:0!important;
+      border-right:1px solid #d4e4d9!important;
+      border-radius:8px 0 0 8px!important;
+      background:var(--hour-bg)!important;
+      cursor:pointer;
+      text-align:center!important;
+    }
+    main[data-desk=today] [data-side-time] .hour73:hover {
+      filter:brightness(.97);
+    }
+    main[data-desk=today] [data-side-time] .hour73:focus-visible {
+      outline:2px solid #127354!important;
+      outline-offset:-3px!important;
+    }
+    main[data-desk=today] .hour73 .calendar-time {
+      color:#103f34!important;
+      font-size:18px!important;
+      font-weight:750!important;
+      font-variant-numeric:tabular-nums;
+      line-height:1.12!important;
+      width:auto!important;
+    }
+    main[data-desk=today] .hour73 small {
+      font-size:12px!important;
+      line-height:1.15!important;
+      font-weight:550!important;
+      color:#426354!important;
+      margin:0!important;
+    }
+    main[data-desk=today] .calendar-preview-list article[data-side-time] .hour73>.status-chip {
+      font-size:11px!important;
+      line-height:1.12!important;
+      text-align:center!important;
+      padding:2px 3px!important;
+      white-space:normal!important;
+      max-width:100%!important;
+    }
+    main[data-desk=today] [data-side-time] .calendar-slot-students {
+      grid-area:1/2!important;
+      display:grid!important;
+      grid-template-columns:minmax(0,1fr)!important;
+      gap:0!important;
+      min-width:0!important;
+      align-content:center!important;
+      background:transparent!important;
+      border:0!important;
+      border-radius:0!important;
+      padding:0 clamp(6px,.8vw,14px)!important;
+      margin:0!important;
+    }
+    main[data-desk=today] [data-side-time] .calendar-slot-students>.calendar-slot-student {
+      min-height:43px;
+      padding-block:4px!important;
+      box-sizing:border-box;
+    }
+    main[data-desk=today] [data-side-time] .calendar-slot-students>.calendar-slot-student:first-child {
+      border-top:0!important;
+    }
+    main[data-desk=today] [data-side-time] .calendar-slot-student-name {
+      overflow-wrap:anywhere!important;
+      white-space:normal!important;
+      min-width:0!important;
+    }
+    main[data-desk=today] [data-side-time] .calendar-student-contact {
+      min-width:0!important;
+    }
+    /* Evita cortar nomes e a última presença quando a coluna central fica estreita. */
+    @container slots (max-width:740px) {
+      main[data-desk=today] [data-side-time] .calendar-slot-student .calendar-student-contact {
+        grid-template-columns:auto minmax(0,1fr)!important;
+        row-gap:2px!important;
+      }
+      main[data-desk=today] [data-side-time] .calendar-slot-student .calendar-student-contact .last52 {
+        grid-area:2/2!important;
+        white-space:normal!important;
+        min-width:0!important;
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+@layer dmpDesktop52 {
+@media screen and (min-width:1000px) {
+  /* Keep the reserved P72 column when the summary has several Kids classes. */
+  @container centre (min-width:1080px) {
+    :is(main,#dmp-home-modern)[data-desk=today] .home-main-content .today-summary-card>div:has([data-ride73]) {
+      --training72:184px
+    }
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card .summary-metrics64>small[data-home-metric=workouts][data-ride73] {
+    position:relative!important;container:training73 / inline-size;
+    display:block!important;min-width:0!important;width:100%!important;
+    margin:0!important;padding:0!important;border:1px solid #d2e3c3!important;
+    box-sizing:border-box!important;text-transform:none!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-ride73][aria-expanded=true] {
+    border-color:#278660!important;box-shadow:inset 0 0 0 1px #278660!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-ride73][data-home-metric]::before {
+    display:none!important;content:none!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .today-summary-card [data-ride73][data-home-metric]::after {
+    position:absolute!important;top:5px!important;right:8px!important;
+    width:14px!important;height:18px!important;font-size:18px!important
+  }
+  main[data-desk=today] [data-ride73] .tile73 {
+    width:100%;height:100%;box-sizing:border-box;
+    display:grid!important;align-items:center;justify-items:start;
+    grid-template-columns:44px minmax(0,1fr);grid-template-rows:20px 21px 18px;
+    gap:1px 8px;padding:5px 9px;letter-spacing:normal;line-height:1.1;color:#103e32;
+    text-align:left;white-space:nowrap
+  }
+  main[data-desk=today] .tile73 .heading73 {
+    grid-area:1/1/2/-1;font-size:12px;font-weight:550;color:#395e43
+  }
+  main[data-desk=today] .tile73 .count73 {
+    grid-area:1/1/2/-1;margin-left:83px;
+    display:grid;place-items:center;min-width:19px;height:19px;
+    padding-inline:3px;border-radius:12px;background:#11553e;color:#fff;
+    box-sizing:border-box;font-size:12px;font-weight:700
+  }
+  main[data-desk=today] .tile73 .type73 {grid-area:2/2;font-size:16px;font-weight:740}
+  main[data-desk=today] .tile73 .metrics73 {
+    grid-area:3/2;display:flex;align-items:center;gap:5px;
+    color:#264d40;font-size:13px;font-weight:630;letter-spacing:-.22px
+  }
+  main[data-desk=today] .metrics73>span+span::before {content:"· ";color:#537551}
+  main[data-desk=today] .sport73 {
+    display:flex;align-items:center;justify-content:center;flex:none;color:#14533e
+  }
+  main[data-desk=today] .tile73 .sport73 {grid-area:2/1/4/2;width:100%;height:36px}
+  main[data-desk=today] .workouts54 .workoutName73 {display:flex;align-items:center;gap:7px}
+  main[data-desk=today] .workoutName73 .sport73 {width:25px;height:22px}
+  main:is(#dmp-home-modern,main)[data-desk=today] .sport73 svg:is([data-menu65],[data-sport71],.spin55.velocity57) {
+    display:block!important;width:100%!important;height:100%!important;
+    filter:none!important;color:#14533e!important
+  }
+  main:is(#dmp-home-modern,main)[data-desk=today] .sport73 svg.spin55.velocity57 path {
+    stroke:#14533e!important;stroke-width:13px!important
+  }
+  @container training73 (max-width:167px) {
+    main[data-desk=today] [data-ride73] .tile73 {padding:5px 4px;grid-template-columns:24px minmax(0,1fr);column-gap:4px}
+    main[data-desk=today] .tile73 .metrics73 {font-size:11.5px;gap:3px}
+    main[data-desk=today] .tile73 .type73 {font-size:14px}
+  }
+  @container training73 (max-width:125px) {
+    main[data-desk=today] [data-ride73] .tile73 {
+      padding:2px 1px;grid-template-columns:1fr;justify-items:center;
+      grid-template-rows:24px 16px 26px;gap:1px
+    }
+    main[data-desk=today] .tile73 .heading73 {display:none}
+    main[data-desk=today] .tile73 .count73 {grid-area:1/1;justify-self:start;margin:0 0 0 2px;min-width:17px;height:17px;font-size:11px}
+    main[data-desk=today] .tile73 .sport73 {grid-area:1/1;width:26px;height:22px}
+    main[data-desk=today] .tile73 .type73 {grid-area:2/1;font-size:12px}
+    main[data-desk=today] .tile73 .metrics73 {grid-area:3/1;flex-direction:column;gap:0;font-size:11px;line-height:13px}
+    main[data-desk=today] .metrics73>span+span::before {content:none}
+  }
+}
+}

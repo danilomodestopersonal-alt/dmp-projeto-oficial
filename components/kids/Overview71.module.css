@@ -106,7 +106,7 @@
 .lesson strong{font-size:12px;text-align:right;color:#0c563e}
 .lesson strong:first-child{font-size:17px;color:#103d33}
 .lesson span{grid-column:span 2;color:#4d695f;font-size:13px}
-.list{max-height:245px;overflow-y:auto}
+.list{max-height:none;overflow:visible}
 .list button{width:100%;display:grid;grid-template-columns:1.15fr 1.25fr .5fr 1.15fr;align-items:center;text-align:left;font-size:13px;padding:10px 1px;gap:4px;border-top:1px solid #dce9e2;min-height:44px}
 .list button b:first-child{text-transform:capitalize}
 .list strong{text-align:right;color:#086340;font-size:12px}
