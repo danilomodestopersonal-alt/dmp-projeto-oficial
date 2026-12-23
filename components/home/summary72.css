@@ -7,24 +7,33 @@
     height:100vh!important;height:100dvh!important
   }
   main[data-desk=today] .dashboard-main>.dashboard-topbar {flex:none!important}
-  main[data-desk=today] .dashboard-main>.home-desktop-layout {
+  /* P74. Intrinsic first row for the summary, even with several Kids lessons.
+     The second row owns the scrollbar and the saved agenda position. */
+  :is(main,#dmp-home-modern)[data-desk=today] .dashboard-main>.home-desktop-layout:has(>.home-dock74) {
+    display:flex!important;flex-direction:column!important;gap:12px!important;
     flex:1 1 auto!important;min-height:0!important;max-height:none!important
   }
-  main[data-desk=today] .home-desktop-layout>.home-main-content {
-    box-sizing:border-box;height:100%!important;min-height:0!important;
+  :is(main,#dmp-home-modern)[data-desk=today] .home-desktop-layout>.home-main-content.home-dock74 {
+    box-sizing:border-box;flex:none!important;min-height:0!important;height:auto!important;
+    padding-block:0!important;overflow:visible!important
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .home-desktop-layout>.home-main-content.home-scroll74 {
+    box-sizing:border-box;flex:1 1 0%!important;min-height:0!important;height:auto!important;
     overflow:auto!important;overscroll-behavior-y:contain;overflow-anchor:none;
-    scroll-padding-block:var(--summary-height72,110px) 14px;
-    scrollbar-width:thin;scrollbar-color:#94afa2 transparent
+    scroll-padding-block:0 14px;scrollbar-width:thin;scrollbar-color:#94afa2 transparent
+  }
+  :is(main,#dmp-home-modern)[data-desk=today] .month-closing-today-card .home-card-title-toggle .month-title74 {
+    display:block!important;line-height:1.13!important;font-size:14px!important;letter-spacing:-.2px;
+    white-space:nowrap!important;text-align:left!important
   }
   main[data-desk=today] .home-main-content>[data-home-size-key=highlights],
   main[data-desk=today] .home-main-content>[data-home-size-key=highlights]>.today-highlight-grid {
     display:contents!important
   }
-  main[data-desk=today] .home-main-content:has(.lessons72>:nth-child(4)){--summary-height72:158px}
   main[data-desk=today] .home-main-content>*,
   main[data-desk=today] .home-main-content .today-highlight-grid>* {flex-shrink:0!important}
   main[data-desk=today] .home-main-content .today-summary-card {
-    position:sticky!important;top:0!important;z-index:9!important;box-sizing:border-box;
+    position:relative!important;z-index:9!important;box-sizing:border-box;
     background:#fff!important;padding:9px 13px!important;overflow:visible!important;
     box-shadow:0 6px 0 var(--paper,#f3f7f4),0 10px 9px -8px #103c311a!important
   }

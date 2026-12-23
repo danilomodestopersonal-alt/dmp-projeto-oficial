@@ -20,6 +20,7 @@ import LastPresence from "@/components/home/LastPresence";
 import {lastConfirmedPresence} from "@/lib/home/last-presence";
 import "./desktop/p51.css";
 import "./mobile/mobile.css";
+import "./students/history74.css";
 import "./home/phone63.css";
 import "./home/summary64.css";
 import {DayProgress64,daySegments65} from "./home/DayProgress64";
@@ -35,6 +36,9 @@ import {operationalSession,absenceLocalDate} from "@/lib/calendar/absence-policy
 import {PersonalBatchCancellation} from '@/components/calendar/AgendaOperations';
 import {personalTeachingEvents,taughtBySubstitute} from '@/lib/kids/personal-teaching';
 import StudentLifecycle from "./students/StudentLifecycle";
+import DirectoryToolbar74 from "./students/DirectoryToolbar74";
+import directoryStyles from "./students/Directory74.module.css";
+import {ageBand, directoryCounts, filterDirectory, initials, isDirectoryFilter, type DirectoryFilter} from "./students/directory74";
 import AgendaAppointmentCard from "./calendar/AgendaAppointmentCard";
 import {FixedAppointmentsManager,FixedAppointmentRow,useFixedAppointments} from "./appointments/FixedAppointments";
 import notebook from "./students/StudentNotebook.module.css";
@@ -249,6 +253,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(null);
   const [workoutEditorSlot, setWorkoutEditorSlot] = useState<WorkoutSlot>("A");
   const [search, setSearch] = useState("");
+  const [directoryFilter, setDirectoryFilter] = useState<DirectoryFilter>(null);
   const [studentFilter, setStudentFilter] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
   const [showStudentForm, setShowStudentForm] = useState(false);
   const [showEditStudentForm, setShowEditStudentForm] = useState(false);
@@ -382,6 +387,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
         if(typeof q.search==="string")setSearch(q.search);
         if(typeof q.historySearch==="string")setHistorySearch(q.historySearch);
         if(["ACTIVE","ARCHIVED"].includes(q.studentFilter))setStudentFilter(q.studentFilter);
+        if(q.studentFilter==="ACTIVE" && isDirectoryFilter(q.directoryFilter))setDirectoryFilter(q.directoryFilter);
         if(["ALL","PLANNED","FREE","ATTENDANCE","IMPORTED"].includes(q.historySource))setHistorySource(q.historySource);
         if(["ALL","30","90","YEAR"].includes(q.historyPeriod))setHistoryPeriod(q.historyPeriod);
         if(["day","week","month","year","list"].includes(q.calendarRange))setCalendarRange(q.calendarRange);
@@ -407,7 +413,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
   // Histórico real de navegação: cada tela do DMP vira uma etapa do botão/gesto Voltar.
   useEffect(() => {
     if(!navigationReady)return;
-    const snapshot={dmpNav:true,view,tab,selectedStudentId,dmpFinancePending:showFinancePin,dmpQueries:{search,studentFilter,historySearch,historySource,historyPeriod,calendarRange,calendarAnchor}};
+    const snapshot={dmpNav:true,view,tab,selectedStudentId,dmpFinancePending:showFinancePin,dmpQueries:{search,studentFilter,directoryFilter,historySearch,historySource,historyPeriod,calendarRange,calendarAnchor}};
     if(!browserHistoryReady.current){
       window.history.replaceState({...window.history.state,...snapshot},"",window.location.href);
       browserHistoryReady.current=true;
@@ -421,7 +427,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
     const same=state?.dmpNav&&state.view===view&&state.tab===tab&&(state.selectedStudentId||null)===(selectedStudentId||null);
     if(!same)window.history.pushState({...state,...snapshot},"",window.location.href);
     else window.history.replaceState({...state,...snapshot},"",window.location.href);
-  },[view,tab,selectedStudentId,navigationReady,search,studentFilter,historySearch,historySource,historyPeriod,calendarRange,calendarAnchor,showFinancePin]);
+  },[view,tab,selectedStudentId,navigationReady,search,studentFilter,directoryFilter,historySearch,historySource,historyPeriod,calendarRange,calendarAnchor,showFinancePin]);
 
   useEffect(() => {
     const restoreCurrent=()=>window.history.pushState({...window.history.state,dmpNav:true,view,tab,selectedStudentId},"",window.location.href);
@@ -1243,18 +1249,19 @@ fetch("/api/google/status")
     (selectedStudent ? getStudentWorkoutEntries(selectedStudent)[0]?.workout : null) ||
     null;
 
-  const visibleStudents = useMemo(() => {
-    const query = search.toLowerCase().trim();
-    return students
-      .filter(student => student.status === studentFilter)
-      .filter(student =>
-        [student.name, student.phone, student.goal, student.notes, student.restrictions]
-          .join(" ")
-          .toLowerCase()
-          .includes(query)
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  }, [students, search, studentFilter]);
+  const directoryDay = today();
+  const directoryRows = useMemo(() => view !== "students" ? [] : students.map(student => {
+    const entries = getStudentWorkoutEntries(student);
+    const workoutStates = entries.map(({workout,slot}) => ({workout,slot,validity:workoutValidityInfo(student,workout)}));
+    const needsRenewal = workoutStates.some(item => item.validity.status === "RENEW" || item.validity.status === "EXPIRED");
+    const latestAssessment = student.assessments.slice().sort((a,b) => b.date.localeCompare(a.date))[0];
+    const assessmentDays = latestAssessment ? Math.floor((Date.now()-new Date(latestAssessment.date+"T12:00:00").getTime())/86400000) : null;
+    const assessmentExpired = assessmentDays !== null && assessmentDays > 60;
+    return {student, entries, workoutStates, needsRenewal, latestAssessment, assessmentExpired, band:ageBand(student.birthDate,directoryDay)};
+  }), [view, students, directoryDay]);
+  const rosterCounts = useMemo(() => directoryCounts(directoryRows), [directoryRows]);
+  const visibleStudents = useMemo(() => filterDirectory(directoryRows, studentFilter, search, directoryFilter),
+    [directoryRows, studentFilter, search, directoryFilter]);
 
   const exerciseCatalog = useMemo(() => buildExerciseCatalog(students,personalWorkoutTemplates), [students,personalWorkoutTemplates]);
 
@@ -1726,6 +1733,9 @@ fetch("/api/google/status")
 
     const TaskGroup=wideWorkspace?"div":Fragment;
     const homeDate=new Date(todayKey+"T12:00:00");
+    const homeMonth74=homeDate.toLocaleDateString("pt-BR",{month:"long"});
+    const monthLabel74=homeMonth74.charAt(0).toUpperCase()+homeMonth74.slice(1);
+    const weekday74=formatWeekday(todayKey);
     const spotifyPlayer=view==="today"?(<div className="spotify-shortcut" style={{position:"relative"}}>
 {spotifyState.connected?<SpotifyPanelLink/>:null}
   {spotifyState.connected ? <>
@@ -1756,9 +1766,16 @@ fetch("/api/google/status")
         <div className="dashboard-main">
           {view === "today" ? <>
             <header className="dashboard-topbar"><div className="today-heading"><div><p className="dashboard-eyebrow">Sua central do dia</p>{wideWorkspace?<h1 className="date58" aria-label={formatWeekday(todayKey)+", "+formatCalendarDate(todayKey)}>
-              <MiniDate58 date={homeDate}/><strong>{formatWeekday(todayKey)}<small>{homeDate.getFullYear()}</small></strong>
-            </h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M17.2 6h13.4l11.1 19.2-6.7 11.6H21.6l6.7-11.6L17.2 6Z" fill="#34A853"/><path d="M17.2 6 6.1 25.2l6.7 11.6h22.1l-6.6-11.6H19.4L10.6 10l6.6-4Z" fill="#FBBC04"/><path d="M6.1 25.2h22.2l6.7 11.6H12.8L6.1 25.2Z" fill="#4285F4"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
-            <div className="home-desktop-layout"><section className={`dashboard-content home-main-content ${homeCentral.central}`}>
+              <span className="stamp58" aria-hidden="true"><b>HOJE</b><em>{homeDate.getDate()}</em></span>
+              <strong>{weekday74.replace(/-feira$/,"")}{weekday74.endsWith("-feira")&&<span className="weekday-suffix74">-feira</span>}
+                <span className="date-line74"><span className="full-month74">{monthLabel74} de </span><span className="short-month74" aria-hidden="true">{monthLabel74.slice(0,3)} </span><small>{homeDate.getFullYear()}</small></span>
+              </strong>
+            </h1>:<><h1>{formatWeekday(todayKey)}</h1><p>{formatCalendarDate(todayKey)}</p></>}</div><div className={`today-tools ${homeTools.tools}`}><WeatherWidget onOpen={()=>setView("weather")}/><DigitalClock/>{wideWorkspace?spotifyPlayer:null}<a aria-label={wideWorkspace?"Abrir Google Drive":undefined} className="drive-shortcut drive-shortcut-premium" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" title="Abrir meu Google Drive"><span className="shortcut-icon drive-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#00832d" d="M14.6 6q1.2-2.1 3.7-2.1h11.4q2.5 0 3.7 2.1L24 14.2Z"/><path fill="#00ac47" d="M2.9 30.8q-1.3-2.2 0-4.4L14.6 6q1.2-2.1 3.7-2.1L24 14.2 15.6 29Z"/><path fill="#ffba00" d="M45.1 30.8q1.3-2.2 0-4.4L33.4 6q-1.2-2.1-3.7-2.1L24 14.2 32.4 29Z"/><path fill="#0066da" d="M2.3 28.9h13.3l-4.7 12a4.3 4.3 0 0 1-3.7-2.1l-4.3-8a4.3 4.3 0 0 1-.6-1.9Z"/><path fill="#ea4335" d="M45.7 28.9H32.4l4.7 12a4.3 4.3 0 0 0 3.7-2.1l4.3-8a4.3 4.3 0 0 0 .6-1.9Z"/><path fill="#2684fc" d="M8.3 40q1 .9 2.6.9h26.2q1.6 0 2.6-.9L32.4 28.9H15.6Z"/></svg></span><span className="drive-shortcut-copy"><strong>Google Drive</strong><small>Abrir arquivos</small></span></a><a className="drive-shortcut bioimpedance-shortcut" href="https://galileuonline.com.br/#/avaliacao" target="_blank" rel="noreferrer" title="Abrir Bioimpedância no Galileu Online" aria-label="Abrir Bioimpedância"><span className="shortcut-icon bio-icon"><img src="/bioimpedancia-bin.png" alt="Bioimpedância"/></span></a><a className="drive-shortcut whatsapp-shortcut" href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" title="Abrir WhatsApp Web" aria-label="Abrir WhatsApp Web"><span className="shortcut-icon whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#25D366"/><path d="M33.8 28.6c-.5-.3-3-1.5-3.5-1.6-.5-.2-.8-.3-1.2.3-.3.5-1.3 1.6-1.6 2-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-3-2.8-3.5-.3-.5 0-.8.2-1 .2-.2.5-.6.8-.9.3-.3.3-.5.5-.9.2-.3.1-.7 0-.9-.1-.3-1.2-2.8-1.6-3.8-.4-1-.9-.9-1.2-.9h-1c-.4 0-.9.1-1.4.7-.5.5-1.8 1.8-1.8 4.4s1.9 5.1 2.2 5.5c.3.3 3.8 5.8 9.2 8.1 1.3.6 2.3.9 3.1 1.1 1.3.4 2.5.4 3.4.2 1-.1 3-1.2 3.4-2.4.4-1.2.4-2.2.3-2.4-.1-.2-.5-.3-1-.6Z" fill="#fff"/><path d="M12 38l2.1-7.5A15.7 15.7 0 1 1 20.5 36L12 38Z" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round"/></svg></span></a></div></div></header>
+            <div className="home-desktop-layout">
+              {wideWorkspace&&<div className={`home-main-content home-dock74 ${homeCentral.central}`}>
+                <div id="home-summary74" className="today-highlight-grid todoist-home-grid"/>
+              </div>}
+              <section className={`dashboard-content home-main-content home-scroll74 ${homeCentral.central}`}>
               <div data-home-size-key="highlights"><TodayHighlights trainingStatus={trainingStatus} retryTraining={()=>setTrainingRetry(n=>n+1)} wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
               <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide lateral={wideWorkspace} desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               {!wideWorkspace&&<div id="month-home57" className="today-highlight-grid todoist-home-grid"/>}
@@ -1854,60 +1871,45 @@ fetch("/api/google/status")
           </> : null}
 
           {view === "students" ? <div className="students-directory">
-            <header className="dashboard-topbar"><div><p className="dashboard-eyebrow">Painel de atendimento</p><h1>Alunos</h1><p>Cadastros, fichas, observações, restrições e histórico.</p></div><div className="hero-actions"><button className="primary" onClick={() => setShowStudentForm(true)}>+ Novo aluno</button></div></header>
-            <section className="dashboard-content students-directory-content"><div className="dashboard-stats four-stats">
-{(()=>{
-  const active=students.filter(student=>student.status==="ACTIVE");
-  const inactive=students.filter(student=>student.status!=="ACTIVE");
-  const genderStudents=active.filter(student=>student.gender);
-  const men=genderStudents.filter(student=>student.gender==="MALE").length;
-  const women=genderStudents.filter(student=>student.gender==="FEMALE").length;
-  const ages=active.map(student=>calculateAge(student.birthDate)).filter((age):age is number=>age!==null);
-  const ageGroups=[
-    ["Até 30",ages.filter(age=>age<=30).length],
-    ["31–40",ages.filter(age=>age>=31&&age<=40).length],
-    ["41–50",ages.filter(age=>age>=41&&age<=50).length],
-    ["51–60",ages.filter(age=>age>=51&&age<=60).length],
-    ["60+",ages.filter(age=>age>60).length]
-  ] as const;
-  return <>
-    <Stat icon="👥" label="Alunos ativos" value={active.length}/>
-    <Stat icon="📁" label="Alunos inativos" value={inactive.length}/>
-    <article className="stat-card student-demographic-card"><span className="stat-icon">👨👩</span><div><small>Homens / Mulheres</small><strong>{men} / {women}</strong><em>{genderStudents.length} de {active.length} cadastrados</em></div></article>
-    <article className="stat-card student-demographic-card age-card"><span className="stat-icon">🎂</span><div><small>Faixa etária</small><div className="age-stat-list">{ageGroups.map(([label,value])=><span key={label}><b>{label}</b><strong>{value}</strong></span>)}</div><em>{ages.length} de {active.length} cadastrados</em></div></article>
-  </>;
-})()}
-</div>
-              <div className="student-toolbar dashboard-toolbar"><input className="search" placeholder="Pesquisar por nome, telefone ou objetivo..." value={search} onChange={event => setSearch(event.target.value)} /><div className="student-filters"><button className={studentFilter === "ACTIVE" ? "filter-active" : "secondary"} onClick={() => setStudentFilter("ACTIVE")}>Ativos{wideWorkspace?` (${students.filter(item=>item.status==="ACTIVE").length})`:""}</button><button className={studentFilter === "ARCHIVED" ? "filter-active" : "secondary"} onClick={() => setStudentFilter("ARCHIVED")}>Inativos{wideWorkspace?` (${students.filter(item=>item.status==="ARCHIVED").length})`:""}</button></div></div>
+            <section id={directoryStyles.directory} className="dashboard-content students-directory-content">
+              <DirectoryToolbar74 counts={rosterCounts} status={studentFilter} filter={directoryFilter}
+                search={search} results={visibleStudents.length} onSearch={setSearch} onFilter={setDirectoryFilter}
+                onStatus={status=>{setStudentFilter(status);setDirectoryFilter(null);}}
+                compact={!wideWorkspace} createLabel="+ Novo aluno" onCreate={()=>setShowStudentForm(true)} />
               {wideWorkspace?<div className="desk-columns"><span>Aluno</span><span>Último atendimento</span><span>Avaliação</span><span>Treino</span><span>Ações</span></div>:null}
-              <div className="student-grid dashboard-student-grid compact-student-grid">{visibleStudents.map(student => {
+              <div className="student-grid dashboard-student-grid compact-student-grid">{visibleStudents.map(row => {
+                const {student, entries, workoutStates, needsRenewal, latestAssessment, assessmentExpired} = row;
                 const lastSession=student.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];
-                const entries=getStudentWorkoutEntries(student);
                 const sequence=studentWorkoutSequence(student,entries);
-                const latestAssessment=student.assessments.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];
-                const assessmentDays=latestAssessment?Math.floor((Date.now()-new Date(latestAssessment.date+"T12:00:00").getTime())/86400000):null;
-                const assessmentExpired=assessmentDays!==null&&assessmentDays>60;
-                const workoutStates=entries.map(({workout,slot})=>({workout,slot,validity:workoutValidityInfo(student,workout)}));
-                const needsRenewal=workoutStates.some(item=>item.validity.status==="RENEW"||item.validity.status==="EXPIRED");
+                const workoutDetails = workoutStates.map(({workout,slot,validity}) =>
+                  [workout.name || "Treino "+slot, workout.exercises.length+" exercícios", validity.label,
+                    entries.length>1 && sequence.suggested?.workout.id===workout.id ? "Próximo" : ""].filter(Boolean).join(" · ")
+                ).join(" / ");
                 return <article className={`student-card dashboard-student-card compact-student-card ${needsRenewal?"workout-needs-renewal":""}`} key={student.id}>
                   <button className="student-card-open" onClickCapture={()=>{if(wideWorkspace)directoryScroll.current=window.scrollY;}} onClick={() => openStudent(student.id)}>
-                    <span className="student-avatar">{student.name.slice(0,1).toUpperCase()}</span>
+                    <span className="student-avatar">{initials(student.name)}</span>
                     <span className="student-card-main">
                       <span className="student-card-headline">
                         <strong><StudentCategoryDot category={student.tennisCategory}/>{student.name}</strong>
-                        <span className={latestAssessment?(assessmentExpired?"student-assessment-mini expired":"student-assessment-mini"):"student-assessment-mini none"}>{latestAssessment?`📏 ${formatDate(latestAssessment.date)}`:"📏 Sem avaliação"}</span>
+                        <span className={latestAssessment?(assessmentExpired?"student-assessment-mini expired":"student-assessment-mini"):"student-assessment-mini none"}>{latestAssessment?`${formatDate(latestAssessment.date)}`:"Sem avaliação"}</span>
                       </span>
                       <span className="student-card-meta-line">
                         <small>{wideWorkspace?(lastSession?formatDate(lastSession.date):"Sem atendimento"):lastSession?`Último atendimento: ${formatDate(lastSession.date)}`:(student.goal||"Sem atendimentos")}</small>
-                        {workoutStates.length?<span className="student-workout-summary">{workoutStates.map(({workout,slot,validity})=>{const suggested=entries.length>1&&sequence.suggested?.workout.id===workout.id;return <span key={workout.id} title={`${workout.name||`Treino ${slot}`} · ${validity.status==="NONE"?`${workout.exercises.length} exercícios`:validity.label}`} className={`student-workout-chip ${validity.status.toLowerCase()} ${suggested?"suggested":""}`}><b>{slot}</b><span>{suggested&&!wideWorkspace?"PRÓXIMO":`${workout.exercises.length} ex`}</span></span>})}</span>:<span className="student-workout-summary"><span className="student-workout-chip empty"><b>—</b><span>Sem treino</span></span></span>}
-                        {student.restrictions?<span className="student-row-care" title={student.restrictions}>⚠ Cuidados</span>:null}
+                        <span className="student-workout-summary" title={workoutDetails || undefined}>
+                          <span className={directoryStyles.workout} data-kind={!entries.length?"none":needsRenewal?"renew":"ok"} aria-label={workoutDetails || undefined}>
+                            {!entries.length ? "Sem treino" : needsRenewal ? "A renovar" : "Treino "+entries.map(e=>e.slot).join("/")}
+                          </span>
+                          {!wideWorkspace && entries.length > 1 && sequence.suggested ?
+                            <small>Próximo: {sequence.suggested.slot}</small> : null}
+                        </span>
+                        {student.restrictions?<span className="student-row-care" title={student.restrictions}>Cuidados</span>:null}
                       </span>
                     </span>
                     <b className="student-open-arrow">›</b>
                   </button>
                   <div className="card-actions compact-card-actions">
-                    <button className="primary" onClick={()=>{setSessionToReuse(null);setSelectedStudentId(student.id);setView("free-session");}}>✍ Registrar</button>
-                    {entries.length?<button className="secondary" onClick={() => startStudentFlow(student.id,"session")}>▶ Acompanhar</button>:<button className="secondary" onClick={()=>{setSelectedStudentId(student.id);setWorkoutEditorSlot("A");setSelectedWorkoutId(null);setView("workout-editor");}}>+ Montar treino</button>}
+                    <button className="primary" onClick={()=>{setSessionToReuse(null);setSelectedStudentId(student.id);setView("free-session");}}>Registrar</button>
+                    {entries.length?<button className="secondary" onClick={() => startStudentFlow(student.id,"session")}>▷ Acompanhar</button>:<button className="secondary" onClick={()=>{setSelectedStudentId(student.id);setWorkoutEditorSlot("A");setSelectedWorkoutId(null);setView("workout-editor");}}>+ Montar treino</button>}
                     <button className="secondary" onClick={()=>{setSelectedStudentId(student.id);setView("attendance-session");}}>✓ Presença</button>
                     <button className="absence-action" onClick={()=>void registerStudentAbsence(student)}>Ausência</button>
                   </div>
@@ -2531,7 +2533,7 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
   const menuIcon=(item:typeof items[number])=>{
     const {view}=item;
     if(view==="kids")return <img className="ds-menu63" src="/ds-menu63.svg" alt="" aria-hidden="true"/>;
-    if(view==="finance"||view==="assessments-overview"||view==="workouts-overview")return <MenuIcon64 name={view}/>;
+    if(view==="today"||view==="finance"||view==="assessments-overview"||view==="workouts-overview")return <MenuIcon64 name={view}/>;
     if(view==="performance"||view==="students"||view==="agenda"||view==="reports"||view==="data"||view==="settings")return <MenuIcon65 name={view}/>;
     return compactNav||wideMenu||modern?<HomeIcon name={view}/>:item.icon;
   };
@@ -2832,7 +2834,7 @@ function TodayHighlights({trainingStatus="ready",retryTraining,wide=false,gears=
   // return to that same class after closing (including Escape and toggles).
   const agendaPosition72=useRef<number|null>(null);
   useLayoutEffect(()=>{
-    const column=wide?document.querySelector<HTMLElement>('main[data-desk=today] .home-main-content'):null;
+    const column=wide?document.querySelector<HTMLElement>('main[data-desk=today] .home-scroll74'):null;
     if(!column){agendaPosition72.current=null;return;}
     if(isDay&&expanded){
       if(agendaPosition72.current===null)agendaPosition72.current=column.scrollTop;
@@ -3139,37 +3141,10 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
   </>;
   const inlineDetails=expanded?<div key={selectedMetric||String(showSummary)} className={wide?"desk-details":"m53-details"} id="desk-home-details" data-period={isDay?"day":"month"}>{details}</div>:null;
   const [monthTarget,setMonthTarget]=useState<HTMLElement|null>(null);
+  const [summaryTarget,setSummaryTarget]=useState<HTMLElement|null>(null);
+  useLayoutEffect(()=>{setSummaryTarget(wide?document.getElementById("home-summary74"):null)},[wide]);
   useLayoutEffect(()=>{setMonthTarget(wide?null:document.getElementById("month-home57"))},[wide]);
-  const closing=<>
-      <section
-        className="today-highlight-card month-closing-today-card"
-      >
-        <div>
-          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showMonthClosing} aria-controls={wide&&showMonthClosing?"desk-home-details":undefined} onClick={()=>{setShowSummary(false);setSelectedMetric(null);setShowMonthClosing(value=>!value);}}>{wide&&<MiniDate58 date={new Date(monthKey+"-01T12:00:00")} monthOnly/>}Fechamento do mês</button></strong>
-          <span className="highlight-lines">
-            <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
-            <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
-            <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
-            <small {...metricAction("strength")}><b>{trainingReady?monthStrength.length:"—"}</b><span className="home-metric-label">musculação</span></small>
-            {([["cycling",outdoor],["spinning",indoor]] as const).map(([id,card])=>
-              <small key={id} {...metricAction(id)} data-sport57={id}>
-                <b>{trainingReady?card.count:"—"}</b><span className="home-metric-label">{id==="spinning"?<Velocity57/>:"🚴"} {card.title}
-                <span className="home-metric-distance"><b>{trainingReady?card.detail.replace(" no total",""):"—"}</b></span></span>
-              </small>)}
-          </span>
-        </div>
-      </section>
-
-
-      {!isDay?inlineDetails:null}
-  </>;
-  return <>
-    <div className="today-highlight-grid todoist-home-grid">
-
-      {!wide?<MiniMonthCalendar onSelect={onAgenda} notes={notes}/>:null}
-
-      {desktop?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():commitmentsReady?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():null}
-
+  const summaryCard=(
       <section
         className="today-highlight-card today-summary-card"
       >
@@ -3237,6 +3212,38 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
             </span>}
         </div>
       </section>
+  );
+  const closing=<>
+      <section
+        className="today-highlight-card month-closing-today-card"
+      >
+        <div>
+          <strong><button type="button" className="home-card-title-toggle" aria-expanded={showMonthClosing} aria-controls={wide&&showMonthClosing?"desk-home-details":undefined} onClick={()=>{setShowSummary(false);setSelectedMetric(null);setShowMonthClosing(value=>!value);}}>{wide&&<MiniDate58 date={new Date(monthKey+"-01T12:00:00")} monthOnly/>}{wide?<span className="month-title74">Fechamento<br/>do mês</span>:"Fechamento do mês"}</button></strong>
+          <span className="highlight-lines">
+            <small {...metricAction("sessions")}><b>{monthAttended}</b><span className="home-metric-label">atendimentos</span></small>
+            <small {...metricAction("assessments")}><b>{monthAssessments}</b><span className="home-metric-label">avaliações</span></small>
+            <small {...metricAction("kids")}><b>{monthKids}</b><span className="home-metric-label">aulas Kids</span></small>
+            <small {...metricAction("strength")}><b>{trainingReady?monthStrength.length:"—"}</b><span className="home-metric-label">musculação</span></small>
+            {([["cycling",outdoor],["spinning",indoor]] as const).map(([id,card])=>
+              <small key={id} {...metricAction(id)} data-sport57={id}>
+                <b>{trainingReady?card.count:"—"}</b><span className="home-metric-label">{id==="spinning"?<Velocity57/>:"🚴"} {card.title}
+                <span className="home-metric-distance"><b>{trainingReady?card.detail.replace(" no total",""):"—"}</b></span></span>
+              </small>)}
+          </span>
+        </div>
+      </section>
+
+
+      {!isDay?inlineDetails:null}
+  </>;
+  return <>
+    <div className="today-highlight-grid todoist-home-grid">
+
+      {!wide?<MiniMonthCalendar onSelect={onAgenda} notes={notes}/>:null}
+
+      {desktop?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():commitmentsReady?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():null}
+
+      {wide&&summaryTarget?createPortal(summaryCard,summaryTarget):summaryCard}
 
 
       {trainingStatus==="error"&&<div role="status" style={{gridColumn:"1 / -1"}}><button type="button" className="secondary compact-action" onClick={retryTraining}>Tentar carregar treinos</button></div>}
@@ -4007,15 +4014,15 @@ function HistoryPanel({student,onSave,onDelete,onUseToday,onOpenWorkout,onCorrec
   const sessionConsultation=(title:string,items:Session[])=>setConsultation({title,records:items.map(item=>({id:item.id,date:item.date,title:item.source==="ABSENCE"?"Ausência registrada":item.workoutName,notes:item.notes,lines:item.completedExercises.map(exercise=>`${exercise.name} · ${exercise.sets}×${exercise.reps} · ${exercise.load}`)}))});
   const assessmentConsultation=()=>setConsultation({title:"Avaliações nos últimos 30 dias",records:recentAssessments.map(item=>({id:item.id,date:item.date,title:"Avaliação registrada",notes:item.notes,lines:[item.weight!=null?`Peso: ${item.weight} kg`:"Peso: não disponível",item.bodyFatPercent!=null?`Gordura corporal: ${item.bodyFatPercent}%`:"Gordura corporal: não disponível"]}))});
   const consultationTrigger=(title:string,open:()=>void)=>({role:"button",tabIndex:0,className:consultationStyles.trigger,"aria-label":`${title}. Ver registros dos últimos 30 dias.`,onClick:open,onKeyDown:(event:React.KeyboardEvent<HTMLElement>)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}}});
-  return <div className="student-history-stack">
+  return <div id="history74" className="student-history-stack">
     {consultation?<RecordsConsultation title={consultation.title} records={consultation.records} onClose={()=>setConsultation(null)}/>:null}
-    <section className="panel intelligent-history-panel">
-      <div className="panel-head"><div><h2>{"Histórico inteligente"}</h2><p className="muted">{"Visão dos últimos 30 dias do aluno."}</p></div></div>
-      <div className="intelligent-history-grid">
-        <article {...consultationTrigger("Registros",()=>sessionConsultation("Aulas realizadas nos últimos 30 dias",recentAttendances))}><span>Registros</span><strong>{recentAttendances.length}</strong><small>{"Últimos 30 dias"}</small></article>
-        <article {...consultationTrigger("Atendimentos",()=>sessionConsultation("Atendimentos dos últimos 30 dias",recentAttendances))}><span>Atendimentos</span><strong>{recentAttendances.length}</strong><small>{"Treinos e presenças"}</small></article>
-        <article><span>{"Ausências"}</span><strong>{recentAbsences.length}</strong><small>{"No período"}</small></article>
-        <article {...consultationTrigger("Avaliações",assessmentConsultation)}><span>{"Avaliações"}</span><strong>{recentAssessments.length}</strong><small>{"Nos últimos 30 dias"}</small></article>
+    <section className="history74-overview">
+      <div className="history74-band">
+        <div><h2>Histórico inteligente</h2><span>Últimos 30 dias</span></div>
+        <article {...consultationTrigger("Registros",()=>sessionConsultation("Aulas realizadas nos últimos 30 dias",recentAttendances))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M5 4h3m8 0h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M9 2h6v4H9zM8 11h8m-8 5h6"/></svg><span>Registros</span><strong>{recentAttendances.length}</strong></article>
+        <article {...consultationTrigger("Atendimentos",()=>sessionConsultation("Atendimentos dos últimos 30 dias",recentAttendances))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M22 12a10 10 0 1 1-10-10 10 10 0 0 1 10 10ZM7 12l3 3 7-7"/></svg><span>Atendimentos</span><strong>{recentAttendances.length}</strong></article>
+        <article><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M15 21v-2a6 6 0 0 0-6-6H7a6 6 0 0 0-6 6v2M12 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm5 2 5 5m0-5-5 5"/></svg><span>{"Ausências"}</span><strong>{recentAbsences.length}</strong></article>
+        <article {...consultationTrigger("Avaliações",assessmentConsultation)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span>{"Avaliações"}</span><strong>{recentAssessments.length}</strong></article>
       </div>
       <div className="intelligent-history-details">
         <div><span>{"Última sessão"}</span><strong>{latestSession?formatDate(latestSession.date):"—"}</strong><small>{latestSession?.focus?`Foco: ${latestSession.focus}`:latestSession?.workoutName||"Nenhum registro"}</small></div>
@@ -4023,10 +4030,24 @@ function HistoryPanel({student,onSave,onDelete,onUseToday,onOpenWorkout,onCorrec
       </div>
     </section>
 
-    <section className="panel">
-      <div className="panel-head"><div><h2>{"Histórico de sessões"}</h2><p className="muted">Pesquise, filtre e corrija registros sem alterar a ficha original.</p></div><button className="secondary" onClick={() => exportStudentSessionsCsv({...student,sessions:student.sessions.filter(session=>isRealizedSession(session,todayKey))})}>Exportar CSV</button></div>
-      <div className="student-history-toolbar"><input className="search" placeholder="Buscar exercício, foco ou observação..." value={query} onChange={e=>setQuery(e.target.value)}/><select value={source} onChange={e=>setSource(e.target.value as any)}><option value="ALL">Todos os tipos</option><option value="PLANNED">Ficha concluída</option><option value="FREE">Treino registrado</option><option value="ATTENDANCE">Presença</option><option value="IMPORTED">Importado</option></select><select value={period} onChange={e=>setPeriod(e.target.value as any)}><option value="ALL">Todo o período</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="YEAR">Este ano</option></select><span className="status-chip ok">{visibleSessions.length}</span></div>
-      {visibleSessions.length?visibleSessions.map(session=><details className="history-item" key={session.id}><summary><span><strong>{formatDate(session.date)}</strong> {"·"} {session.focus?"Treino realizado":session.workoutName}{session.focus?<> {"·"} <b>Foco:</b> {session.focus}</>:null}</span><small>{sessionSourceLabel(session)}</small></summary>{session.completedExercises.length?<ul className="simple-list">{session.completedExercises.map(exercise=><li key={exercise.id}>{exercise.block?`${exercise.block} · `:""}{exercise.name}{exercise.sets||exercise.reps?` · ${exercise.sets}×${exercise.reps}`:""}{exercise.load?` · ${exercise.load}`:""}{exercise.notes?` · ${exercise.notes}`:""}</li>)}</ul>:<p className="muted">{"Presença registrada sem detalhamento de exercícios."}</p>}<p>{session.notes||"Sem observações."}</p><div className="history-item-actions">{session.completedExercises.length?<><button className="secondary compact-button" onClick={e=>{e.preventDefault();onOpenWorkout(session);}}>Abrir treino</button><button className="primary compact-button" onClick={e=>{e.preventDefault();onUseToday(session);}}>Usar hoje</button></>:null}<button className="secondary compact-button" onClick={e=>{e.preventDefault();setEditing({...session,completedExercises:session.completedExercises.map(ex=>({...ex}))});}}>Editar</button><button className="danger-link" disabled={saving||Boolean(session.attendanceCorrections?.length)} title={session.attendanceCorrections?.length?"Registro preservado pela auditoria de presença":undefined} onClick={e=>{e.preventDefault();void removeSession(session);}}>Excluir registro</button></div></details>):<p className="muted">{"Nenhuma sessão encontrada com estes filtros."}</p>}
+    <section className="history74-list">
+      <div className="history74-head">
+        <h2>Histórico de sessões</h2>
+        <span role="status">{visibleSessions.length} {visibleSessions.length===1?"sessão":"sessões"}</span>
+        <button type="button" className="secondary" title="Exportar todas as sessões realizadas" onClick={() => exportStudentSessionsCsv({...student,sessions:student.sessions.filter(session=>isRealizedSession(session,todayKey))})}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Exportar CSV
+        </button>
+      </div>
+      <div id="history74-filters" className="student-history-toolbar"><input aria-label="Buscar sessão" className="search" placeholder="Buscar exercício, foco ou observação..." value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Tipo de sessão" value={source} onChange={e=>setSource(e.target.value as any)}><option value="ALL">Todos os tipos</option><option value="PLANNED">Ficha concluída</option><option value="FREE">Treino registrado</option><option value="ATTENDANCE">Presença</option><option value="IMPORTED">Importado</option></select><select aria-label="Período das sessões" value={period} onChange={e=>setPeriod(e.target.value as any)}><option value="ALL">Todo o período</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="YEAR">Este ano</option></select></div>
+      <div className="history74-labels" aria-hidden="true"><span>Data</span><span>Tipo</span><span>Foco / Detalhes</span><span>Situação</span></div>
+      {visibleSessions.length?visibleSessions.map(session=><details className="history-item" key={session.id}>
+        <summary>
+          <strong>{formatDate(session.date)}</strong>
+          <span className="history74-type" data-source={session.source||"PLANNED"}>{sessionSourceLabel(session)}</span>
+          <span className="history74-focus">{session.focus || session.workoutName || "Sem detalhes"}</span>
+          <span className="history74-state">Realizada</span>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="m9 6 6 6-6 6"/></svg>
+        </summary>{session.completedExercises.length?<ul className="simple-list">{session.completedExercises.map(exercise=><li key={exercise.id}>{exercise.block?`${exercise.block} · `:""}{exercise.name}{exercise.sets||exercise.reps?` · ${exercise.sets}×${exercise.reps}`:""}{exercise.load?` · ${exercise.load}`:""}{exercise.notes?` · ${exercise.notes}`:""}</li>)}</ul>:<p className="muted">{"Presença registrada sem detalhamento de exercícios."}</p>}<p>{session.notes||"Sem observações."}</p><div className="history-item-actions">{session.completedExercises.length?<><button className="secondary compact-button" onClick={e=>{e.preventDefault();onOpenWorkout(session);}}>Abrir treino</button><button className="primary compact-button" onClick={e=>{e.preventDefault();onUseToday(session);}}>Usar hoje</button></>:null}<button className="secondary compact-button" onClick={e=>{e.preventDefault();setEditing({...session,completedExercises:session.completedExercises.map(ex=>({...ex}))});}}>Editar</button><button className="danger-link" disabled={saving||Boolean(session.attendanceCorrections?.length)} title={session.attendanceCorrections?.length?"Registro preservado pela auditoria de presença":undefined} onClick={e=>{e.preventDefault();void removeSession(session);}}>Excluir registro</button></div></details>):<p className="muted">{"Nenhuma sessão encontrada com estes filtros."}</p>}
     </section>
 
     {editing?<div className="modal-backdrop" onMouseDown={()=>!saving&&setEditing(null)}><section className="modal history-edit-modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><div><h2>Editar sessão</h2><p className="muted">A ficha original do aluno não será alterada.</p></div><button className="text-button" disabled={saving} onClick={()=>setEditing(null)}>Fechar</button></div><div className="form-grid"><label>Data<input type="date" disabled={Boolean(editing.attendanceCorrections?.length)} value={editing.date} onChange={e=>patchEditing({date:e.target.value})}/></label><label>Foco da sessão<input value={editing.focus||""} onChange={e=>patchEditing({focus:e.target.value})} placeholder="Ex.: Pernas, Dorsal + core..."/></label><label className="full">Nome do registro<input value={editing.workoutName} onChange={e=>patchEditing({workoutName:e.target.value})}/></label><label>Início<input type="datetime-local" value={isoToLocalInput(editing.startedAt)} onChange={e=>patchEditing({startedAt:localInputToIso(e.target.value)})}/></label><label>Fim<input type="datetime-local" value={isoToLocalInput(editing.finishedAt)} onChange={e=>patchEditing({finishedAt:localInputToIso(e.target.value)})}/></label></div><div className="panel-head history-edit-exercises-head"><div><h3>Exercícios realizados</h3><p className="muted">Corrija bloco, exercício, séries, repetições, carga e observação.</p></div><button className="secondary compact-button" onClick={addExercise}>+ Exercício</button></div><div className="history-edit-exercises">{editing.completedExercises.map(ex=><div className="history-edit-row" key={ex.id}><input placeholder="Bloco" value={ex.block||""} onChange={e=>patchExercise(ex.id,{block:e.target.value})}/><input className="history-edit-name" placeholder="Exercício" value={ex.name} onChange={e=>patchExercise(ex.id,{name:e.target.value})}/><input placeholder="Séries" value={ex.sets} onChange={e=>patchExercise(ex.id,{sets:e.target.value})}/><input placeholder="Reps" value={ex.reps} onChange={e=>patchExercise(ex.id,{reps:e.target.value})}/><input placeholder="Carga" value={ex.load} onChange={e=>patchExercise(ex.id,{load:e.target.value})}/><input placeholder="Observação" value={ex.notes||""} onChange={e=>patchExercise(ex.id,{notes:e.target.value})}/><button className="danger-link" onClick={()=>removeExercise(ex.id)}>×</button></div>)}</div><label className="form-stack">Observações da sessão<textarea rows={4} value={editing.notes} onChange={e=>patchEditing({notes:e.target.value})}/></label><div className="history-edit-actions"><button className="danger-link" disabled={saving||Boolean(editing.attendanceCorrections?.length)} title={editing.attendanceCorrections?.length?"Registro preservado pela auditoria de presença":undefined} onClick={()=>void removeSession(editing)}>Excluir registro</button><span/><button className="secondary" disabled={saving} onClick={()=>setEditing(null)}>Cancelar</button><button className="primary" disabled={saving} onClick={()=>void saveEdit()}>{saving?"Salvando...":"Salvar alterações"}</button></div></section></div>:null}

@@ -12,10 +12,32 @@ new Function('__dirname','require','module',prefix+'\nmodule.exports={load,rende
 const {load,render,rerender}=m.exports,Performance=load(path.join(root,'components/performance/PerformancePage.tsx')).default,Summary=load(path.join(root,'components/performance/PerformanceSummaryInsights.tsx')).default;
 const activity=(id,date,type,extras={})=>({id,date,type,source:'MANUAL',title:id,durationMinutes:30,distanceKm:0,elevationMeters:0,...extras});
 const data={version:1,activities:[activity('aug','2026-08-30','PILATES'),activity('sep1','2026-09-03','CYCLING',{distanceKm:10,elevationMeters:100}),activity('sep2','2026-09-30','STRENGTH'),activity('oct','2026-10-01','CYCLING',{distanceKm:99}),activity('past','2025-12-31','CYCLING',{distanceKm:8}),activity('leap','2024-02-29','PILATES')],assessments:[],goals:[],records:[]};
-const perf=(month='2026-10')=>{const [year,n]=month.split('-').map(Number);return render(Performance,{}, {0:data,1:false,18:{year,month:n}});};
-const metrics=tree=>nodes(tree,n=>typeof n.type==='function'&&n.props.label?.endsWith('no mês'));
-const metric=(tree,label)=>metrics(tree).find(n=>n.props.label===label);
 const monthButton=(tree,name)=>nodes(tree,n=>n.type==='button'&&n.props['aria-label']===name)[0];
+// Use the actual calendar controls from the fixed 13/10/2026 clock. A new
+// useState in Performance must not silently shift the selected month.
+function perf(month='2026-10'){
+  const [year,n]=month.split('-').map(Number);
+  const delta=(year-2026)*12+n-10;
+  let tree=render(Performance,{}, {0:data,1:false});
+  for(let i=0;i<Math.abs(delta);i++){
+    monthButton(tree,delta<0?'Mês anterior':'Próximo mês').props.onClick();
+    tree=rerender(Performance,{});
+  }
+  return tree;
+}
+const metric=(tree,label)=>nodes(tree,n=>typeof n.type==='function'&&n.props.label===label)[0];
+const viewActivities=tree=>nodes(tree,n=>n.type==='button'&&text(n).trim()==='Ver atividades')[0];
+function checkMonth(tree,name,year,count){
+  const label='Calendário de atividades de '+name+' de '+year;
+  const board=nodes(tree,n=>n.type==='section'&&n.props['aria-label']===label)[0];
+  assert.ok(board,label);
+  const total=count+(count===1?' treino':' treinos');
+  assert.equal(text(nodes(board,n=>n.props.className==='month52')[0]).trim(),total+' no mês');
+  const panel=nodes(tree,n=>n.type==='aside'&&nodes(n,c=>c.type==='h2'&&text(c).trim()===name).length)[0];
+  assert.ok(panel,'Resumo de '+name);
+  assert.equal(text(nodes(panel,n=>n.type==='b')[0]).trim(),total);
+  assert.ok(viewActivities(panel));
+}
 const css=require('./home-visual13-baseline.json').original['components/HomeCentral.module.css'],delta=css.slice(baseline.original['components/HomeCentral.module.css'].length),sheet=postcss.parse(css);
 function declarations(selector,width){const values={};sheet.walkRules(r=>{if(!r.selector.split(',').map(s=>s.trim()).includes(selector))return;for(let p=r.parent;p;p=p.parent)if(p.type==='atrule'&&p.name==='media'){const min=p.params.match(/min-width:\s*(\d+)px/),max=p.params.match(/max-width:\s*(\d+)px/);if(min&&width<+min[1]||max&&width>+max[1])return;}r.walkDecls(d=>values[d.prop]=d.value);});return values;}
 const grid='.central :global(.today-highlight-grid.todoist-home-grid)',row=card=>grid+'>:global(.'+card+') :global(.highlight-lines)>small';
@@ -34,16 +56,56 @@ for(const width of [1280,1440,1600,1920])test('cascata global real '+width+': fa
 test('Kids várias aulas quebra entre registros e separa por pontos',()=>{assert.equal(declarations('.central :global(.today-summary-card) :global(.today-kids-inline)',1280)['flex-wrap'],'wrap');assert.equal(declarations('.central :global(.today-summary-card) :global(.today-kids-inline-row)',1280)['white-space'],'nowrap');assert.equal(declarations('.central :global(.today-summary-card) :global(.today-kids-inline-row)+:global(.today-kids-inline-row)::before',1280).content,"'•'");});
 for(const key of ['programmed','attended','absent','remaining','sessions','assessments','kids','cycling','strength'])test('indicador Home '+key+' continua abrindo detalhamento correto',()=>{const p=homeProps();const tree=home.render(p,true);const target=nodes(tree,n=>n.props['data-home-metric']===key)[0];assert.ok(target.props.onClick);assert.equal(target.props.tabIndex,0);target.props.onClick();const next=home.rerender(p);assert.equal(nodes(next,n=>n.props.className?.includes('home-exact-detail')).length,1);});
 test('Calendário, Treino, Agenda, Compromissos, laterais e funções intactos: reversão do único trecho JSX',()=>{const old='<b>{formatCalendarTime(event)}</b>\n                  <span> · {kidsCategoryName(item.category)}</span>',fresh='<b>{desktop?formatCalendarTime(event).replace(":","h"):formatCalendarTime(event)}</b>\n                  <span>{desktop?` ${item.category==="RED"?"Vermelho":item.category==="ORANGE"?"Laranja":item.category==="GREEN"?"Verde":"Amarelo"}`:` · ${kidsCategoryName(item.category)}`}</span>';assert.equal(app.replace(fresh,old).replace(/function MiniMonthCalendar[\s\S]*?(?=\nfunction )/,require('./home-pendencias13-baseline.json').original['components/DmpApp.tsx'].match(/function MiniMonthCalendar[\s\S]*?(?=\nfunction )/)[0]),baseline.original['components/DmpApp.tsx']);});
-test('Performance setembro: título, contagens, km, tempo e altimetria reais',()=>{const tree=perf('2026-09');assert.match(text(tree),/Setembro em movimento/);assert.match(text(tree),/2 atividades/);assert.equal(metric(tree,'Distância no mês').props.value,'10,0 km');assert.equal(metric(tree,'Tempo no mês').props.value,'1h');assert.equal(metric(tree,'Altimetria no mês').props.value,'100 m');assert.equal(metric(tree,'Treinos no mês').props.value,'2');});
-test('navegação Outubro → Setembro → Agosto → Setembro sincroniza ao clicar',()=>{let tree=perf();monthButton(tree,'Mês anterior').props.onClick();tree=rerender(Performance,{});assert.match(text(tree),/Setembro em movimento/);assert.equal(metric(tree,'Treinos no mês').props.value,'2');monthButton(tree,'Mês anterior').props.onClick();tree=rerender(Performance,{});assert.match(text(tree),/Agosto em movimento/);assert.equal(metric(tree,'Treinos no mês').props.value,'1');monthButton(tree,'Próximo mês').props.onClick();tree=rerender(Performance,{});assert.match(text(tree),/Setembro em movimento/);});
-for(const label of ['Distância no mês','Tempo no mês','Altimetria no mês','Treinos no mês'])test('Performance clique '+label+' abre somente mês selecionado',()=>{let tree=perf('2026-09');metric(tree,label).props.onClick();tree=rerender(Performance,{});const modal=nodes(tree,n=>n.props.eyebrow==='ORIGEM DOS INDICADORES')[0];assert.equal(modal.props.title,'Atividades de 09/2026');assert.deepEqual(nodes(modal,n=>n.props.activity).map(n=>n.props.activity.id),['sep2','sep1']);});
-test('virada Janeiro 2026 → Dezembro 2025 usa ano selecionado, preserva totais anuais gerais',()=>{let tree=perf('2026-01'),year=metric(tree,'Distância no mês').props.detail;monthButton(tree,'Mês anterior').props.onClick();tree=rerender(Performance,{});assert.equal(metric(tree,'Distância no mês').props.value,'8,0 km');assert.equal(metric(tree,'Distância no mês').props.detail,year);assert.match(text(tree),/Dezembro em movimento/);});
-test('mês vazio mantém zero e lista vazia, sem importar mês atual',()=>{let tree=perf('2026-07');assert.equal(metric(tree,'Treinos no mês').props.value,'0');assert.match(text(tree),/Nenhuma atividade registrada neste mês/);metric(tree,'Treinos no mês').props.onClick();tree=rerender(Performance,{});assert.equal(nodes(tree,n=>n.props.activity&&n.props.activity.date.startsWith('2026-07')).length,0);});
+test('Performance setembro: título, contagens, km, tempo e altimetria reais',()=>{
+  const tree=perf('2026-09');
+  checkMonth(tree,'Setembro',2026,2);
+  assert.equal(metric(tree,'Distância no mês').props.value,'10,0 km');
+  assert.equal(metric(tree,'Tempo no mês').props.value,'1h');
+  assert.equal(metric(tree,'Altimetria no mês').props.value,'100 m');
+  assert.equal(metric(tree,'Sequência atual').props.value,'0 dias');
+});
+test('navegação Outubro → Setembro → Agosto → Setembro sincroniza ao clicar',()=>{
+  let tree=perf();
+  checkMonth(tree,'Outubro',2026,1);
+  for(const [direction,name,count] of [['Mês anterior','Setembro',2],['Mês anterior','Agosto',1],['Próximo mês','Setembro',2]]){
+    monthButton(tree,direction).props.onClick();
+    tree=rerender(Performance,{});
+    checkMonth(tree,name,2026,count);
+  }
+});
+for(const label of ['Distância no mês','Tempo no mês','Altimetria no mês','Ver atividades'])test('Performance clique '+label+' abre somente mês selecionado',()=>{
+  let tree=perf('2026-09');
+  const trigger=label==='Ver atividades'?viewActivities(tree):metric(tree,label);
+  trigger.props.onClick();
+  tree=rerender(Performance,{});
+  const modal=nodes(tree,n=>n.props.eyebrow==='ORIGEM DOS INDICADORES')[0];
+  assert.equal(modal.props.title,'Atividades de 09/2026');
+  assert.deepEqual(nodes(modal,n=>n.props.activity).map(n=>n.props.activity.id),['sep2','sep1']);
+});
+test('virada Janeiro 2026 → Dezembro 2025 usa ano selecionado, preserva totais anuais gerais',()=>{
+  let tree=perf('2026-01'),year=metric(tree,'Distância no mês').props.detail;
+  monthButton(tree,'Mês anterior').props.onClick();
+  tree=rerender(Performance,{});
+  assert.equal(metric(tree,'Distância no mês').props.value,'8,0 km');
+  assert.equal(metric(tree,'Distância no mês').props.detail,year);
+  checkMonth(tree,'Dezembro',2025,1);
+});
+test('mês vazio mantém zero e lista vazia, sem importar mês atual',()=>{
+  let tree=perf('2026-07');
+  checkMonth(tree,'Julho',2026,0);
+  assert.match(text(tree),/Sem atividades neste mês/);
+  viewActivities(tree).props.onClick();
+  tree=rerender(Performance,{});
+  const modal=nodes(tree,n=>n.props.eyebrow==='ORIGEM DOS INDICADORES')[0];
+  assert.equal(modal.props.title,'Atividades de 07/2026');
+  assert.match(text(modal),/Nenhuma atividade registrada neste mês/);
+  assert.equal(nodes(modal,n=>n.props.activity).length,0);
+});
 function summary(month){return render(Summary,{activities:data.activities,today:'2026-10-13',selectedMonth:month,goals:[],onConfigureGoal(){},onEditGoal(){},onOpen(){}});}
 test('comparação mensal selecionada inclui último dia de setembro, anterior agosto',()=>{const tree=summary('2026-09'),totals=nodes(tree,n=>Array.isArray(n.props.items)&&Array.isArray(n.props.previous))[0];assert.deepEqual(totals.props.items.map(a=>a.id),['sep1','sep2']);assert.deepEqual(totals.props.previous.map(a=>a.id),['aug']);assert.match(text(tree),/30\/09\/2026/);});
 test('fevereiro bissexto termina em 29/02, nunca cria 31/02',()=>{const tree=summary('2024-02');assert.match(text(tree),/29\/02\/2024/);assert.doesNotMatch(text(tree),/31\/02/);const totals=nodes(tree,n=>Array.isArray(n.props.previous))[0];assert.deepEqual(totals.props.items.map(a=>a.id),['leap']);});
 test('mês corrente mantém parcial até hoje, demais registros históricos e últimas atividades intactos',()=>{const tree=summary('2026-10');assert.match(text(tree),/MÊS ATUAL PARCIAL/);assert.match(text(tree),/13\/10\/2026/);for(const month of ['2026-08','2026-09']){const selected=summary(month),sections=nodes(selected,n=>n.type==='section');const recent=sections.find(n=>text(n).includes('Atividade recente'));assert.match(text(recent),/13\/10\/2026/);const streak=nodes(selected,n=>n.type?.name==='PerformanceStreak')[0];assert.equal(streak.props.today,'2026-10-13');}});
 test('evolução recebe ano/mês selecionados, mantendo callback existente',()=>{const tree=perf('2025-12'),evolution=nodes(tree,n=>n.type?.name==='PerformanceEvolution')[0];assert.equal(evolution.props.year,2025);assert.equal(evolution.props.month,12);assert.equal(typeof evolution.props.onOpenMonth,'function');});
-test('navegar, consultar e renderizar não altera registros',()=>{const before=JSON.stringify(data);let tree=perf();monthButton(tree,'Mês anterior').props.onClick();tree=rerender(Performance,{});metric(tree,'Treinos no mês').props.onClick();rerender(Performance,{});summary('2026-09');assert.equal(JSON.stringify(data),before);});
+test('navegar, consultar e renderizar não altera registros',()=>{const before=JSON.stringify(data);let tree=perf();monthButton(tree,'Mês anterior').props.onClick();tree=rerender(Performance,{});viewActivities(tree).props.onClick();rerender(Performance,{});summary('2026-09');assert.equal(JSON.stringify(data),before);});
 test('todos os demais arquivos de produção preservados por hash da base 166d7e4',()=>{for(const [file,h]of Object.entries(baseline.hashes))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file)).toString('binary').replace(/\r\n/g,'\n'),'binary').digest('hex'),h,file);});
 console.log('HOME13: '+count+' testes passaram. DOM/CSS não equivale à homologação visual em navegador.');

@@ -82,3 +82,56 @@
     }
   }
 }
+
+/* P74. Keep the three utility buttons square on the desktop. */
+@layer dmpDesktop52 {
+  @media screen and (min-width:1000px) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading .today-tools a.drive-shortcut {
+      --size74:48px;
+      box-sizing:border-box!important;
+      display:grid!important;grid-template-columns:1fr!important;place-items:center!important;
+      place-content:center!important;gap:0!important;padding:0!important;flex:none!important;
+      width:var(--size74)!important;min-width:var(--size74)!important;max-width:var(--size74)!important;
+      height:var(--size74)!important;min-height:var(--size74)!important;border-radius:11px!important
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-tools a.drive-shortcut .drive-shortcut-copy {display:none!important}
+    :is(#dmp-home-modern,main)[data-desk=today] .today-tools a.drive-shortcut .shortcut-icon {
+      margin:0!important;padding:0!important;display:grid!important;place-items:center!important;grid-area:1/1!important
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 {
+      display:block;font-size:13px;font-weight:550!important;letter-spacing:0;line-height:1.2;
+      color:#4a685f;margin-top:3px;text-transform:none!important
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 small {
+      display:inline!important;font-size:inherit!important;color:inherit!important;letter-spacing:0!important;margin:0!important
+    }
+    @container topline (min-width:900px) {
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 {
+        gap:12px!important;min-width:clamp(185px,19cqi,245px)!important;
+        font-size:clamp(17px,1.75cqi,22px)!important;text-align:left!important
+      }
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 {
+        width:48px!important;height:48px!important;grid-template-rows:17px 1fr!important
+      }
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 b {font-size:10px!important;letter-spacing:.45px!important}
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 em {font-size:23px!important}
+    }
+    @container topline (max-width:899.98px) {
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading .today-tools a.drive-shortcut {--size74:36px}
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 {font-size:11px;white-space:normal}
+    }
+  }
+}
+@layer dmpDesktop52 {
+  @media screen and (min-width:1000px) {
+    .date58 .short-month74 {display:none!important}
+    @container topline (max-width:835px) {
+      :is(#dmp-home-modern,main)[data-desk=today] h1.date58 :is(.full-month74,.weekday-suffix74) {display:none!important}
+      :is(#dmp-home-modern,main)[data-desk=today] h1.date58 .short-month74 {display:inline!important}
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 {font-size:10.5px!important;white-space:nowrap!important}
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 strong {font-size:13px!important;white-space:nowrap!important;line-height:1.14!important}
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 {width:35px!important}
+      :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 b {font-size:9px!important}
+    }
+  }
+}

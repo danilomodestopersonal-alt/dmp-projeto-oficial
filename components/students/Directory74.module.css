@@ -1,0 +1,187 @@
+/* Keep these overrides local. Desktop and phone themes also format .student-filters. */
+:global(main) #directory:global(.students-directory-content):global(.dashboard-content)[id] {
+  --green74:#0a5544;
+  --ink74:#123b33;
+  --line74:#d7e5de;
+  --lime74:#def68a;
+  display:flex !important;
+  flex-direction:column;
+  gap:0 !important;
+  color:var(--ink74);
+}
+
+#toolbar #head {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) min(49%,534px) auto !important;
+  align-items:center;
+  gap:12px !important;
+  margin:15px 0 !important;
+}
+#toolbar #head h1 {font-size:25px !important;line-height:1.15;margin:0 !important;letter-spacing:-.7px;color:var(--ink74)}
+#toolbar #head button {
+  min-height:39px !important;
+  width:auto !important;
+  padding:7px 16px !important;
+  font-size:14px !important;
+  background:var(--green74) !important;
+  color:white !important;
+  border:0;
+  border-radius:10px !important;
+  white-space:nowrap;
+}
+#toolbar .find {display:block;position:relative;min-width:0;margin:0}
+.find svg {position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#577068;pointer-events:none}
+#toolbar #head input {
+  box-sizing:border-box;
+  min-width:0 !important;
+  width:100% !important;
+  min-height:39px !important;
+  height:39px !important;
+  border-radius:9px !important;
+  background:white !important;
+  color:var(--ink74) !important;
+  border:1px solid var(--line74) !important;
+  font-size:14px !important;
+  font-weight:400;
+  padding:6px 8px 6px 38px !important;
+  margin:0 !important;
+}
+#toolbar input::placeholder {color:#597069;opacity:1}
+
+#directory #toolbar .strip {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.2fr);
+  gap:16px;
+  padding:10px 11px;
+  border-radius:13px;
+  background:#0e4c3e;
+  font-variant-numeric:tabular-nums;
+}
+#toolbar #status, #toolbar .gender, #toolbar .ages {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  position:relative;
+  gap:4px !important;
+}
+#toolbar .ages {grid-template-columns:repeat(6,minmax(0,1fr))}
+.gender::before,.ages::before {content:"";position:absolute;inset:7px auto 7px -8px;width:1px;background:#427062}
+#directory #toolbar .strip button {
+  position:relative;
+  box-sizing:border-box;
+  margin:0 !important;
+  padding:5px clamp(5px,1vw,16px) !important;
+  border:0 !important;
+  border-radius:10px !important;
+  min-width:0 !important;
+  width:100% !important;
+  min-height:62px !important;
+  height:auto !important;
+  display:flex !important;
+  align-items:flex-start !important;
+  flex-direction:column;
+  justify-content:center !important;
+  gap:4px !important;
+  color:white !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  line-height:1.15 !important;
+  font-size:13px !important;
+  font-weight:650 !important;
+  cursor:pointer;
+}
+#directory #toolbar .strip button:disabled {opacity:.65;cursor:default}
+#directory #toolbar .strip button:enabled:hover {background:#215e4d !important}
+#directory #toolbar .strip button[aria-pressed=true] {background:#2a6d57 !important}
+#directory #toolbar #status button[aria-pressed=true] {background:var(--lime74) !important;color:var(--ink74) !important}
+#directory #toolbar .strip strong {font-size:23px;color:inherit !important;line-height:1.1}
+.strip button svg {position:absolute;right:10%;bottom:14px;opacity:.78}
+#directory #toolbar .ages button {align-items:center !important;padding:5px 2px 11px !important;font-size:12px !important;font-weight:450 !important}
+#directory #toolbar .ages strong {font-size:19px}
+.ages button > i {position:absolute;bottom:3px;left:12%;width:76%;height:3px;background:#3e6c5d;border-radius:2px}
+.ages i i {display:block;height:100%;background:var(--lime74);border-radius:inherit}
+.ages button:last-child i i {background:#aecec2}
+
+#toolbar .quick {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+  margin:16px 0 14px;
+  min-height:32px;
+}
+.quick > span {display:inline-flex;align-items:center;gap:8px;margin-right:12px;color:#42645a;font-size:13px;font-weight:700}
+#directory #toolbar .quick button {
+  padding:6px 18px !important;
+  font-size:13px !important;
+  line-height:1.2 !important;
+  font-weight:500 !important;
+  border-radius:24px !important;
+  border:1px solid var(--line74) !important;
+  background:white !important;
+  color:var(--ink74) !important;
+  width:auto !important;
+  min-height:32px !important;
+}
+#directory #toolbar .quick button:hover {border-color:var(--green74) !important}
+#directory #toolbar .quick button[aria-pressed=true] {color:white !important;background:var(--green74) !important}
+#directory #toolbar .quick button.clear {margin-left:auto;border-color:transparent !important;background:transparent !important;font-weight:650 !important}
+#toolbar :is(button,input):focus-visible {outline:2px solid var(--green74) !important;outline-offset:2px}
+#toolbar .strip button:focus-visible {outline-color:var(--lime74) !important}
+.feedback:not(:empty) {font-size:14px;color:#42645a;margin-bottom:12px;font-weight:600}
+#directory .workout {display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#006649;text-align:left;line-height:1.35;overflow-wrap:anywhere}
+.workout::before {content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+#directory .workout[data-kind=none] {color:#5b7067}
+#directory .workout[data-kind=none]::before {background:#91a89d}
+#directory .workout[data-kind=renew] {color:#985005}
+#directory .workout[data-kind=renew]::before {background:#ee920d}
+
+@media(min-width:1000px) {
+  :global(main[data-desk=students]) #directory:global(.students-directory-content):global(.dashboard-content) {
+    --actions:clamp(378px,32vw,460px) !important;
+    --roster:30px minmax(95px,1.45fr) minmax(83px,1.1fr) minmax(83px,1fr) minmax(88px,.67fr) !important;
+  }
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card) {padding:6px 14px !important;min-height:50px !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card.workout-needs-renewal) {border-left:none !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-card-open) {min-height:36px !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-avatar) {width:30px !important;height:30px !important;font-size:12px !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-card-headline)>strong {font-size:14px !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-card-meta-line)>small {font-size:13px !important;color:#42645a !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini) {border-radius:7px !important;padding:4px !important;white-space:normal !important;color:#42645a !important;background:none !important;font-weight:500 !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini.expired) {color:#b12e20 !important;background:#fdefee !important;font-weight:650 !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) button {min-height:33px !important;height:auto !important;font-size:12px !important;padding:6px !important;border-radius:7px !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) button:nth-child(3) {background:#e8f5ee !important;color:#086044 !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card):nth-child(4n+2) :global(.student-avatar) {background:#eaeefa !important;color:#395594 !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card):nth-child(4n+3) :global(.student-avatar) {background:#f7eddc !important;color:#7e540d !important}
+  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card):nth-child(4n+4) :global(.student-avatar) {background:#f1eaf9 !important;color:#65458b !important}
+}
+@media(max-width:1099px) {
+  #directory #toolbar .strip {grid-template-columns:1fr 1fr 2.6fr;gap:10px;padding:8px}
+  #directory #toolbar .strip button {padding:4px 6px !important}
+  #toolbar .ages {grid-template-columns:1.25fr repeat(4,minmax(0,1fr)) 1.2fr}
+  .gender::before,.ages::before {left:-5px}
+}
+@media(max-width:949px) {
+  #directory #toolbar .strip {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  #toolbar .ages {grid-column:1/-1}
+  .ages::before {display:none}
+  .gender::before {left:-3px}
+  #directory #toolbar .strip button {min-height:54px !important}
+  #directory #toolbar .quick button {min-height:38px !important;padding:6px 10px !important}
+}
+@media(max-width:679px) {
+  #toolbar #head {grid-template-columns:1fr auto !important;gap:8px !important;margin:9px 0 !important}
+  #toolbar #head h1 {font-size:22px !important}
+  #toolbar .find {grid-row:2;grid-column:1/-1}
+  #toolbar #head input {font-size:16px !important}
+  #directory #toolbar .strip button {font-size:12px !important;padding:4px 2px !important;align-items:center !important}
+  #directory #toolbar .strip strong {font-size:19px}
+  .strip svg {display:none}
+  #toolbar .ages {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #toolbar .quick {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+  .quick > span {grid-column:1/-1}
+  #directory #toolbar .quick button {padding:4px !important;font-size:12px !important;white-space:normal}
+  #directory #toolbar .quick button.clear {grid-column:2;grid-row:1;min-height:25px !important}
+}
+@media(max-width:389px) {
+  :global(main[data-m53=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) {grid-template-columns:1fr 1fr !important}
+}

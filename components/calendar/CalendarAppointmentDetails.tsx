@@ -33,15 +33,25 @@ export default function CalendarAppointmentDetails({event,onClose,onSaved}:{even
   catch(e){setError(e instanceof Error?e.message:'A resposta não chegou.');if(e instanceof TypeError)setPending(command);}
   finally{busy.current=false;setSaving(false);}
  }
+ function clearDeletion(){
+  try{sessionStorage.removeItem(deletionKey);}catch{}
+  setDeletePending(null);
+ }
  async function remove(){
   if(busy.current||(!checked.canEdit&&!deletePending))return;
   busy.current=true;setSaving(true);setError('');
   const c:AppointmentDeletion=deletePending||{operationId:crypto.randomUUID(),calendarId:'primary',id:current.id,etag:current.etag||'',parentEtag:checked.parentEtag,scope:'single',confirmed:true};
   setDeletePending(c);try{sessionStorage.setItem(deletionKey,JSON.stringify(c));}catch{}
   try{
-   const r=await fetch('/api/google/appointment/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}),d=await r.json();
-   if(!r.ok||d.confirmed!==true){setCanReconfirm(d.canReconfirm===true);if(!d.pending&&r.status>=400&&r.status<500){setDeletePending(null);sessionStorage.removeItem(deletionKey);}throw Error(d.message||'Não foi possível confirmar a exclusão.');}
-   sessionStorage.removeItem(deletionKey);setDeletePending(null);onSaved?.();onClose();
+   const r=await fetch('/api/google/appointment/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...c,verifyOnly:Boolean(deletePending)})}),d=await r.json();
+   if(!r.ok||d.confirmed!==true){
+    setCanReconfirm(d.canReconfirm===true);
+    if(d.notAttempted===true||(!d.pending&&r.status>=400&&r.status<500&&!deletePending)||d.pending===false&&d.canReconfirm===true){
+     clearDeletion();
+    }
+    throw Error(d.message||'Não foi possível confirmar a exclusão.');
+   }
+   clearDeletion();onSaved?.();onClose();
   }catch(e){setError(e instanceof Error?e.message:'Confira o resultado antes de repetir.');}
   finally{busy.current=false;setSaving(false);}
  }
@@ -52,7 +62,7 @@ export default function CalendarAppointmentDetails({event,onClose,onSaved}:{even
  const dismiss=()=>{if(!saving){if(pending||deletePending)onSaved?.();onClose();}};
  return <div className={styles.backdrop} onMouseDown={e=>{if(e.target===e.currentTarget&&!editing)dismiss();}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="appointment-title" onKeyDown={e=>{if(e.key==='Escape'&&!editing)dismiss();if(e.key==='Tab'){const nodes=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled)'));const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
   <header className={styles.header}><div className={styles.icon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18"/></svg></div><div className={styles.heading}><span className={styles.eyebrow}>Compromisso · Google Calendar</span><h2 id="appointment-title">{editing?'Editar compromisso':current.summary}</h2></div><button ref={close} type="button" className={styles.close} aria-label="Fechar compromisso" disabled={saving} onClick={dismiss}>×</button></header>
-  {deleting?<div className={styles.form}><h3>Excluir compromisso?</h3><p><strong>{current.summary}</strong></p><p>{dateLabel(current.start)} · {duration}</p><p>Origem: Google Calendar. Este compromisso será excluído do Google Calendar.</p>{current.recurringEventId?<p className={styles.hint}>Alcance: <strong>somente esta ocorrência</strong>. As demais datas da série serão mantidas. A exclusão da série inteira continua no Google.</p>:null}{deletePending?<p role="status" className={styles.hint}>A solicitação pode ter sido recebida. Confira o resultado; o DMP não repetirá a exclusão às cegas.</p>:null}{error?<p role="alert" className={styles.error}>{error}</p>:null}<footer className={styles.actions}><button type="button" className={styles.secondary} disabled={saving||Boolean(deletePending)} onClick={()=>{setDeleting(false);setError('');}}>Voltar</button>{canReconfirm?<button type="button" className={styles.secondary} disabled={saving||loading} onClick={()=>{sessionStorage.removeItem(deletionKey);setDeletePending(null);setCanReconfirm(false);setDeleting(false);void reload();}}>Reabrir para revisar</button>:null}<button type="button" className={styles.danger} disabled={saving||loading||(!checked.canEdit&&!deletePending)} onClick={()=>void remove()}>{saving?'Conferindo…':deletePending?'Conferir resultado':current.recurringEventId?'Excluir somente esta ocorrência':'Confirmar exclusão'}</button></footer></div>:editing?<form onSubmit={save} className={styles.form}>
+  {deleting?<div className={styles.form}><h3>Excluir compromisso?</h3><p><strong>{current.summary}</strong></p><p>{dateLabel(current.start)} · {duration}</p><p>Origem: Google Calendar. Este compromisso será excluído do Google Calendar.</p>{current.recurringEventId?<p className={styles.hint}>Alcance: <strong>somente esta ocorrência</strong>. As demais datas da série serão mantidas. A exclusão da série inteira continua no Google.</p>:null}{deletePending&&!canReconfirm?<p role="status" className={styles.hint}>Confira o resultado no Google Agenda. A verificação não repete a exclusão.</p>:null}{error?<p role="alert" className={styles.error}>{error}</p>:null}<footer className={styles.actions}><button type="button" className={styles.secondary} disabled={saving||Boolean(deletePending)} onClick={()=>{setDeleting(false);setCanReconfirm(false);setError('');}}>Voltar</button>{canReconfirm?<button type="button" className={styles.secondary} disabled={saving||loading} onClick={()=>{clearDeletion();setCanReconfirm(false);setDeleting(false);void reload();}}>Reabrir para revisar</button>:<button type="button" className={styles.danger} disabled={saving||loading||(!checked.canEdit&&!deletePending)} onClick={()=>void remove()}>{saving?'Conferindo…':deletePending?'Conferir resultado':current.recurringEventId?'Excluir somente esta ocorrência':'Confirmar exclusão'}</button>}</footer></div>:editing?<form onSubmit={save} className={styles.form}>
    <label>Título<input ref={title} required maxLength={300} value={draft.summary} disabled={saving||Boolean(pending)} onChange={e=>change('summary',e.target.value)}/></label>
    <div className={styles.dates}><label>{current.allDay?'Data inicial':'Início'}<input type={current.allDay?'date':'datetime-local'} required value={draft.start} disabled={saving||Boolean(pending)} onInput={e=>change('start',e.currentTarget.value)} onChange={e=>change('start',e.target.value)}/></label><label>{current.allDay?'Último dia':'Término'}<input type={current.allDay?'date':'datetime-local'} required value={draft.end} disabled={saving||Boolean(pending)} onInput={e=>change('end',e.currentTarget.value)} onChange={e=>change('end',e.target.value)}/></label></div>
    <label>Local <span className={styles.optional}>opcional</span><input maxLength={1000} placeholder="Adicionar local" value={draft.location} disabled={saving||Boolean(pending)} onChange={e=>change('location',e.target.value)}/></label>

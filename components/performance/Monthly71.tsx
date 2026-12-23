@@ -23,7 +23,7 @@ const colors: Record<SummarySport, [string, string]> = {
   UNRESOLVED: ["#615842", "#FFFFFF"],
 };
 
-function Drawing({type}: {type: SummarySport}) {
+export function Drawing({type}: {type: SummarySport}) {
   switch (type) {
     case "CYCLING": return <>
       <circle cx="8.2" cy="20" r="5.1"/><circle cx="23.8" cy="20" r="5.1"/>

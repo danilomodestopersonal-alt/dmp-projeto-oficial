@@ -1,4 +1,7 @@
-import {DaySports71, SportIcon71, Sports71} from "./Monthly71";
+import {activityStreak} from "@/lib/performance-insights";
+import ui from "./Workspace74.module.css";
+import {DayRing74, Sign74} from "./Rings74";
+import {SportIcon71} from "./Monthly71";
 import {Velocity57} from "../Velocity57";
 import {monthlyCards,summarySport,uniqueSessions,type SummarySport} from "../desktop/modalities";
 import {activityGearId,automaticCycling,gearDisplay} from '@/lib/performance-cycling';
@@ -388,6 +391,9 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [consultSport,setConsultSport]=useState<SummarySport|null>(null);
+  const [selectedId,setSelectedId]=useState<string|null>(null);
+  const [recordSport,setRecordSport]=useState<SummarySport|"ALL">("ALL");
   const [consultMonth,setConsultMonth]=useState<string|null>(null);
   const [tab, setTab] = useState<Tab>("summary");
   useEffect(()=>{if(sessionStorage.getItem("dmp.performance.openRoutine")==="1"){sessionStorage.removeItem("dmp.performance.openRoutine");setTab("routine");}},[]);
@@ -594,16 +600,18 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
     return output;
   }, [yearActivities]);
 
+  const recordRows=useMemo(()=>recordSport==="ALL"?data.activities:
+    data.activities.filter(a=>summarySport(a,data.gears)===recordSport),[recordSport,data.activities,data.gears]);
   const derivedRecords = useMemo(() => {
-    const withDistance = data.activities.filter(a => (a.distanceKm || 0) > 0).sort((a, b) => (b.distanceKm || 0) - (a.distanceKm || 0));
-    const withDuration = data.activities.filter(a => (a.durationMinutes || 0) > 0).sort((a, b) => (b.durationMinutes || 0) - (a.durationMinutes || 0));
-    const withElevation = data.activities.filter(a => (a.elevationMeters || 0) > 0).sort((a, b) => (b.elevationMeters || 0) - (a.elevationMeters || 0));
+    const withDistance = recordRows.filter(a => (a.distanceKm || 0) > 0).sort((a, b) => (b.distanceKm || 0) - (a.distanceKm || 0));
+    const withDuration = recordRows.filter(a => (a.durationMinutes || 0) > 0).sort((a, b) => (b.durationMinutes || 0) - (a.durationMinutes || 0));
+    const withElevation = recordRows.filter(a => (a.elevationMeters || 0) > 0).sort((a, b) => (b.elevationMeters || 0) - (a.elevationMeters || 0));
     return {
       distance: withDistance[0],
       duration: withDuration[0],
       elevation: withElevation[0],
     };
-  }, [data.activities]);
+  }, [recordRows]);
 
   const filteredActivities = useMemo(() => {
     return [...data.activities]
@@ -953,121 +961,84 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
   const unavailable=wideSummary&&Boolean(error)&&!data.activities.length;
   const monthView=wideSummary&&!unavailable?monthlyCards(monthActivities,data.gears):null;
+  const focused=filteredActivities.find(a=>a.id===selectedId)??filteredActivities[0];
+  const theDay=localToday();
+  const streak=useMemo(()=>wideSummary?activityStreak(summaryRows,theDay).current:0,[summaryRows,theDay,wideSummary]);
+  const activeDays=new Set(calendarActivities.map(a=>a.date)).size;
+  const statsTypes:SummarySport[]=["CYCLING","STRENGTH","SPINNING","TENNIS"];
+  const sportsList=Array.from(new Set([...statsTypes,...calendarLegendTypes]));
+  const monthSessions=consultMonth?uniqueSessions(data.activities)
+    .filter(a=>a.date.startsWith(consultMonth)&&(!consultSport||summarySport(a,data.gears)===consultSport))
+    .sort((a,b)=>b.date.localeCompare(a.date)):[];
+  function sessionLabel(a:PerformanceActivity){
+    const type=summarySport(a,data.gears);
+    return type==="CYCLING"&&a.cyclingKind?cyclingKindLabel(a.cyclingKind):sportLabels[type];
+  }
+  function metric(value:number|null|undefined,unit:string,digits=1){
+    return value==null?"—":fmtNumber(value,digits)+" "+unit;
+  }
+  function showWeek(){
+    const date=theDay.startsWith(calendarMonthKey)?theDay:calendarMonthKey+"-01";
+    setSelectedCalendarWeek(selectedCalendarWeek?null:performanceWeekStartKey(date));
+  }
   if (loading) {
     return <section className={styles.loading}>Carregando Performance...</section>;
   }
 
   return (
     <>
-      <header data-summary={wideSummary||undefined} className={`dashboard-topbar ${styles.header}`}>
-        <div>
-          <p className="dashboard-eyebrow">Seu centro de desempenho</p>
-          <h1>Performance</h1>
-          {monthView?<strong className="desk-period">{MONTHS[calendarMonth-1]} de {calendarYear} · {monthView.count} atividade{monthView.count===1?"":"s"}</strong>:null}
-          <p>Treinos, evolução, avaliações e recordes em um só lugar.</p>
-        </div>
-        <div className="hero-actions">
-          <button className="primary" onClick={openNewActivity}>+ Registrar atividade</button>
-        </div>
+      <header className={ui.bar} data-perf74={tab}>
+        <h1>Performance</h1>
+        <nav className={ui.tabs} aria-label="Áreas do Performance">
+          {([
+            ["summary", "Resumo"],
+            ["activities", "Atividades"],
+
+            ["assessments", "Avaliações"],
+            ["records", "Recordes"],
+            ["routine", "Minha Rotina"],
+          ] as [Tab, string][]).map(([key, label]) => (
+            <button key={key} aria-current={tab===key?"page":undefined} onClick={() => setTab(key)}>{label}</button>
+          ))}
+        </nav>
+        <button type="button" onClick={openNewActivity}>+ Registrar atividade</button>
       </header>
 
-      <section data-summary={wideSummary||undefined} className={`dashboard-content ${styles.page}`}>
+      <section className={ui.page} data-performance74={tab}>
         {error ? <div className={styles.error}>{error}{unavailable?<button className="secondary" onClick={()=>void loadData()}>Tentar novamente</button>:null}</div> : null}
 
-        {tab!=='routine'&&!unavailable?<>
-        <div className={styles.hero}>
-          <div className={styles.heroCopy}>
-            <span className={styles.heroBadge}>DMP PERFORMANCE</span>
-            <h2>{MONTHS[calendarMonth - 1]} em movimento.</h2>
-            <p>Seu painel pessoal de consistência, volume e evolução física.</p>
-            <div className={styles.heroMonthlyBreakdown}>
-              <div className={styles.heroMonthlyList}>
-                {monthByType.length ? monthByType.map(item => (
-                  <div className={styles.heroMonthlyItem} key={item.type}>
-                    <span className={styles.heroMonthlyIcon}><DmpActivityIcon type={item.type} /></span>
-                    <div>
-                      <strong>{sportLabels[item.type]}</strong>
-                      <small>
-                        {item.count} {item.count === 1 ? "atividade" : "atividades"}
-                        {item.type!=="SPINNING" && item.distance > 0 ? ` · ${fmtNumber(item.distance, 1)} km` : ""}
-                      </small>
-                    </div>
-                  </div>
-                )) : (
-                  <div className={styles.heroMonthlyEmpty}>Nenhuma atividade registrada neste mês.</div>
-                )}
-              </div>
-
-              <div className={styles.heroMonthlyTotal}>
-                <span>✓</span>
-                <div>
-                  <small>Total no mês</small>
-                  <strong>{monthTotals.count} {monthTotals.count === 1 ? "atividade" : "atividades"}</strong>
-                </div>
-              </div>
+        {monthView?<div className={ui.split}>
+          <section className={ui.board} aria-label={`Calendário de atividades de ${MONTHS[calendarMonth-1]} de ${calendarYear}`}>
+            <div className={ui.period}>
+              <button type="button" onClick={()=>movePerformanceCalendar(-1)} aria-label="Mês anterior">‹</button>
+              <strong>{MONTHS[calendarMonth-1]} <span>{calendarYear}</span></strong>
+              <b className="month52" aria-live="polite">{monthView.count} {monthView.count===1?"treino":"treinos"} no mês</b>
+              <button type="button" onClick={()=>movePerformanceCalendar(1)} aria-label="Próximo mês">›</button>
             </div>
-          </div>
-          <section className={styles.activityCalendar} aria-label={`Calendário de atividades de ${MONTHS[calendarMonth - 1]} de ${calendarYear}`}>
-            <div className={styles.calendarHead}>
-              <button type="button" onClick={() => movePerformanceCalendar(-1)} aria-label="Mês anterior">‹</button>
-              <div>
-                <strong>{MONTHS[calendarMonth - 1]}</strong>
-                <span>{calendarYear}</span>
-                {monthView&&<b className="month52" aria-live="polite">{monthView.count} {monthView.count===1?"treino":"treinos"} no mês</b>}
-              </div>
-              <button type="button" onClick={() => movePerformanceCalendar(1)} aria-label="Próximo mês">›</button>
+            <div className={ui.days} aria-hidden="true">
+              {["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(label=><span key={label}>{label}</span>)}
             </div>
-
-            <div className={styles.calendarWeekdays} aria-hidden="true">
-              {["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(label => <span key={label}>{label}</span>)}
+            {Array.from({length:calendarDays.length/7},(_,index)=>{
+              const cells=calendarDays.slice(index*7,index*7+7);
+              const start=performanceWeekStartKey(cells.find(Boolean)!.date);
+              const end=performanceWeekEndKey(start);
+              return <div className={ui.week} key={start}>
+                <button type="button" className={ui.pick} aria-pressed={selectedCalendarWeek===start}
+                  aria-label={`Semana de ${shortPerformanceDate(start)} a ${shortPerformanceDate(end)}`}
+                  onClick={()=>setSelectedCalendarWeek(current=>current===start?null:start)}/>
+                {cells.map((cell,i)=>cell?
+                  <DayRing74 key={cell.date} activities={cell.activities} getSport={sportOf}
+                    labels={sportLabels} dateLabel={fmtDate(cell.date)} day={cell.day}
+                    today={cell.date===theDay} future={cell.date>theDay} onOpen={setDetailActivity}/>:
+                  <span key={i}/>)}
+              </div>;
+            })}
+            <div className={ui.legend}>
+              {calendarLegendTypes.map(type=><span key={type}><Sign74 type={type} legend/>{sportLabels[type]}</span>)}
+              {!calendarLegendTypes.length&&<span>Sem atividades neste mês</span>}
+              <span><i/>Hoje</span>
+              <button type="button" onClick={showWeek}>{selectedCalendarWeek?"Ocultar semana":"Ver semana"} ›</button>
             </div>
-
-            <div className={styles.calendarGrid}>
-              {Array.from({length:Math.ceil(calendarDays.length/7)},(_,weekIndex)=>{
-                const weekCells=calendarDays.slice(weekIndex*7,weekIndex*7+7);
-                const firstCell=weekCells.find(cell=>cell!==null) as {day:number;date:string;activities:PerformanceActivity[]}|undefined;
-                const rowWeekStart=firstCell?performanceWeekStartKey(firstCell.date):"";
-                const rowWeekEnd=rowWeekStart?performanceWeekEndKey(rowWeekStart):"";
-                const selected=rowWeekStart&&selectedCalendarWeek===rowWeekStart;
-
-                return <div
-                  className={`${styles.calendarWeekRow} ${selected?styles.calendarWeekSelected:""}`}
-                  key={`week-${weekIndex}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={rowWeekStart?`Semana de ${shortPerformanceDate(rowWeekStart)} a ${shortPerformanceDate(rowWeekEnd)}`:"Semana"}
-                  onClick={()=>rowWeekStart&&setSelectedCalendarWeek(current=>current===rowWeekStart?null:rowWeekStart)}
-                  onKeyDown={event=>{
-                    if((event.key==="Enter"||event.key===" ")&&rowWeekStart){
-                      event.preventDefault();
-                      setSelectedCalendarWeek(current=>current===rowWeekStart?null:rowWeekStart);
-                    }
-                  }}
-                >
-                  {weekCells.map((cell,cellIndex)=>{
-                    if(!cell)return <span className={styles.calendarDayEmpty} key={`empty-${weekIndex}-${cellIndex}`}/>;
-
-                    const isToday=cell.date===localToday();
-
-                    return <div
-                      className={`${styles.calendarDay} ${isToday?styles.calendarToday:""} ${cell.activities.length?styles.calendarDayActive:""}`}
-                      key={cell.date}
-                      title={cell.activities.length?cell.activities.map(activity=>`${sportLabels[sportOf(activity)]}: ${activity.title}`).join("\n"):undefined}
-                    >
-                      <span className={styles.calendarDayNumber}>{cell.day}</span>
-                      <DaySports71 activities={cell.activities} getSport={sportOf}
-                        labels={sportLabels} dateLabel={fmtDate(cell.date)} onOpen={setDetailActivity}/>
-                    </div>;
-                  })}
-                </div>;
-              })}
-            </div>
-            {!wideSummary&&<div className={styles.calendarLegend}>
-              {calendarLegendTypes.length
-                ? calendarLegendTypes.map(type => <span key={type}><SportIcon71 type={type} /> {sportLabels[type]}</span>)
-                : <span>Sem atividades neste mês</span>}
-            </div>}
-            <div className={styles.calendarWeekHint}>Toque em uma semana para ver o resumo.</div>
             {selectedCalendarWeek?<div className={styles.calendarWeekSummary}>
               <div className={styles.calendarWeekSummaryHead}>
                 <div><small>SEMANA SELECIONADA</small><strong>{shortPerformanceDate(selectedCalendarWeek)} a {shortPerformanceDate(selectedWeekEndKey)}</strong></div>
@@ -1080,23 +1051,28 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
               {selectedWeekByType.length?<div className={styles.calendarWeekSummaryTypes}>{selectedWeekByType.map(item=><span key={item.type}><SportIcon71 type={item.type} /> {sportLabels[item.type]} <b>{item.count}</b></span>)}</div>:<p className={styles.calendarWeekEmpty}>Sem atividades registradas nesta semana.</p>}
             </div>:null}
           </section>
-        </div>
-
-        </>:null}
-        <nav className={styles.tabs} aria-label="Áreas do Performance">
-          {([
-            ["summary", "Resumo"],
-            ["activities", "Atividades"],
-
-            ["assessments", "Avaliações"],
-            ["records", "Recordes"],
-            ["routine", "Minha Rotina"],
-          ] as [Tab, string][]).map(([key, label]) => (
-            <button key={key} className={tab === key ? styles.tabActive : ""} onClick={() => setTab(key)}>{label}</button>
-          ))}
-        </nav>
-
-        {monthView?<Sports71 cards={monthView.cards}/>:null}
+          <aside className={ui.panel}>
+            <h2>{MONTHS[calendarMonth-1]}</h2>
+            <div className={ui.count}><b>{monthView.count} {monthView.count===1?"treino":"treinos"}</b>
+              <span>{activeDays} {activeDays===1?"dia ativo":"dias ativos"}</span></div>
+            <div className={`desk-sports ${ui.sportRows}`}>
+              {sportsList.map((type,i)=>{
+                const items=calendarActivities.filter(a=>sportOf(a)===type);
+                const days=new Set(items.map(a=>a.date)).size;
+                const card=monthView.cards[i];
+                return <article key={type}>
+                  <button type="button" disabled={!days} onClick={()=>{setConsultSport(type);setConsultMonth(calendarMonthKey);}}>
+                    <Sign74 type={type}/>
+                    <span><b>{sportLabels[type]}</b><small><strong>{items.length} treino{items.length===1?"":"s"}</strong>
+                      {card?.detail&&days?" · "+card.detail.replace(/ no total$/,""):""}</small></span>
+                    <span>{days} dia{days===1?"":"s"} {days?" ›":""}</span>
+                  </button>
+                </article>;
+              })}
+            </div>
+            <button type="button" className={ui.see} onClick={()=>setConsultMonth(calendarMonthKey)}>Ver atividades</button>
+          </aside>
+        </div>:null}
         {monthView?.unresolved.length?<aside className="desk-unresolved">
           <span>Bike a confirmar · incluída no total geral</span>
           {monthView.unresolved.map(activity=><button type="button" className="text-button" key={activity.id} onClick={()=>setDetailActivity(activity)}>
@@ -1108,11 +1084,11 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
           <div className={styles.stack}>
 
 
-            <div className={`${styles.statsGrid} ${styles.compactSummaryStats}`}>
-              <Metric label="Distância no mês" value={`${fmtNumber(monthTotals.distance, 1)} km`} detail={`${fmtNumber(yearTotals.distance, 1)} km no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="↗" />
-              <Metric label="Tempo no mês" value={fmtHours(monthTotals.minutes)} detail={`${fmtHours(yearTotals.minutes)} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="◷" />
-              <Metric label="Altimetria no mês" value={`${fmtNumber(monthTotals.elevation)} m`} detail={`${fmtNumber(yearTotals.elevation)} m no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="△" />
-              <Metric label={wideWorkspace&&wideSummary?"Treinos no ano":"Treinos no mês"} value={String(wideWorkspace&&wideSummary?yearTotals.count:monthTotals.count)} detail={wideWorkspace&&wideSummary?"Em "+calendarYear:`${yearTotals.count} no ano`} onClick={()=>setConsultMonth(calendarMonthKey)} icon="✓" />
+            <div className={ui.sums}>
+              <Metric label="Distância no mês" value={metric(monthTotals.distance,"km")} detail={metric(yearTotals.distance,"km no ano")} onClick={()=>setConsultMonth(calendarMonthKey)} icon="↗"/>
+              <Metric label="Tempo no mês" value={fmtHours(monthTotals.minutes)} detail={fmtHours(yearTotals.minutes)+" no ano"} onClick={()=>setConsultMonth(calendarMonthKey)} icon="◷"/>
+              <Metric label="Altimetria no mês" value={metric(monthTotals.elevation,"m",0)} detail={metric(yearTotals.elevation,"m no ano",0)} onClick={()=>setConsultMonth(calendarMonthKey)} icon="△"/>
+              <Metric label="Sequência atual" value={streak+(streak===1?" dia":" dias")} detail={`Treinos no ano · ${yearTotals.count} (${wideWorkspace?calendarYear:currentYear})`} icon="✓"/>
             </div>
 
             <PerformanceSummaryInsights activities={data.activities} selectedMonth={calendarMonthKey} today={`${currentYear}-${String(currentMonth).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`} goals={activeGoals} onConfigureGoal={openNewGoal} onEditGoal={openEditGoal} onOpen={setDetailActivity}/>
@@ -1142,76 +1118,138 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
           </div>
         ) : null}
 
-        {tab === "activities" ? (
-          <section className={styles.panel}>
-            <div className={styles.panelHeaderWrap}>
-              <div><span className={styles.kicker}>HISTÓRICO</span><h2>Atividades</h2><p>{filteredActivities.length} registro{filteredActivities.length === 1 ? "" : "s"}</p></div>
-              <button className="primary" onClick={openNewActivity}>+ Nova atividade</button>
-            </div>
-            <div className={styles.filters}>
-              <select value={filterType} onChange={e => { const next=e.target.value as typeof filterType; setFilterType(next); if(next!=="CYCLING") setFilterCyclingKind("ALL"); }}>
+        {tab==="activities"?<>
+          <div className={ui.tools}>
+            <h2>Atividades <small>· {filteredActivities.length}</small></h2>
+            <div className={ui.filters}>
+              <select aria-label="Modalidade" value={filterType} onChange={e => { const next=e.target.value as typeof filterType; setFilterType(next); if(next!=="CYCLING") setFilterCyclingKind("ALL"); }}>
                 <option value="ALL">Todas as modalidades</option>
                 {Object.entries(ACTIVITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
-              {filterType === "CYCLING" ? <select value={filterCyclingKind} onChange={e => setFilterCyclingKind(e.target.value as typeof filterCyclingKind)}><option value="ALL">Todos os tipos de ciclismo</option>{CYCLING_KIND_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : null}
-              <input type="number" value={filterYear} onChange={e => setFilterYear(e.target.value)} placeholder="Ano" />
+              {filterType === "CYCLING" ? <select aria-label="Tipo de ciclismo" value={filterCyclingKind} onChange={e => setFilterCyclingKind(e.target.value as typeof filterCyclingKind)}><option value="ALL">Todos os tipos de ciclismo</option>{CYCLING_KIND_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : null}
+              <input aria-label="Ano" type="number" value={filterYear} onChange={e => setFilterYear(e.target.value)} placeholder="Ano" />
             </div>
-            <div className={styles.list}>
-              {filteredActivities.length ? filteredActivities.map(activity => (
-                <div className={styles.editableRow} key={activity.id}>
-                  <ActivityRow sport={summarySport(activity,data.gears)} activity={activity} onClick={() => setDetailActivity(activity)} />
-                  <div className={styles.rowActions}><button className="secondary" onClick={() => openEditActivity(activity)}>Editar</button><button className={styles.dangerButton} onClick={() => void deleteActivity(activity.id)}>Excluir</button></div>
-                </div>
-              )) : <Empty text="Nenhuma atividade encontrada com estes filtros." action="Registrar atividade" onClick={openNewActivity} />}
-            </div>
-          </section>
-        ) : null}
-
-        {tab === "assessments" ? (
-          <section className={styles.panel}>
-            <div className={styles.panelHeaderWrap}>
-              <div><span className={styles.kicker}>CORPO & COMPOSIÇÃO</span><h2>Avaliações físicas</h2><p>Acompanhe mudanças de composição e medidas.</p></div>
-              <button className="primary" onClick={openNewAssessment}>+ Nova avaliação</button>
-            </div>
-            <AssessmentInsights assessments={data.assessments.map(item=>({...item,weight:item.weightKg,muscleMass:item.muscleMassKg,measurements:{},notes:item.notes||"",photos:[]}))} preferenceKey="performance-owner" onOpenRecord={id=>document.getElementById(`performance-assessment-${id}`)?.scrollIntoView({behavior:"smooth",block:"center"})}/>
-            {data.assessments.length ? (
-              <div className={styles.assessmentTable}>
-                {[...data.assessments].sort((a,b) => b.date.localeCompare(a.date)).map(item => (
-                  <article id={`performance-assessment-${item.id}`} className={styles.assessmentRow} key={item.id}>
-                    <div className={styles.assessmentDate}><strong>{fmtDate(item.date)}</strong><span>{item.notes || "Avaliação física"}</span></div>
-                    <Measure label="Peso" value={item.weightKg} unit="kg" />
-                    <Measure label="Gordura" value={item.bodyFatPercent} unit="%" />
-                    <Measure label="Massa muscular" value={item.muscleMassKg} unit="kg" />
-                    <Measure label="Cintura" value={item.waistCm} unit="cm" />
-                    <div className={styles.rowActions}><button className="secondary" onClick={() => openEditAssessment(item)}>Editar</button><button className={styles.dangerButton} onClick={() => void deleteAssessment(item.id)}>Excluir</button></div>
-                  </article>
-                ))}
+          </div>
+          <div className={ui.split}>
+            <section className={ui.panel}>
+              <div className={ui.columns}><span>Data</span><span>Atividade</span><span>Duração</span><span>Distância</span></div>
+              {filteredActivities.map(activity=>
+                <button type="button" key={activity.id} className={ui.line} aria-pressed={activity.id===focused?.id}
+                  onClick={()=>{
+                    setSelectedId(activity.id);
+                    if(window.matchMedia("(max-width: 960px)").matches)
+                      document.getElementById("detail74")?.scrollIntoView({block:"start"});
+                  }}>
+                  <b>{filterYear?shortPerformanceDate(activity.date):fmtDate(activity.date)}</b>
+                  <span className={ui.named}><Sign74 type={summarySport(activity,data.gears)}/>
+                    <span><b>{activity.title}</b><small>{sessionLabel(activity)}{activity.source==="STRAVA"?" · Strava":""}</small></span></span>
+                  <span>{activity.durationMinutes?fmtHours(activity.durationMinutes):"—"}</span>
+                  <span>{metric(activity.distanceKm,"km",2)}</span>
+                  <span aria-hidden="true">›</span>
+                </button>)}
+              {!filteredActivities.length&&<Empty text="Nenhuma atividade encontrada com estes filtros." action="Registrar atividade" onClick={openNewActivity}/>}
+            </section>
+            {focused&&<aside className={`${ui.panel} ${ui.preview}`} id="detail74">
+              <div className={ui.named}><Sign74 type={summarySport(focused,data.gears)}/>
+                <div><h2>{focused.title}</h2><small>{sessionLabel(focused)} · {fmtDate(focused.date)}</small></div>
               </div>
-            ) : <Empty text="Nenhuma avaliação registrada ainda." action="Registrar avaliação" onClick={openNewAssessment} />}
-          </section>
-        ) : null}
-
-        {tab === "records" ? (
-          <div className={styles.stack}>
-            <PerformanceStreak activities={data.activities} today={`${currentYear}-${String(currentMonth).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`} onOpen={setDetailActivity}/>
-            <div className={styles.recordGrid}>
-              <RecordCard title="Maior distância" activity={derivedRecords.distance} metric="distance" />
-              <RecordCard title="Maior duração" activity={derivedRecords.duration} metric="duration" />
-              <RecordCard title="Maior altimetria" activity={derivedRecords.elevation} metric="elevation" />
-            </div>
-            <section className={styles.panel}>
-              <div className={styles.panelHeader}><div><span className={styles.kicker}>RECORDES PESSOAIS</span><h2>Melhores marcas por modalidade</h2></div></div>
-              <div className={styles.recordBySport}>
-                {(Object.keys(ACTIVITY_LABELS) as PerformanceActivityType[]).map(type => {
-                  const activities = data.activities.filter(a => a.type === type);
-                  if (!activities.length) return null;
-                  const best = [...activities].sort((a,b) => (b.distanceKm || 0) - (a.distanceKm || 0))[0];
-                  return <div key={type}><span><DmpActivityIcon type={type} /></span><div><strong>{ACTIVITY_LABELS[type]}</strong><small>{best.distanceKm ? `${fmtNumber(best.distanceKm,1)} km · ${fmtDate(best.date)}` : `${activities.length} atividade${activities.length === 1 ? "" : "s"}`}</small></div></div>;
-                })}
+              <dl>
+                {focused.distanceKm!=null&&<div><dt>Distância</dt><dd>{metric(focused.distanceKm,"km",2)}</dd></div>}
+                <div><dt>Em movimento</dt><dd>{focused.durationMinutes?fmtHours(focused.durationMinutes):"—"}</dd></div>
+                {focused.averageSpeedKmh!=null&&<div><dt>Velocidade média</dt><dd>{metric(focused.averageSpeedKmh,"km/h")}</dd></div>}
+                {focused.elevationMeters!=null&&<div><dt>Elevação</dt><dd>{metric(focused.elevationMeters,"m",0)}</dd></div>}
+                {!!focused.strengthExercises?.length&&<div><dt>Exercícios</dt><dd>{focused.strengthExercises.length}</dd></div>}
+                {focused.calories!=null&&<div><dt>Energia</dt><dd>{metric(focused.calories,"kcal",0)}</dd></div>}
+              </dl>
+              <div className={ui.actions}>
+                <button type="button" className="secondary" onClick={()=>openEditActivity(focused)}>Editar</button>
+                <button type="button" className={styles.dangerButton} onClick={()=>void deleteActivity(focused.id)}>Excluir</button>
+                <button type="button" className="text-button" onClick={()=>setDetailActivity(focused)}>Ver detalhes →</button>
               </div>
+            </aside>}
+          </div>
+        </>:null}
+
+        {tab==="assessments"?<>
+          <div className={ui.tools}>
+            <h2>Avaliações físicas</h2>
+            <button className="primary" onClick={openNewAssessment}>+ Nova avaliação</button>
+          </div>
+          {latestAssessment&&<div className={ui.vitals} aria-label={`Última avaliação em ${fmtDate(latestAssessment.date)}`}>
+            <Measure label="Peso" value={latestAssessment.weightKg} unit="kg"/>
+            <Measure label="Gordura" value={latestAssessment.bodyFatPercent} unit="%"/>
+            <Measure label="Massa muscular" value={latestAssessment.muscleMassKg} unit="kg"/>
+            <Measure label="Cintura" value={latestAssessment.waistCm} unit="cm"/>
+          </div>}
+          <div className={ui.split}>
+            <div className={ui.evolution}>
+            <AssessmentInsights assessments={data.assessments.map(item=>({...item,weight:item.weightKg,muscleMass:item.muscleMassKg,measurements:{},notes:item.notes||"",photos:[]}))} preferenceKey="performance-owner" onOpenRecord={id=>{
+              const record=document.getElementById(`performance-assessment-${id}`);
+              if(record instanceof HTMLDetailsElement)record.open=true;
+              record?.scrollIntoView({behavior:"smooth",block:"center"});
+            }}/>
+            </div>
+            <section className={ui.panel}>
+              <h3>Histórico de avaliações</h3>
+              <div className={ui.history}><span>Data</span><span>Peso</span><span>Gordura</span></div>
+              {[...data.assessments].sort((a,b)=>b.date.localeCompare(a.date)).map(item=>
+                <details id={`performance-assessment-${item.id}`} key={item.id} className={ui.exam}>
+                  <summary><b>{fmtDate(item.date)}</b><span>{metric(item.weightKg,"kg")}</span><span>{metric(item.bodyFatPercent,"%")}</span></summary>
+                  <p>Massa muscular · {metric(item.muscleMassKg,"kg")}</p>
+                  <p>Cintura · {metric(item.waistCm,"cm")}</p>
+                  {item.notes&&<p>{item.notes}</p>}
+                  <div className={ui.actions}>
+                    <button className="secondary" onClick={()=>openEditAssessment(item)}>Editar</button>
+                    <button className={styles.dangerButton} onClick={()=>void deleteAssessment(item.id)}>Excluir</button>
+                  </div>
+                </details>)}
+              {!latestAssessment&&<Empty text="Nenhuma avaliação registrada ainda." action="Registrar avaliação" onClick={openNewAssessment}/>}
             </section>
           </div>
-        ) : null}
+        </>:null}
+
+        {tab==="records"?<>
+          <div className={ui.tools}>
+            <h2>Recordes pessoais</h2>
+            <select aria-label="Modalidade dos recordes" value={recordSport} onChange={e=>setRecordSport(e.target.value as typeof recordSport)}>
+              <option value="ALL">Todas as modalidades</option>
+              {(Object.keys(sportLabels) as SummarySport[]).map(type=><option key={type} value={type}>{sportLabels[type]}</option>)}
+            </select>
+          </div>
+          <div className={ui.split}>
+            <section className={ui.panel}>
+              <h3>Melhores marcas</h3>
+              {(["distance","duration","elevation"] as const).map(key=>{
+                const activity=derivedRecords[key];
+                const label={distance:"Maior distância",duration:"Maior duração",elevation:"Maior altimetria"}[key];
+                return <button type="button" key={key} className={ui.best} disabled={!activity} onClick={()=>setDetailActivity(activity)}>
+                  {activity&&<Sign74 type={summarySport(activity,data.gears)}/>}
+                  <span><b>{label}</b><small>{activity?fmtDate(activity.date):"Sem registro"}</small></span>
+                  {activity&&<strong>{key==="duration"?fmtHours(activity.durationMinutes||0):key==="distance"?metric(activity.distanceKm,"km"):metric(activity.elevationMeters,"m",0)}</strong>}
+                  {activity&&"›"}
+                </button>;
+              })}
+            </section>
+            <PerformanceStreak activities={recordRows} today={theDay} onOpen={setDetailActivity}/>
+          </div>
+          <section className={ui.panel}>
+            <h3>Por modalidade</h3>
+            <div className={ui.bestSports}>
+              {Array.from(new Set(recordRows.map(a=>summarySport(a,data.gears)))).map(type=>{
+                const items=recordRows.filter(a=>summarySport(a,data.gears)===type);
+                const distance=type==="CYCLING"||type==="RUNNING";
+                const field=distance?"distanceKm":"durationMinutes";
+                const best=items.sort((a,b)=>(b[field]||0)-(a[field]||0))[0];
+                return <button key={type} className={ui.best} type="button" onClick={()=>setDetailActivity(best)}>
+                  <Sign74 type={type}/>
+                  <span><b>{sportLabels[type]}</b><small>{best[field]?distance?"Maior distância · "+metric(best.distanceKm,"km"):
+                    "Maior duração · "+fmtHours(best.durationMinutes||0):"Sem medida registrada"}</small></span>›
+                </button>;
+              })}
+              {!recordRows.length&&<p>Sem atividades registradas para esta seleção.</p>}
+            </div>
+          </section>
+        </>:null}
       </section>
 
       {detailActivity ? (
@@ -1250,10 +1288,11 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
         </ModalShell>
       ) : null}
 
-      {consultMonth?<ModalShell title={`Atividades de ${consultMonth.split("-").reverse().join("/")}`} eyebrow="ORIGEM DOS INDICADORES" onClose={()=>setConsultMonth(null)}>
-        <p>As mesmas atividades usadas nos totais de distância, tempo, altimetria e treinos deste mês.</p>
-        {data.activities.filter(activity=>activity.date.startsWith(consultMonth)).sort((a,b)=>b.date.localeCompare(a.date)).map(activity=><ActivityRow sport={summarySport(activity,data.gears)} key={activity.id} activity={activity} onClick={()=>{setConsultMonth(null);setDetailActivity(activity);}}/>)}
-        {!data.activities.some(activity=>activity.date.startsWith(consultMonth))?<p>Nenhuma atividade registrada neste mês.</p>:null}
+      {consultMonth?<ModalShell title={`${consultSport?sportLabels[consultSport]:"Atividades"} de ${consultMonth.split("-").reverse().join("/")}`}
+        eyebrow="ORIGEM DOS INDICADORES" onClose={()=>{setConsultSport(null);setConsultMonth(null);}}>
+        {monthSessions.map(activity=><ActivityRow sport={summarySport(activity,data.gears)} key={activity.id} activity={activity}
+          onClick={()=>{setConsultSport(null);setConsultMonth(null);setDetailActivity(activity);}}/>)}
+        {!monthSessions.length?<p>Nenhuma atividade registrada neste mês.</p>:null}
       </ModalShell>:null}
       {modal === "activity" ? (
         <ModalShell title={activityForm.id ? "Editar atividade" : "Registrar atividade"} eyebrow="PERFORMANCE" onClose={() => {stopStrengthVoice();setStrengthTranscript("");setModal(null);}}>

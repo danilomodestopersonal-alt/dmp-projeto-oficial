@@ -22,9 +22,9 @@ async function check({start,resize,visible,click,wait,runJS,delay,inspect}){
  A.equal(await runJS('window.rosterWrites.length'),0,'hydration does not write');
  await runJS('(()=>{const c=new BroadcastChannel("dmp_students_sync");c.postMessage({type:"refresh"});c.close()})()');await delay(600);
  A.equal(await runJS('window.rosterWrites.length'),0,'refresh does not write');
- await click('.dashboard-nav-item[aria-label="Alunos"]');await visible('.dashboard-topbar .hero-actions button.primary');
+ await click('.dashboard-nav-item[aria-label="Alunos"]');await visible('[data-student-directory] .student-toolbar button.primary');
  async function add(name){
-  await click('.dashboard-topbar .hero-actions button.primary');await visible('.modal form input');
+  await click('[data-student-directory] .student-toolbar button.primary');await visible('.modal form input');
   await inspect(name=>{const input=document.querySelector('.modal form input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event('input',{bubbles:true}));},name);
   await click('.modal form button.primary');
  }

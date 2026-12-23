@@ -1,4 +1,5 @@
 import {appointmentId,appointmentView,AppointmentError} from './appointment-edit';
+import {selfCalendar} from './appointment-identity';
 import type {Student} from '@/types/models';
 export type AppointmentDeletion={operationId:string;calendarId:'primary';id:string;etag:string;parentEtag:string;scope:'single';confirmed:true};
 export type DeletionJournal={command:AppointmentDeletion;calendarIdentity:string;createdAt:string;before:Record<string,any>;attempted?:boolean;done?:boolean;finishedAt?:string};
@@ -8,6 +9,9 @@ export function deletionCommand(body:any):AppointmentDeletion{
 }
 export function assertDeletable(c:AppointmentDeletion,event:Record<string,any>,parent:Record<string,any>|null,students:Student[]){
  if(event.id!==c.id)throw new AppointmentError('Identidade do compromisso divergente.');
+ if(event.recurrence?.length||event.recurringEventId===event.id)throw new AppointmentError('Selecione apenas uma ocorrência da série.');
+ if(event.recurringEventId&&!event.originalStartTime?.dateTime&&!event.originalStartTime?.date)throw new AppointmentError('Horário original da ocorrência não identificado.');
+ if(parent&&selfCalendar(event)&&selfCalendar(parent)!==selfCalendar(event))throw new AppointmentError('A série e a ocorrência devem pertencer à mesma agenda.');
  const view=appointmentView(event,parent,students);if(!view.canEdit)throw new AppointmentError(view.reason);
  if(event.etag!==c.etag||(parent?.etag||'')!==c.parentEtag)throw new AppointmentError('O compromisso mudou. Reabra os detalhes antes de excluir.');
 }

@@ -1,0 +1,114 @@
+/* Histórico individual de Alunos Personal. */
+#history74 {
+  --h74-color:#104b3c;
+  --h74-muted:#526c62;
+  --h74-line:#dce7e1;
+  --h74-columns:116px 150px minmax(0,1fr) 112px 20px;
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+  gap:14px;
+  color:#163b31;
+  font-variant-numeric:tabular-nums;
+}
+#history74 > section {border:1px solid var(--h74-line);border-radius:14px;background:white;min-width:0}
+#history74 .history74-band {
+  display:grid;
+  grid-template-columns:minmax(182px,1.2fr) repeat(4,minmax(0,1fr));
+  align-items:center;
+  border-radius:13px 13px 0 0;
+  padding:14px 18px;
+  background:var(--h74-color);
+  color:white;
+}
+#history74 .history74-band h2,#history74 .history74-head h2 {font-size:17px !important;letter-spacing:-.35px;line-height:1.2;margin:0 !important;color:inherit !important}
+#history74 .history74-band > div span {display:block;font-size:13px;margin-top:4px;color:#dcf78e;font-weight:650}
+#history74 .history74-band article {
+  display:grid;
+  grid-template-columns:auto minmax(0,auto);
+  grid-template-rows:1fr auto;
+  align-items:center;
+  justify-content:center;
+  gap:1px 12px;
+  color:white;
+  padding:0 6px;
+  border-left:1px solid #487264;
+}
+#history74 .history74-band article[role=button]:hover {color:#dcf78e}
+#history74 .history74-band svg {grid-row:1/3;color:#dcf78e;width:22px;height:22px}
+#history74 .history74-band article span {font-size:13px;font-weight:550;color:#e4f4ed;line-height:1.25}
+#history74 .history74-band strong {font-size:23px;line-height:1.1;color:inherit}
+#history74 .intelligent-history-details {display:grid;grid-template-columns:1fr 1fr;margin:0;gap:0;padding:12px 0}
+#history74 .intelligent-history-details > div {display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;padding:2px 18px;border:0;border-radius:0;min-width:0}
+#history74 .intelligent-history-details > div + div {border-left:1px solid var(--h74-line)}
+#history74 .intelligent-history-details span {font-size:13px;color:var(--h74-muted);font-weight:550;text-transform:none;letter-spacing:normal}
+#history74 .intelligent-history-details strong {font-size:14px}
+#history74 .intelligent-history-details small {color:var(--h74-muted);font-size:13px;overflow-wrap:anywhere}
+#history74 .history74-list {padding:15px 18px 6px}
+#history74 .history74-head {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+#history74 .history74-head > span {font-size:13px;color:var(--h74-muted)}
+#history74 .history74-head button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;width:auto;padding:6px 12px;border:1px solid #cdded5;border-radius:9px;color:var(--h74-color);font-size:13px;margin-left:auto}
+#history74 .history74-head svg {width:16px;height:16px}
+#history74 .history74-head button:hover {background:#edf6f0}
+#history74 #history74-filters {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) minmax(180px,19%) minmax(165px,18%);
+  gap:8px !important;
+  margin:12px 0 14px;
+}
+#history74 #history74-filters :is(input,select) {box-sizing:border-box;width:100% !important;min-width:0 !important;margin:0 !important;border:1px solid #d0e0d8;border-radius:9px;min-height:38px;padding:7px 10px !important;font-size:14px !important;font-weight:450;color:#24483e;background:white}
+#history74 .history74-labels,#history74 .history-item summary {display:grid;grid-template-columns:var(--h74-columns);align-items:center;gap:12px;padding:10px 12px}
+#history74 .history74-labels {font-size:13px;color:#3c6153;font-weight:650;background:#ebf2ee;border-radius:9px 9px 0 0}
+#history74 .history-item {margin:0 !important;padding:0 !important;border:0;border-top:1px solid var(--h74-line);border-radius:0;min-width:0}
+#history74 .history-item summary {font-size:14px;line-height:1.4;list-style:none;cursor:pointer}
+#history74 .history-item summary::-webkit-details-marker {display:none}
+#history74 .history-item summary:hover,#history74 .history-item[open] summary {background:#f2f8f4}
+#history74 .history74-type {background:#e7f4ec;color:#115a41;border-radius:7px;font-size:12px;padding:4px 9px;width:fit-content;font-weight:650}
+#history74 .history74-type[data-source=IMPORTED] {background:#f0eef9;color:#594889}
+#history74 .history74-type[data-source=FREE] {background:#e9f3fb;color:#2f5982}
+#history74 .history74-type[data-source=ATTENDANCE] {background:#edf2ef;color:#39584e}
+#history74 .history74-focus {overflow-wrap:anywhere}
+#history74 .history74-state {color:#116045;font-size:13px;font-weight:550}
+#history74 .history74-state::before {content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#29956e}
+#history74 .history-item summary svg {color:#477466;width:17px;height:17px;justify-self:end}
+#history74 .history-item[open] summary svg {transform:rotate(90deg)}
+#history74 .history-item :is(ul,p) {font-size:14px;overflow-wrap:anywhere;margin:10px 12px}
+#history74 .history-item-actions {flex-wrap:wrap;gap:8px;margin:8px 12px 14px}
+#history74 .history-item-actions button {min-height:35px}
+@media(max-width:990px){
+  #history74 .history74-band {grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:13px 12px}
+  #history74 .history74-band > div {grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  #history74 .history74-band > div span {margin:0}
+  #history74 .history74-band article:first-of-type {border-left:0}
+  #history74 {--h74-columns:90px 135px minmax(0,1fr) 90px 16px}
+}
+@media(max-width:720px){
+  #history74 {gap:10px}
+  #history74 .history74-band {grid-template-columns:1fr 1fr;gap:12px 0}
+  #history74 .history74-band article {justify-content:start;padding-left:8px;gap:2px 7px}
+  #history74 .history74-band article:nth-of-type(odd) {border-left:0}
+  #history74 .history74-band svg {width:18px;height:18px}
+  #history74 .history74-band article span {font-size:12px}
+  #history74 .history74-band strong {font-size:20px}
+  #history74 .intelligent-history-details {grid-template-columns:1fr;padding:7px 12px}
+  #history74 .intelligent-history-details > div {padding:7px 0}
+  #history74 .intelligent-history-details > div + div {border-left:0;border-top:1px solid var(--h74-line)}
+  #history74 .history74-list {padding:12px 10px 5px}
+  #history74 #history74-filters {grid-template-columns:1fr 1fr;gap:6px !important;margin-bottom:10px}
+  #history74 #history74-filters input {grid-column:1/-1}
+  #history74 #history74-filters select {font-size:12px !important;padding:6px 3px !important}
+  #history74 .history74-head {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 5px}
+  #history74 .history74-head button {grid-column:2;grid-row:1/3;font-size:12px;padding:5px 8px}
+  #history74 .history74-labels {display:none}
+  #history74 .history-item summary {grid-template-columns:auto 1fr 16px;gap:6px 8px;padding:10px 1px}
+  #history74 .history-item summary strong {font-size:13px}
+  #history74 .history-item summary svg {grid-column:3;grid-row:1}
+  #history74 .history74-focus {grid-column:1/-1}
+  #history74 .history74-state {display:none}
+  #history74 .history74-type {padding:4px 6px}
+}
+@media(max-width:389px){
+  #history74 .history74-head button svg {display:none}
+  #history74 .history74-band > div {gap:3px}
+  #history74 .history74-band article {padding-left:4px;gap:2px 5px}
+  #history74 .history74-band article span {font-size:11.5px}
+}

@@ -1,6 +1,6 @@
 import "./menu64.css";
 
-type MenuItem = "finance" | "assessments-overview" | "workouts-overview";
+type MenuItem = "today" | "finance" | "assessments-overview" | "workouts-overview";
 
 /** Menu-only artwork. The enclosing button owns the label and selected state. */
 export default function MenuIcon64({name}:{name:MenuItem}) {
@@ -25,11 +25,13 @@ export default function MenuIcon64({name}:{name:MenuItem}) {
       </g>
     </svg>;
   }
-  return <svg {...common} width="21" height="21" viewBox="0 0 24 24">
-    <g fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round">
-      <path d="M2 11.5a10 10 0 0 1 17.8-5.8M22 12.5a10 10 0 0 1-17.8 5.8"/>
-      <path d="M12 5.9v12.2M15 8.9c-1.7-2.3-6.1-1.6-6.1.9 0 3.3 6.2 1 6.2 4.4 0 2.5-4.4 3.3-6.3.8"/>
-    </g>
-    <path stroke="currentColor" strokeLinejoin="round" d="m21 4-.2 4-3.7-1.7ZM3 20l.2-4 3.7 1.7Z"/>
+  // Transparent cutouts keep the door and clasp legible on either menu background.
+  return <svg {...common} width="21" height="21" viewBox="0 0 24 24" stroke="none">
+    {name==="today"?
+      <path fillRule="evenodd" d="M1.3 10.48 10.7 2.5c.77-.63 1.76-.63 2.53 0l3.03 2.58V3.04c0-.38.2-.62.65-.62h2.47c.43 0 .62.25.62.62v5.28l2.66 2.24c.99.89.45 2.56-.85 2.56h-1.62v7.4c0 1.12-.68 1.72-1.75 1.72H5.56c-1.07 0-1.75-.6-1.75-1.72v-7.4H2.13c-1.33 0-1.8-1.8-.83-2.64ZM10.22 14.06h3.56q.8 0 .8.8v4.5q0 .8-.8.8h-3.56q-.8 0-.8-.8v-4.5q0-.8.8-.8Z"/>:
+      <>
+        <path d="M1.1 7.3V6.2c0-1.25.81-2.14 2.14-2.4l13-2.3c1.4-.25 2.3.48 2.3 1.77V4.5L4.6 6.15h15.14c1.52 0 2.54 1.08 2.54 2.53v1.29h-4.54a4.01 4.01 0 0 0 0 8.02h4.54v1.21c0 1.51-1 2.55-2.54 2.55H3.6c-1.5 0-2.5-1.04-2.5-2.55Z"/>
+        <path fillRule="evenodd" d="M17.15 11.48h4.2a1.9 1.9 0 0 1 1.9 1.9v1.22a1.9 1.9 0 0 1-1.9 1.9h-4.2a1.9 1.9 0 0 1-1.9-1.9v-1.22a1.9 1.9 0 0 1 1.9-1.9ZM16.95 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z"/>
+      </>}
   </svg>;
 }
