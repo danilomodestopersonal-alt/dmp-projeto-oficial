@@ -1,0 +1,135 @@
+/* A previsão conserva a largura definida pelo cabeçalho. Somente a Home desktop. */
+@layer dmpDesktop52 {
+@media screen and (min-width:1000px) {
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 {
+    --weekday75:clamp(16px,1.65cqi,21px);
+    --month75:clamp(11px,1.1cqi,13px);
+    --day75:clamp(25px,2.6cqi,34px);
+    --gap75:clamp(6px,.85cqi,12px);
+    box-sizing:border-box!important;display:grid!important;
+    grid-template-columns:max-content minmax(0,1fr) max-content!important;
+    grid-template-rows:1fr!important;align-items:center!important;
+    width:clamp(211px,23cqi,300px)!important;min-width:0!important;max-width:none!important;
+    height:48px!important;padding:0 var(--gap75)!important;gap:var(--gap75)!important;
+    background:linear-gradient(112deg,#f1f9dd,#ebf5e4)!important;
+    box-shadow:inset 0 0 0 1px #d8e9c6;border-radius:11px;text-align:left!important;
+    color:#103f34!important;white-space:nowrap!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 {display:contents!important}
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 em {
+    grid-area:1/1;font-size:var(--day75)!important;height:32px;color:#104735!important;
+    letter-spacing:-.045em!important;padding-right:var(--gap75);border-right:1px solid #bed6ad;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 b {
+    grid-area:1/3;padding:5px 8px;background:#daf590!important;color:#184637!important;
+    border-radius:16px;font-size:10px!important;letter-spacing:.04em!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 strong {
+    grid-area:1/2;font-size:var(--weekday75)!important;letter-spacing:-.027em!important;
+    line-height:1.1!important;white-space:nowrap!important;font-weight:780!important;
+    text-transform:none!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 strong .weekday-suffix74 {
+    display:inline!important;margin:0!important;font:inherit!important;letter-spacing:inherit!important;color:inherit!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 strong .date-line74 {
+    margin:2px 0 0!important;display:block!important;font-size:var(--month75)!important;
+    line-height:1.12!important;white-space:nowrap!important;color:#406557!important;font-weight:550!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 :is(.full-month74,.short-month74) {
+    margin:0!important;color:inherit!important;font:inherit!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 .full-month74 {display:inline!important}
+  @container topline (max-width:899.98px) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 {
+      --weekday75:14px;--day75:21px;--month75:10.5px;--gap75:5px;
+      width:151px!important;grid-template-columns:35px 1fr!important;
+      grid-template-rows:18px 25px!important;row-gap:0!important;align-content:center!important;
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 strong {grid-area:1/2/3/3}
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 b {
+      grid-area:1/1;font-size:9px!important;padding:3px 4px;
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .stamp58 em {
+      grid-area:2/1;height:auto;border:0;padding:0;
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 .short-month74 {display:none!important}
+  }
+  @container topline (max-width:700px) or ((min-width:785.01px) and (max-width:828px)) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 {
+      --weekday75:12.5px;--day75:20px;--gap75:3px;width:127px!important;grid-template-columns:31px 1fr!important;
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 .short-month74 {display:inline!important}
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 .date-line74 .full-month74 {display:none!important}
+  }
+
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 {
+    --temp75:23px;--condition75:13px;--meta75:11px;--space75:9px;
+    display:grid!important;isolation:isolate;position:relative;overflow:hidden!important;
+    height:48px!important;box-sizing:border-box;border:0!important;border-radius:11px!important;
+    background:linear-gradient(110deg,#103c32,#155749)!important;color:white!important;
+    grid-template-columns:max-content minmax(0,1fr)!important;grid-template-rows:auto auto!important;
+    gap:2px var(--space75)!important;padding:0 0 0 var(--space75)!important;place-content:center!important;
+    text-align:left!important;cursor:pointer;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75:focus-visible {
+    outline:3px solid #408d6d;outline-offset:2px;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .horizon75 .header-weather-icon {
+    grid-area:auto!important;inset:0 0 0 auto!important;position:absolute!important;z-index:-1;
+    width:43%!important;height:100%!important;font-size:28px!important;
+    background: url('/horizonte75.webp') var(--x75,1%) var(--y75,1%) / 204% 306% no-repeat;
+    mask-image:linear-gradient(90deg,transparent,#0002 25%,#000 65%);
+  }
+  .horizon75 [data-sky=pending]{opacity:0}
+  .horizon75 :is([data-sky=clouds],[data-sky=rain],[data-sky=night]){--x75:99%}
+  .horizon75 :is([data-sky=overcast],[data-sky=rain]){--y75:50%}
+  .horizon75 :is([data-sky=storm],[data-sky=night]){--y75:99%}
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .horizon75 .header-weather-main b {
+    grid-area:1/1/3/2!important;font-size:var(--temp75)!important;font-weight:740!important;
+    color:#fff!important;line-height:1.35!important;padding-right:var(--space75);border-right:1px solid #ffffff40;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .horizon75 .header-weather-main span {
+    grid-area:1/2!important;color:white!important;font-size:var(--condition75)!important;
+    font-weight:650!important;line-height:1.1!important;white-space:nowrap!important;text-shadow:0 1px 2px #103c32;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .horizon75 .header-weather-meta {
+    grid-area:2/2!important;color:#e1f6e8!important;font-size:var(--meta75)!important;gap:7px!important;
+    line-height:1.15!important;font-weight:550;letter-spacing:-.02em;text-shadow:0 1px 2px #103c32;
+  }
+  .horizon75 .header-weather-meta span {display:inline-flex!important;align-items:center;gap:2px}
+  .horizon75 .header-weather-meta svg {width:1.16em;height:1.16em;fill:none;stroke:#c6f3d9;stroke-width:2;stroke-linecap:round}
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 small {
+    grid-area:1/1/3/3!important;padding-right:8px;color:#fff!important;
+  }
+  @container topline (max-width:850px) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 {
+      --temp75:19px;--condition75:11.5px;--meta75:10px;--space75:6px;
+    }
+  }
+  @container topline (max-width:650px) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 {
+      --temp75:17px;--condition75:11px;--space75:5px;
+    }
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 .header-weather-meta span {
+    color:#e1f6e8!important;font-weight:580!important;
+  }
+  :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 {
+    transition:box-shadow .15s ease!important;
+  }
+  @container topline (max-width:685px) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading .today-tools a.drive-shortcut {--size74:32px}
+    :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-weather.horizon75 {
+      flex-basis:clamp(163px,calc(100cqi - 448px),195px)!important;
+      --temp75:17px;--condition75:11px;--space75:5px;
+    }
+    :is(#dmp-home-modern,main)[data-desk=today] .today-tools .header-clock {width:68px!important}
+  }
+  @container topline (min-width:1110px) {
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading h1.date58 {width:clamp(255px,23cqi,348px)!important}
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading .today-tools {column-gap:clamp(7px,calc(6cqi - 61px),22px)!important}
+    :is(#dmp-home-modern,main)[data-desk=today] .today-heading .today-tools .spotify-shortcut {max-width:clamp(310px,calc(100cqi - 800px),560px)!important}
+  }
+}
+}

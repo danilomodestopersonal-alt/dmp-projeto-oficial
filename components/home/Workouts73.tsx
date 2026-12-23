@@ -2,7 +2,7 @@ import type {PerformanceGear} from "@/types/performance";
 import {dayWorkouts} from "../desktop/day54";
 import {summarySport, type SummarySport} from "../desktop/modalities";
 import MenuIcon65 from "../navigation/MenuIcon65";
-import {SportIcon71} from "../performance/Monthly71";
+import {Drawing, SportIcon71} from "../performance/Monthly71";
 import {Velocity57} from "../Velocity57";
 import "./workouts73.css";
 
@@ -37,17 +37,37 @@ export function WorkoutIcon73({sport}:{sport:SummarySport}) {
   </span>;
 }
 
+// Only the Home summary changes. Keep the detail list and Performance palette.
+function StrengthIcon75() {
+  return <span className="sport73 strength75" aria-hidden="true">
+    <svg data-sport71="STRENGTH" viewBox="0 0 32 32" width="30" height="30" focusable="false">
+      <circle cx="16" cy="16" r="16" fill="#104735"/>
+      <g fill="none" stroke="#fff" strokeLinecap="round" transform="translate(2 2) scale(.875)">
+        <Drawing type="STRENGTH"/>
+      </g>
+    </svg>
+  </span>;
+}
+
 export function WorkoutTile73({workouts}:{workouts:ReturnType<typeof workouts73>}) {
   if (!workouts.length) return null;
   const {sport,label,distance,time}=workouts[0];
+  const strength=sport==="STRENGTH";
   return <span className="tile73">
     <span className="heading73">Meus treinos</span>
     {workouts.length>1&&<span className="count73">{workouts.length}</span>}
-    <WorkoutIcon73 sport={sport}/>
+    {strength?<StrengthIcon75/>:<WorkoutIcon73 sport={sport}/>}
     <span className="type73">{label}</span>
     <span className="metrics73">
       {distance&&<span>{distance}</span>}
-      {time&&<span>{time}</span>}
+      {time&&<span className={strength?"duration75":undefined}>
+        {strength&&<svg aria-hidden="true" focusable="false" width="1em" height="1em"
+          viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <circle cx="8" cy="8" r="6.8"/>
+          <path d="M8 4.2V8l3 1.8"/>
+        </svg>}
+        {time}
+      </span>}
     </span>
   </span>;
 }

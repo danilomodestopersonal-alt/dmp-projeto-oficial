@@ -48,6 +48,8 @@
     display:flex;align-items:center;justify-content:center;flex:none;color:#14533e
   }
   main[data-desk=today] .tile73 .sport73 {grid-area:2/1/4/2;width:100%;height:36px}
+  main[data-desk=today] .tile73 .strength75 {justify-self:center;max-width:30px;max-height:30px}
+  main[data-desk=today] .tile73 .duration75 {display:inline-flex;align-items:center;gap:4px}
   main[data-desk=today] .workouts54 .workoutName73 {display:flex;align-items:center;gap:7px}
   main[data-desk=today] .workoutName73 .sport73 {width:25px;height:22px}
   main:is(#dmp-home-modern,main)[data-desk=today] .sport73 svg:is([data-menu65],[data-sport71],.spin55.velocity57) {

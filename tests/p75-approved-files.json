@@ -1,0 +1,30 @@
+{
+  "base": "75b5af83f3f6fed4b1ec8f6ebff60a88accb0647",
+  "baseTree": "941d6e85b4998c7844e6f721edf8a4ad9b31d2ea",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "40723523efa5b68a2ced073b6247cc3127f04255c946156cf09b3d1cd4a664a6",
+      "after": "8f6b564e43a6b50cad7dfb5aea0ee8fa2e036f75cf6161a552dcfad969c33cf7"
+    },
+    "components/home/Workouts73.tsx": {
+      "before": "2de14cfd1006e808ec7cb0445ea79957744abca2906c4a41ae0145d92b20965b",
+      "after": "a0f8720fcdd5e7dab958600e5d10fb055f5caad176be15498022b553f3be84e7"
+    },
+    "components/home/workouts73.css": {
+      "before": "1f8ffaca99492b99faaf5e77c563ccdb66cfa28af1f868b0e6abff0328c8fa25",
+      "after": "7855c126f0b46dc8c7679847c12ad049ffdbed54f5c879364c5151d805a2b2ff"
+    },
+    "components/home/Horizon75.tsx": {
+      "before": null,
+      "after": "31bb2afcc0983e2d47796411d9d4e9ae38718f24320335592e686f85c99cd65c"
+    },
+    "components/home/header75.css": {
+      "before": null,
+      "after": "a0f266de51b91358dfbe4fc5d0d881e6311c036cbbe016be3fe970aa0b502eff"
+    },
+    "public/horizonte75.webp": {
+      "before": null,
+      "after": "85401d4614b32a55b479ea99800a391a2b0d2ddeed39544a6dd9c101b3f45039"
+    }
+  }
+}
