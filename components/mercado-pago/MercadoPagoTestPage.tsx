@@ -32,6 +32,7 @@ type FinanceContext={
 type ApiData={
   connected:boolean;needsSetup:boolean;configured:{settlement:boolean;release:boolean};configurationOptimized:boolean;pending:boolean;
   balance:number|null;balanceSource:string|null;lastSync:string|null;movements:Move[];classificationVersion?:string;cutoverDate:string;
+  reconciliationHold?:{count:number;fingerprints:string[]};
   balanceReport?:ReportState;balanceFallback?:boolean;
   counts:{review:number;autoReady:number;processed:number;automatic:number;technical:number;historical:number};
   reports:{settlement:ReportState;release:ReportState};firstCollectionNotice:boolean;learnedRuleCount:number;learnedRules:LearnedRule[];
@@ -74,6 +75,7 @@ function competenceLabel(value:string){
 function reportStatus(value?:string){
   const s=(value||"").toLowerCase();
   if(!s)return "Sem relatório";
+  if(s==="available")return "Disponível";
   if(["processed","ready","done","completed","generated"].some(x=>s.includes(x)))return "Pronto";
   if(["pending","processing","in_process","in_progress","preparing"].some(x=>s.includes(x)))return "Em processamento";
   return value||"Desconhecido";
@@ -129,6 +131,8 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   const searchRef=useRef<number|null>(null);
   const generationRef=useRef<number|null>(null);
   const mountedRef=useRef(true);
+  const sequence=useRef(0);
+  const applied=useRef(0);
   const financeRefreshRef=useRef(0);
   const financeDataRef=useRef(financeData);financeDataRef.current=financeData;
   const revisionRef=useRef(financeRefreshKey);revisionRef.current=financeRefreshKey;
@@ -136,6 +140,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   const loadedRevisionRef=useRef(-1);
 
   async function load(silent=false){
+    const ticket=++sequence.current;
     if(!silent)setLoading(true);
     try{
       const requestFinance=financeDataRef.current,requestRevision=revisionRef.current;
@@ -144,10 +149,23 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
       if(!response.ok||!payload?.ok)throw new Error(payload?.error||"Falha ao consultar Mercado Pago.");
       const next=payload as ApiData;
       if(!mountedRef.current)return null;
+      if(ticket<applied.current)return null;
+      applied.current=ticket;
+      const hold=next.reconciliationHold;
+      if(hold?.count){
+        const active=new Set(next.movements.map(m=>m.id));
+        setReviewId(id=>active.has(id)?id:"");
+        setEditingId(id=>active.has(id)?id:"");
+        setChoices(current=>{
+          const cleaned={...current};
+          for(const key of hold.fingerprints)delete cleaned[key];
+          return cleaned;
+        });
+      }
       loadedFinanceRef.current=requestFinance;loadedRevisionRef.current=requestRevision;
       setData(next);setError("");onBalanceChanged?.(typeof next.balance==="number"?next.balance:null);
       return next;
-    }catch(err){if(mountedRef.current)setError(err instanceof Error?err.message:"Não foi possível consultar o Mercado Pago.");return null;}
+    }catch(err){if(mountedRef.current&&ticket>=applied.current)setError(err instanceof Error?err.message:"Não foi possível consultar o Mercado Pago.");return null;}
     finally{if(!silent&&mountedRef.current)setLoading(false);}
   }
 
@@ -278,6 +296,12 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
     return {receiptDescription:target==="OTHER_RECEIPT"?targetName:"",payerName:move.pix?.payerName||"",target,category:move.category||"Outros",expenseName:move.status==="REVIEW"?"":move.expenseName||move.description,targetId,targetName,ruleChoice,splitPersonal:false,personalSplits:[],splitExpenses:false,expenseSplits:target==="EXPENSE"&&targetId?[{targetId,amount:String(currentExpenses.find(e=>e.id===targetId)?.remaining||0).replace(".",",")}]:[],remainder:"",remainderCategory:"",remainderDescription:""};
   }
   function choiceFor(move:Move){return choices[move.fingerprint]||defaultChoice(move);}
+  // An older open form may outlive the report used to build it.
+  async function readDecision(response:Response){
+    const result=await response.json();
+    if(response.status===409&&result?.code==="report_period_mismatch")await load(true);
+    return result;
+  }
   function patchChoice(move:Move,patch:Partial<Choice>){setChoices(current=>({...current,[move.fingerprint]:{...choiceFor(move),...patch}}));}
   function changeTarget(move:Move,target:Target){patchChoice(move,{target,receiptDescription:"",targetId:"",targetName:"",expenseName:"",ruleChoice:"ONCE",splitPersonal:false,personalSplits:[],splitExpenses:false,expenseSplits:[],remainder:"",remainderCategory:"",remainderDescription:""});}
   function personalSplitTotal(choice:Choice){return choice.personalSplits.reduce((sum,item)=>sum+(Number(String(item.amount).replace(",","."))||0),0);}
@@ -314,7 +338,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
     setSavingId(move.id);setError("");setMessage("");
     try{
       const response=await fetch("/api/mercado-pago",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:correct?"correct-expense-split":"decision-expense-split",fingerprint:move.fingerprint,splits,expectedRevision:move.expenseReconciliation?.revision,remainder:choice.remainder?{target:choice.remainder,category:choice.remainderCategory,description:choice.remainderDescription}:undefined})});
-      const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||"Falha ao conciliar contas.");
+      const payload=await readDecision(response);if(!response.ok||!payload.ok)throw new Error(payload.error||"Falha ao conciliar contas.");
       if(payload.financeChanged)await onFinanceChanged?.();
       setChoices(current=>{const next={...current};delete next[move.fingerprint];return next;});setEditingId("");setMessage(payload.already?"Esta movimentação já foi conciliada.":"Contas conciliadas sem duplicar a saída.");await load(true);
     }catch(error){setError(error instanceof Error?error.message:"Falha ao conciliar contas.");}finally{setSavingId("");}
@@ -340,7 +364,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
         const response=await fetch("/api/mercado-pago",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
           action:"decision-personal-split",fingerprint:move.fingerprint,payerName:move.pix?choice.payerName:undefined,splits:splits.map(item=>({targetId:item.targetId,amount:item.amount})),
         })});
-        const payload=await response.json();
+        const payload=await readDecision(response);
         if(!response.ok||!payload?.ok)throw new Error(payload?.error||"Não foi possível dividir este recebimento.");
         if(payload.financeChanged)await onFinanceChanged?.();
         setMessage("Recebimento Personal dividido entre os alunos e lançado sem duplicar a receita.");
@@ -367,7 +391,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
       const response=await fetch("/api/mercado-pago",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         action:"decision",fingerprint:move.fingerprint,payerName:move.pix?choice.payerName:undefined,target:choice.target,receiptDescription:choice.target==="OTHER_RECEIPT"?choice.receiptDescription:undefined,category:choice.category,expenseName:choice.expenseName,targetId:choice.targetId,targetName,ruleChoice:choice.target==="OTHER_RECEIPT"?"ONCE":choice.ruleChoice,expectedExpenseRemaining:choice.target==="EXPENSE"?expenseOptions(move).find(e=>e.id===choice.targetId)?.remaining:undefined,
       })});
-      const payload=await response.json();
+      const payload=await readDecision(response);
       if(!response.ok||!payload?.ok)throw new Error(payload?.error||"Não foi possível conciliar esta movimentação.");
       if(payload.financeChanged)await onFinanceChanged?.();
       setMessage(choice.target==="TRANSFER"||choice.target==="IGNORE"
@@ -390,7 +414,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
       const response=await fetch("/api/mercado-pago",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         action:"edit-extra",fingerprint:move.fingerprint,category:choice.category,expenseName:choice.expenseName,
       })});
-      const payload=await response.json();
+      const payload=await readDecision(response);
       if(!response.ok||!payload?.ok)throw new Error(payload?.error||"Não foi possível corrigir este gasto.");
       if(payload.financeChanged)await onFinanceChanged?.();
       setMessage("Gasto corrigido no Financeiro. A regra das próximas movimentações não foi alterada.");
@@ -414,6 +438,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   }
 
   const moves=data?.movements||[];
+  const heldCount=data?.reconciliationHold?.count||0;
   const operational=moves.filter(x=>!x.historical&&!x.technical);
   const todayKey=localDateKey();
   const monthKey=todayKey.slice(0,7);
@@ -422,7 +447,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
     outgoingDay:operational.filter(x=>x.kind==="OUT"&&x.dateKey===todayKey).reduce((s,x)=>s+x.amount,0),
     incomingMonth:operational.filter(x=>x.kind==="IN"&&x.dateKey.startsWith(monthKey)).reduce((s,x)=>s+x.amount,0),
     outgoingMonth:operational.filter(x=>x.kind==="OUT"&&x.dateKey.startsWith(monthKey)).reduce((s,x)=>s+x.amount,0),
-    review:operational.filter(x=>x.status==="REVIEW").length,
+    review:moves.filter(x=>x.status==="REVIEW"||x.status==="AUTO_READY").length,
     processed:operational.filter(x=>x.status==="PROCESSED"||x.status==="IGNORED").length,
     automatic:operational.filter(x=>x.status==="PROCESSED"&&x.processedAutomatic).length,
     technical:moves.filter(x=>x.technical).length,historical:moves.filter(x=>x.historical).length,
@@ -455,7 +480,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   const ready=reportStates.every(value=>value?.toLowerCase()==="available"||reportStatus(value)==="Pronto");
   const reportLabel=(value?:string)=>wideWorkspace&&value?.toLowerCase()==="available"?"Disponível":reportStatus(value);
   const syncNotice=error||failed?"Falha na consulta":loading||autoChecking||busy?"Buscando movimentações…":
-    !connected||!setupReady?"Aguardando conexão":data?.pending?"Relatório em preparação":
+    !connected||!setupReady?"Aguardando conexão":data?.pending?"Relatório em preparação":heldCount?"Conferindo períodos":
     !Number.isFinite(synced)||!ready||!Array.isArray(data?.movements)?"Aguardando sincronização":Date.now()-synced>REPORT_SEARCH_INTERVAL_MS||synced>Date.now()+60000||data?.balanceFallback?"Dados anteriores":"";
   return <section className={styles.page}>
     <section className={styles.moduleHead}>
@@ -490,13 +515,21 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
     </div>
 
     <section className={styles.attention}>
-      <b>{summary.review?"!":"✓"}</b><span><small>PAINEL OPERACIONAL</small><strong>{summary.review?`${summary.review} movimentações aguardam sua decisão`:"Nenhuma pendência no momento"}</strong><em>Processadas automaticamente: {summary.automatic} · Histórico: {summary.historical} · Última sincronização: {dateTime(data?.lastSync||null)}</em></span>
-      <button className="primary" disabled={!summary.review} onClick={()=>setFilter("REVIEW")}>{summary.review?"Revisar agora":"Sem pendências"}</button>
+      <b>{summary.review?"!":heldCount?"…":"✓"}</b><span><small>PAINEL OPERACIONAL</small><strong>{summary.review?summary.review===1?"1 movimentação aguarda sua decisão":`${summary.review} movimentações aguardam sua decisão`:heldCount?"Conferindo períodos":"Nenhuma pendência no momento"}</strong><em>Processadas automaticamente: {summary.automatic} · Histórico: {summary.historical} · Última sincronização: {dateTime(data?.lastSync||null)}</em></span>
+      <button className="primary" disabled={!summary.review} onClick={()=>setFilter("REVIEW")}>{summary.review?"Revisar agora":heldCount?"Aguarde":"Sem pendências"}</button>
     </section></>}
 
     <div className={styles.grid}>
       <section className={`panel ${styles.statement}`}>
-        <div className={styles.statementHead}><span><small>MOVIMENTAÇÕES REAIS</small><h2>Conciliação Mercado Pago</h2><em>Escolha o destino financeiro apenas quando o DMP não tiver certeza suficiente.</em></span><span className={styles.sync}><small>Status Mercado Pago</small><strong>{wideWorkspace&&syncNotice?syncNotice:data?.pending?"Relatório em preparação":setupReady?"Pronto para uso":"Aguardando ativação"}</strong><em>{data?.reports?.settlement?.status?`Dinheiro em conta: ${reportStatus(data.reports.settlement.status)}`:""}</em></span></div>
+        <div className={styles.statementHead}><span><small>MOVIMENTAÇÕES REAIS</small><h2>Conciliação Mercado Pago</h2><em>Escolha o destino financeiro apenas quando o DMP não tiver certeza suficiente.</em></span><span className={styles.sync}><small>Status Mercado Pago</small><strong>{wideWorkspace&&syncNotice?syncNotice:data?.pending?"Relatório em preparação":heldCount?"Conferindo períodos":setupReady?"Pronto para uso":"Aguardando ativação"}</strong><em>{data?.reports?.settlement?.status?`Dinheiro em conta: ${reportStatus(data.reports.settlement.status)}`:""}</em></span></div>
+        {heldCount>0&&<div className={styles.periodHold} data-period-hold={heldCount} role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+          </svg>
+          <div><strong>{heldCount===1?"1 movimentação em conferência":`${heldCount} movimentações em conferência`}</strong>
+            <span>Os relatórios cobrem períodos diferentes. Aguarde a atualização. Você já pode revisar os demais itens.</span>
+          </div>
+        </div>}
         <div className={styles.toolbar}><div>{([ ["ALL","Atuais"],["REVIEW",`Revisar · ${wideWorkspace?(data?pendingReview:"—"):summary.review}`],["PROCESSED",`Processadas · ${wideWorkspace&&!data?"—":summary.processed}`],["IN_DAY","Receitas do dia"],["OUT_DAY","Despesas do dia"],["IN_MONTH","Receitas do mês"],["OUT_MONTH","Despesas do mês"],["HISTORICAL",`Histórico · ${wideWorkspace&&!data?"—":summary.historical}`],["TECHNICAL",`Técnicos · ${wideWorkspace&&!data?"—":summary.technical}`] ] as [Filter,string][]).filter(([k])=>!wideWorkspace||!["IN_DAY","OUT_DAY","IN_MONTH","OUT_MONTH"].includes(k)).map(([k,l])=><button key={k} className={filter===k?styles.active:""} onClick={()=>setFilter(k)}>{l}</button>)}</div><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar movimentação..."/></div>
         <div>{visible.map(move=>{
           const choice=choiceFor(move);

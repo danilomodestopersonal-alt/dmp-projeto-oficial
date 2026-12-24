@@ -127,3 +127,20 @@
  .page .pendingMove .allocationEditor label:has(>input[type=checkbox])>span b{font-size:13px!important}
  .page .pendingMove .allocationEditor label:has(>input[type=checkbox])>span small{font-size:11px!important}
 }
+
+.periodHold {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #c5e0e0;
+  background: #eff8f7;
+  color: #154942;
+  margin: 12px 0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.periodHold svg {flex: 0 0 auto;}
+.periodHold strong, .periodHold span {display: block;}
+.periodHold span {margin-top: 2px; color: #375e5a;}

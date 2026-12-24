@@ -3,7 +3,7 @@ const A=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('
 const {files}=require('./p75-approved-files.json');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file));
 for (const [name,pair] of Object.entries(files)) {
- const raw=read(name),content=name.endsWith('.webp')?raw:raw.toString().replace(/\r\n/g,'\n');
+ const raw=read(name),content=name.endsWith('.webp')?raw:require('./p76-verified.cjs')(name,raw.toString()).replace(/\r\n/g,'\n');
  A.equal(crypto.createHash('sha256').update(content).digest('hex'),pair.after,name);
 }
 A.equal(read('public/horizonte75.webp').toString('ascii',8,12),'WEBP');

@@ -61,7 +61,8 @@ type SavedDecision={
   automatic:boolean;
   updatedAt:string;
 };
-type SavedTask={id:string;kind:ReportKind;createdAt:string};
+type RequestedReport={id:string;requestedRange?:{begin_date:string;end_date:string}};
+type SavedTask=RequestedReport&{kind:ReportKind;createdAt:string;previous?:RequestedReport};
 type ReportRequest={at:string;kind:ReportKind};
 type MpState={
   version:1;
@@ -350,11 +351,11 @@ async function resolveFileName(kind:ReportKind,report:MpReport|undefined|null){
   const file=candidates.find(item=>item.file_name)?.file_name;
   return file?String(file):null;
 }
-async function downloadCsv(kind:ReportKind,fileName:string){
+async function downloadCsv(kind:ReportKind,fileName:string,timeoutMs=20000){
   const headers=new Headers();
   headers.set("Authorization",`Bearer ${token()}`);
   headers.set("Accept","text/csv,application/octet-stream,*/*");
-  const response=await fetch(`${MP_API}${reportBase(kind)}/${encodeURIComponent(fileName)}`,{headers,cache:"no-store",signal:AbortSignal.timeout(20000)});
+  const response=await fetch(`${MP_API}${reportBase(kind)}/${encodeURIComponent(fileName)}`,{headers,cache:"no-store",signal:AbortSignal.timeout(timeoutMs)});
   if(!response.ok){
     if(response.status===404)return null;
     if(response.status===401||response.status===403)throw new MpUpstreamError(response.status,"invalid_token","O Mercado Pago recusou a credencial de produção.");
@@ -686,7 +687,7 @@ function bookedDebitKeys(state:MpState){
   }
   return keys;
 }
-function releaseMovements(rows:AnyRow[],settlementRows:AnyRow[],settlement:Movement[],state:MpState):Movement[]{
+function releaseMovements(rows:AnyRow[],settlementRows:AnyRow[],settlement:Movement[],state:MpState,origins?:Map<Movement,AnyRow>):Movement[]{
   const result:Movement[]=[];
   const priorDebits=bookedDebitKeys(state);
   const settlementSources=new Set(settlement.filter(item=>item.sourceId).map(item=>`${item.sourceId}|${item.kind}`));
@@ -765,13 +766,18 @@ function releaseMovements(rows:AnyRow[],settlementRows:AnyRow[],settlement:Movem
         canLearn:false,canAuto:false,ruleMode:undefined,ruleKey:undefined,suggestedTarget:"IGNORE",suggestedTargetName:undefined});
       return;
     }
-    result.push({...move,...(kind==="OUT"?{outgoingIdentity:reportOutgoingIdentity(row)}:{})});
+    const item={...move,...(kind==="OUT"?{outgoingIdentity:reportOutgoingIdentity(row)}:{})};
+    // Only unresolved, supplementary releases may be waiting for coverage.
+    // Never treat a real reversal or an identified incoming PIX as a rollover.
+    if((item.status==="REVIEW"||item.status==="AUTO_READY")&&!reversal&&!item.pix
+      &&!clean(row.PAYER_NAME)&&!clean(row.SENDER_NAME))origins?.set(item,row);
+    result.push(item);
   });
   return result;
 }
-function unifiedMovements(settlementRows:AnyRow[],releaseRows:AnyRow[],state:MpState){
+function unifiedMovements(settlementRows:AnyRow[],releaseRows:AnyRow[],state:MpState,origins?:Map<Movement,AnyRow>){
   const settlement=settlementMovements(settlementRows,releaseRows,state);
-  const releases=releaseMovements(releaseRows,settlementRows,settlement,state);
+  const releases=releaseMovements(releaseRows,settlementRows,settlement,state,origins);
   const unique=new Map<string,Movement>();
   for(const movement of [...settlement,...releases]){
     const previous=unique.get(movement.fingerprint);
@@ -933,6 +939,7 @@ async function migrateReserveNaming(){
 type OverviewInternal={
   response:Record<string,unknown>;
   movements:Movement[];
+  held:Set<string>;
   state:MpState;
 };
 // Compare the covered period, not the time a download was requested.
@@ -958,6 +965,87 @@ async function displayRelease(primary:Awaited<ReturnType<typeof latestCsv>>,repo
     ordered.some(r=>isPending(r)&&releaseTime(r)>covered);
   return stale?{...result,balance:{value:null,source:null}}:result;
 }
+// Compare coverage of the two CSVs actually read, not the latest task's status,
+// generation time, the balance fallback file, or the wall clock.
+type ReportCsv=Awaited<ReturnType<typeof latestCsv>>;
+function coverageStamp(value?:string){
+  if(typeof value!=="string")return 0;
+  const v=value.trim();
+  return movementInstant(/^\d{4}-\d{2}-\d{2}$/.test(v)?v+"T00:00:00-03:00":v);
+}
+function reportWindow(r?:Pick<MpReport,"begin_date"|"end_date">|null){
+  const start=coverageStamp(r?.begin_date),end=coverageStamp(r?.end_date);
+  return start&&end>start?{start,end}:null;
+}
+function fileWindow(csv:ReportCsv,list:MpReport[],saved?:SavedTask){
+  const r=csv.report;
+  if(!r||!csv.fileName)return null;
+  const listed=list.find(x=>x.file_name===csv.fileName&&!isPending(x)&&reportWindow(x));
+  if(listed)return reportWindow(listed);
+  if(isPending(r))return null;
+  const own=reportWindow(r);
+  if(own)return own;
+  // Some completed task responses omit the bounds. A range sent by us is
+  // evidence only for that exact task. Never assume all files span 35 days.
+  const match=[saved,saved?.previous].find(t=>t?.requestedRange&&[r.id,r.report_id].some(id=>id!=null&&String(id)===t.id));
+  const requested=reportWindow(match?.requestedRange);
+  if(!requested||(r.begin_date&&coverageStamp(r.begin_date)!==requested.start)
+    ||(r.end_date&&coverageStamp(r.end_date)!==requested.end))return null;
+  return requested;
+}
+async function heldReleases(moves:Movement[],origins:Map<Movement,AnyRow>,settlement:ReportCsv,release:ReportCsv,
+  settlementReports:MpReport[],releaseReports:MpReport[],tasks:MpState["tasks"]){
+  const held=new Set<string>();
+  if(!origins.size)return held;
+  const s=fileWindow(settlement,settlementReports,tasks.settlement);
+  const r=fileWindow(release,releaseReports,tasks.release);
+  if(!s||!r||r.start>=s.start||r.end>=s.end)return held;
+  const candidates=moves.flatMap(move=>{
+    const row=origins.get(move);
+    if(!row)return [];
+    // A recently released payment can have a much older approval date.
+    const date=clean(row.DATE)||clean(row.TRANSACTION_APPROVAL_DATE);
+    const at=coverageStamp(date);
+    const last=at+(/^\d{4}-\d{2}-\d{2}$/.test(date)?86400000-1:0);
+    return at>=r.start&&last<=r.end&&last<s.start?[{move,row,at}]:[];
+  });
+  if(!candidates.length)return held;
+  // One optional read of a previous settlement file can distinguish an
+  // independent release from a counterpart that has rolled off the list.
+  // That file is never imported, never counted, and never used for balance.
+  const previous=settlementReports.find(item=>{
+    if(!item.file_name||item.file_name===settlement.fileName||isPending(item)||!isProcessed(item))return false;
+    const period=reportWindow(item);
+    return period&&period.start<s.start&&candidates.every(c=>c.at>=period.start&&c.at<=period.end);
+  });
+  let refs:Set<string>|null=null;
+  if(previous?.file_name){
+    try{
+      const csv=await downloadCsv("settlement",previous.file_name,4000);
+      const prior=csv?parseCsv(csv):[];
+      const found=new Set<string>();
+      for(const row of prior){
+        const net=numberValue(row.SETTLEMENT_NET_AMOUNT)||numberValue(row.REAL_AMOUNT)||numberValue(row.TRANSACTION_AMOUNT);
+        if(!net)continue;
+        for(const id of rowReferenceKeys(row))found.add(id+"|"+(net>0?"IN":"OUT")+"|"+Math.abs(net).toFixed(2));
+      }
+      if(found.size)refs=found;
+    }catch{
+      // The evidence is optional. Keep the unverified edge on hold; do not
+      // turn failure of an old CSV into a failed sync or a financial entry.
+    }
+  }
+  for(const {move,row} of candidates){
+    if(refs&&!rowReferenceKeys(row).some(id=>refs.has(id+"|"+move.kind+"|"+move.amount.toFixed(2))))continue;
+    held.add(move.fingerprint);
+  }
+  return held;
+}
+function currentMovement(snapshot:OverviewInternal,fingerprint:string){
+  if(snapshot.held.has(fingerprint))throw new MpUpstreamError(409,"report_period_mismatch",
+    "Os relatórios ainda cobrem períodos diferentes. Aguarde a atualização antes de conciliar esta movimentação.");
+  return snapshot.movements.find(item=>item.fingerprint===fingerprint);
+}
 async function buildOverview(display=false):Promise<OverviewInternal>{
   const state=await loadState();
   const [settlementConfig,releaseConfig,settlementReports,releaseReports,finance]=await Promise.all([
@@ -972,8 +1060,13 @@ async function buildOverview(display=false):Promise<OverviewInternal>{
   const [settlementCsv,releaseCsv]=await Promise.all([
     latestCsv("settlement",settlementReports,settlementTask),latestCsv("release",releaseReports,releaseTask)
   ]);
-  const movements=unifiedMovements(settlementCsv.rows,releaseCsv.rows,state);
-  const balanceResult=display?await displayRelease(releaseCsv,releaseReports,releaseTask,movements):await availableReleaseBalance(releaseCsv,releaseReports);
+  const origins=new Map<Movement,AnyRow>();
+  const all=unifiedMovements(settlementCsv.rows,releaseCsv.rows,state,origins);
+  const [held,balanceResult]=await Promise.all([
+    heldReleases(all,origins,settlementCsv,releaseCsv,settlementReports,releaseReports,state.tasks),
+    display?displayRelease(releaseCsv,releaseReports,releaseTask,all):availableReleaseBalance(releaseCsv,releaseReports)
+  ]);
+  const movements=all.filter(item=>!held.has(item.fingerprint));
   const balance=balanceResult.balance;
   const settlementStatus=settlementTask||settlementReports[0]||null;
   const releaseStatus=releaseTask||releaseReports[0]||null;
@@ -986,6 +1079,7 @@ async function buildOverview(display=false):Promise<OverviewInternal>{
     balanceReport:balanceResult.report?summaryReport({...balanceResult.report,file_name:balanceResult.fileName||undefined}):null,
     balanceFallback:balanceResult.fallback,
     movements,classificationVersion:CLASSIFICATION_VERSION,cutoverDate:CUTOVER_DATE,
+    ...(held.size?{reconciliationHold:{count:held.size,fingerprints:[...held]}}:{}),
     counts:{
       review:operational.filter(item=>item.status==="REVIEW"||item.status==="AUTO_READY").length,
       autoReady:operational.filter(item=>item.status==="AUTO_READY").length,
@@ -996,11 +1090,11 @@ async function buildOverview(display=false):Promise<OverviewInternal>{
     },
     learnedRuleCount:Object.keys(state.rules).length,learnedRules,
     reports:{settlement:summaryReport(settlementStatus),release:summaryReport(releaseStatus)},
-    sourceCounts:{settlementRows:settlementCsv.rows.length,releaseRows:releaseCsv.rows.length,balanceReleaseRows:balanceResult.rows,unifiedMovements:movements.length},
-    firstCollectionNotice:configured.settlement&&movements.length===0,
+    sourceCounts:{settlementRows:settlementCsv.rows.length,releaseRows:releaseCsv.rows.length,balanceReleaseRows:balanceResult.rows,unifiedMovements:all.length},
+    firstCollectionNotice:configured.settlement&&all.length===0,
     financeContext:financeContext(finance),financeConnected:Boolean(finance),readOnly:false,
   };
-  return {response,movements,state};
+  return {response,movements,state,held};
 }
 
 function reportUtcDate(value:Date){
@@ -1068,6 +1162,9 @@ function recordReportRequest(state:MpState,kind:ReportKind){
 }
 async function createReport(kind:ReportKind,state:MpState,force:boolean){
   const savedTask=state.tasks[kind];
+  // When a new task is pending the consumed file can be its predecessor.
+  // Retain only the prior request's ID and range, never the CSV or its rows.
+  const previous=savedTask?.requestedRange?{id:savedTask.id,requestedRange:savedTask.requestedRange}:undefined;
   if(savedTask){
     const task=await taskReport(kind,savedTask.id);
     if(task&&isPending(task))return {created:false,pending:true,report:summaryReport(task),taskId:savedTask.id,reason:"pending"};
@@ -1076,7 +1173,7 @@ async function createReport(kind:ReportKind,state:MpState,force:boolean){
   const latest=reports[0];
   if(isPending(latest)){
     const id=latest.id??latest.report_id;
-    if(id!==undefined&&id!==null)state.tasks[kind]={id:String(id),kind,createdAt:new Date().toISOString()};
+    if(id!==undefined&&id!==null)state.tasks[kind]={id:String(id),kind,createdAt:new Date().toISOString(),previous};
     return {created:false,pending:true,report:summaryReport(latest),taskId:id??null,reason:"pending"};
   }
   const blockedUntil=quotaCooldown(state);
@@ -1115,7 +1212,7 @@ async function createReport(kind:ReportKind,state:MpState,force:boolean){
   }
   const report=(result.data&&typeof result.data==="object"?result.data:{}) as MpReport;
   const id=report.id??report.report_id;
-  if(id!==undefined&&id!==null)state.tasks[kind]={id:String(id),kind,createdAt:new Date().toISOString()};
+  if(id!==undefined&&id!==null)state.tasks[kind]={id:String(id),kind,createdAt:new Date().toISOString(),requestedRange:range,previous};
   return {created:true,pending:true,report:summaryReport(report),taskId:id??null,reason:"created"};
 }
 function financeHistory(id:string,competence:string,kind:FinanceHistoryEntry["kind"],description:string,amount:number|undefined,entityId:string,pix?:PixMetadata):FinanceHistoryEntry{
@@ -1479,7 +1576,7 @@ export async function POST(request:NextRequest){
       const input=body.input;
       if(!input||!["PREVIEW","APPLY","UNDO"].includes(input.action))throw new DsReturnError("Ação inválida.");
       const snapshot=input.action!=="UNDO"?await buildOverview():null;
-      const move=snapshot?.movements.find(m=>m.fingerprint===body.fingerprint);
+      const move=snapshot?currentMovement(snapshot,body.fingerprint):undefined;
       if(input.action!=="UNDO"&&!move)throw new DsReturnError("PIX não localizado no relatório atual. Atualize a leitura.");
       if(move?.technical)throw new DsReturnError("Este movimento é técnico e não altera o Financeiro.");
       return NextResponse.json(await dsReturnTransaction(move,input,request.headers.get("x-dmp-expected-updated-at")));
@@ -1491,7 +1588,7 @@ export async function POST(request:NextRequest){
       const expenseName=String(body?.expenseName||"").trim();
       if(!fingerprint)return NextResponse.json({ok:false,error:"Movimentação inválida."},{status:400});
       const snapshot=await buildOverview();
-      const move=snapshot.movements.find(item=>item.fingerprint===fingerprint);
+      const move=currentMovement(snapshot,fingerprint);
       if(!move)return NextResponse.json({ok:false,error:"Movimentação não encontrada no relatório atual. Atualize a leitura e tente novamente."},{status:404});
       if(move.historical||move.technical)return NextResponse.json({ok:false,error:"Esta movimentação não pode ser editada."},{status:400});
       const result=await updateProcessedExtra(move,category,expenseName);
@@ -1502,7 +1599,7 @@ export async function POST(request:NextRequest){
     if(action==="decision-expense-split"||action==="correct-expense-split"){
       const fingerprint=String(body?.fingerprint||"").trim();
       const snapshot=await buildOverview();
-      const move=snapshot.movements.find(item=>item.fingerprint===fingerprint);
+      const move=currentMovement(snapshot,fingerprint);
       if(!move)return NextResponse.json({ok:false,error:"Movimentação não encontrada. Atualize a leitura."},{status:404});
       if(move.historical||move.technical||move.kind!=="OUT")return NextResponse.json({ok:false,error:"Selecione uma saída operacional atual."},{status:400});
       const splits:ExpenseAllocationInput[]=(Array.isArray(body.splits)?body.splits:[]).map((item:any)=>({targetId:String(item?.targetId||""),amount:Number(item?.amount),treatment:item?.treatment,expectedRemaining:item?.expectedRemaining===undefined?undefined:Number(item.expectedRemaining)}));
@@ -1518,7 +1615,7 @@ export async function POST(request:NextRequest){
       const splits:PersonalSplitInput[]=rawSplits.map((item:any)=>({targetId:String(item?.targetId||"").trim(),amount:Number(item?.amount)}));
       if(!fingerprint)return NextResponse.json({ok:false,error:"Movimentação inválida."},{status:400});
       const snapshot=await buildOverview();
-      const move=snapshot.movements.find(item=>item.fingerprint===fingerprint);
+      const move=currentMovement(snapshot,fingerprint);
       if(!move)return NextResponse.json({ok:false,error:"Movimentação não encontrada no relatório atual. Atualize a leitura e tente novamente."},{status:404});
       if(move.historical)return NextResponse.json({ok:false,error:"Movimentações anteriores ao corte de 18/09/2026 ficam apenas no histórico."},{status:400});
       if(move.technical)return NextResponse.json({ok:false,error:"Este movimento é técnico e não precisa ser lançado no Financeiro."},{status:400});
@@ -1539,7 +1636,7 @@ export async function POST(request:NextRequest){
       const ruleChoice=String(body?.ruleChoice||"ONCE").toUpperCase() as RuleChoice;
       if(!fingerprint||!["EXTRA","PERSONAL","DS","OTHER_RECEIPT","EXPENSE","TRANSFER","IGNORE"].includes(target)||!["ONCE","SUGGEST","AUTO"].includes(ruleChoice))return NextResponse.json({ok:false,error:"Decisão inválida."},{status:400});
       const snapshot=await buildOverview();
-      const move=snapshot.movements.find(item=>item.fingerprint===fingerprint);
+      const move=currentMovement(snapshot,fingerprint);
       if(!move)return NextResponse.json({ok:false,error:"Movimentação não encontrada no relatório atual. Atualize a leitura e tente novamente."},{status:404});
       if(move.historical)return NextResponse.json({ok:false,error:"Movimentações anteriores ao corte de 18/09/2026 ficam apenas no histórico."},{status:400});
       if(move.technical)return NextResponse.json({ok:false,error:"Este movimento é técnico e não precisa ser lançado no Financeiro."},{status:400});

@@ -44,6 +44,7 @@ import {ageBand, directoryCounts, filterDirectory, initials, isDirectoryFilter, 
 import AgendaAppointmentCard from "./calendar/AgendaAppointmentCard";
 import {FixedAppointmentsManager,FixedAppointmentRow,useFixedAppointments} from "./appointments/FixedAppointments";
 import notebook from "./students/StudentNotebook.module.css";
+import NotebookHeader76 from "./students/NotebookHeader76";
 import PageHeader,{BackButton} from "./navigation/PageNavigation";
 import {studentStartDateDisplay} from "@/lib/students/start-date-display";
 import agendaRail from "./home/DesktopAgendaRail.module.css";
@@ -2040,57 +2041,27 @@ fetch("/api/google/status")
     const primaryWorkout = workoutEntries[0]?.workout;
     const workoutSlots = workoutEntries.map(entry => entry.slot).join(" · ");
 
+    const backFromNotebook = origin52.current ? () => setView(origin52.current?.page || "students") : goStudents;
     return (
       <ModuleSurface choices={moduleAppearance} module={moduleFor(view,tab)}>
       <main className="app-page" data-m53={!wideWorkspace?"notebook":undefined} data-desk={wideWorkspace?"notebook":undefined}>
         {wideWorkspace?<Sidebar refined modern current="students" onNavigate={navigateMain} logout={logout} students={students} onStudent={openStudent} onKidsStudent={openKidsStudent} onMobileQuick={()=>setShowMobileActions(true)} onMobileVoice={()=>navigateMain("finance")}/>:null}
-        <Header title="Caderno do aluno" back={origin52.current?()=>setView(origin52.current?.page||"students"):goStudents} />
+        {!wideWorkspace && <Header title="Caderno do aluno" back={backFromNotebook} />}
         <section className={`content student-profile-page ${notebook.notebook}`}>
-          <section className="student-profile-command">
-            <div className="student-profile-command-main">
-              <StudentProfileIdentity
-                reports={wideWorkspace?<><button className="secondary" onClick={()=>void printPersonalStudentReport(selectedStudent)}>Relatório do aluno</button><button className="secondary" onClick={()=>void shareStudentSummary(selectedStudent,students)}>WhatsApp resumo</button></>:null}
-                student={selectedStudent}
-                onEdit={() => setShowEditStudentForm(true)}
-                onRegisterWorkout={() => {setSessionToReuse(null);sessionReturnView.current="student";setView("free-session");}}
-                onRegisterAttendance={() => {sessionReturnView.current="student";setView("attendance-session");}}
-              />
-
-              <nav className="student-profile-primary-tabs" aria-label="Áreas do aluno">
-                {(["summary","timeline","workouts","history","assessments","finance","files"] as StudentTab[]).map(item => (
-                  <button
-                    key={item}
-                    className={tab === item ? "active" : ""}
-                    aria-current={tab === item ? "page" : undefined}
-                    onClick={() => setTab(item)}
-                  >
-                    <span className="student-profile-tab-icon">
-                      {item==="summary"?"📊":
-                       item==="timeline"?"🧭":
-                       item==="workouts"?"🏋️":
-                       item==="history"?"🕘":
-                       item==="assessments"?"📏":
-                       item==="finance"?"💰":"📁"}
-                    </span>
-
-                    <span className="student-profile-tab-text">
-                      <strong>{wideWorkspace&&item==="summary"?"Visão geral":tabLabel(item)}</strong>
-                      <small>
-                        {item==="summary"?"Visão geral":
-                         item==="timeline"?"História completa":
-                         item==="workouts"?"Fichas e montagem":
-                         item==="history"?"Sessões realizadas":
-                         item==="assessments"?"Evolução física":
-                         item==="finance"?"Mensalidade e histórico":
-                         "Documentos"}
-                      </small>
-                    </span>
-                  </button>
-                ))}
-              </nav>
-            </div>
-
-          </section>
+          <StudentProfileIdentity
+            key={selectedStudent.id}
+            student={selectedStudent}
+            tab={tab}
+            setTab={setTab}
+            onBack={wideWorkspace ? backFromNotebook : undefined}
+            onEdit={() => setShowEditStudentForm(true)}
+            onRegisterWorkout={() => {setSessionToReuse(null);sessionReturnView.current="student";setView("free-session");}}
+            onRegisterAttendance={() => {sessionReturnView.current="student";setView("attendance-session");}}
+            reports={<>
+              <button type="button" className="secondary" onClick={()=>void printPersonalStudentReport(selectedStudent)}>Relatório do aluno</button>
+              <button type="button" className="secondary" onClick={()=>void shareStudentSummary(selectedStudent,students)}>WhatsApp resumo</button>
+            </>}
+          />
 
           {tab === "summary" ? <Consultation student={selectedStudent} events={calendarEvents.filter(event=>getCalendarEventStudents(event,students).some(item=>item.id===selectedStudent.id))} onOpenSession={session=>{setHistoricalSessionPreview({...session,completedExercises:session.completedExercises.map(exercise=>({...exercise}))});setView("historical-workout");}} onOpen={setTab} onAgenda={date=>{setCalendarAnchor(date);setView("agenda");}}/> : null}
           {tab === "summary" ? <StudentDashboardComplete student={selectedStudent} allStudents={students} onOpen={setTab} onReport={()=>void printPersonalStudentReport(selectedStudent)} onStudentUpdate={updateStudentRecord} /> : null}
@@ -3493,58 +3464,37 @@ function MobileQuickActions({onClose,onNavigate}:{onClose:()=>void;onNavigate:(t
 function kidsCategoryName(category:KidsCategory){return category==="RED"?"Bola vermelha":category==="ORANGE"?"Bola laranja":category==="GREEN"?"Bola verde":"Bola amarela";}
 function Header({title,back,titleClassName}:{title:string;back?:()=>void;titleClassName?:string}) { return <PageHeader title={title} back={back} titleClassName={titleClassName}/>; }
 
-function looksLikeTrainingSchedule(value?:string){
-  const text=(value||"").trim().toLowerCase();
-  if(!text)return false;
-  return /\b(seg|segunda|ter|terça|terca|qua|quarta|qui|quinta|sex|sexta|sáb|sab|sábado|sabado|dom|domingo)\b/.test(text)||/\b\d{1,2}(?::\d{2})?\s*h(?:\d{2})?\b/.test(text);
-}
-function inferredWeeklyFrequency(value?:string){
-  const text=(value||"").toLowerCase();
-  const groups=[/\b(seg|segunda)\b/,/\b(ter|terça|terca)\b/,/\b(qua|quarta)\b/,/\b(qui|quinta)\b/,/\b(sex|sexta)\b/,/\b(sáb|sab|sábado|sabado)\b/,/\b(dom|domingo)\b/];
-  const count=groups.filter(regex=>regex.test(text)).length;
-  return count?`${count}x por semana`:"Não informada";
-}
-function studentFrequencyDisplay(student:Student){
-  if(student.trainingSchedule)return student.weeklyFrequency||"Não informada";
-  return looksLikeTrainingSchedule(student.weeklyFrequency)?inferredWeeklyFrequency(student.weeklyFrequency):student.weeklyFrequency||"Não informada";
-}
-function studentScheduleDisplay(student:Student){
-  return student.trainingSchedule||(looksLikeTrainingSchedule(student.weeklyFrequency)?student.weeklyFrequency:"")||"Não informado";
-}
-
-function StudentProfileIdentity({student,onEdit,onRegisterWorkout,onRegisterAttendance,reports}:{reports?:React.ReactNode;student:Student;onEdit:()=>void;onRegisterWorkout:()=>void;onRegisterAttendance:()=>void}) {
-  const age=calculateAge(student.birthDate);
-  const startDate=studentStartDateDisplay(student.startDate);
-  const months=startDate?monthsSince(student.startDate):null;
-  const wa=whatsappLink(student.phone);
-  return <div className="student-profile-command-head">
-    <div className="student-profile-command-identity">
-      <span className={`status-pill ${student.status === "ARCHIVED" ? "archived" : ""}`}>
-        {pauseLabel(student) || (student.status === "ACTIVE" ? "Ativo" : "Inativo")}
-      </span>
-      <div className="student-profile-identity-content">
-        <span className="student-profile-command-kicker">CADERNO DO ALUNO</span>
-        <h1>{student.name}</h1>
-        <div className="student-profile-identity-meta">
-          <span><small>Idade</small><strong>{age!==null?`${age} anos`:"Não informada"}</strong></span>
-          <span><small>Aluno há</small><strong>{months===null?"Não informado":formatMonths(months)}</strong><span className={notebook.startDate}>{startDate?`Desde: ${startDate}`:"Data de início não cadastrada"}</span></span>
-          <span><small>Frequência</small><strong>{studentFrequencyDisplay(student)}</strong></span>
-          <span className="student-profile-schedule-meta"><small>Dias e horários</small><strong>{studentScheduleDisplay(student)}</strong></span>
-        </div>
-      </div>
-    </div>
-    <div className="student-profile-command-contact">
-      {wa?<a className="primary button-link student-profile-whatsapp-main" href={wa} target="_blank" rel="noreferrer">🟢 WhatsApp</a>:null}
-      <button className="secondary" onClick={onRegisterWorkout}>Registrar treino</button>
-      <button className="secondary" onClick={onRegisterAttendance}>Registrar presença</button>
-      <button className="secondary" onClick={onEdit}>Editar cadastro</button>
-      {reports?<CompactActions label="Relatórios">{reports}
+function StudentProfileIdentity({student, tab, setTab, reports, ...actions}:{
+  student: Student;
+  tab: StudentTab;
+  setTab: (value:StudentTab) => void;
+  onBack?: () => void;
+  onEdit: () => void;
+  onRegisterWorkout: () => void;
+  onRegisterAttendance: () => void;
+  reports: React.ReactNode;
+}) {
+  const startDate = studentStartDateDisplay(student.startDate);
+  const months = startDate ? monthsSince(student.startDate) : null;
+  const pause = pauseLabel(student);
+  return <NotebookHeader76 {...actions}
+    name={student.name}
+    active={!pause && student.status === "ACTIVE"}
+    status={pause || (student.status === "ACTIVE" ? "Ativo" : "Inativo")}
+    age={calculateAge(student.birthDate)}
+    date={startDate || ""}
+    duration={months === null ? "" : formatMonths(months)}
+    schedule={student.trainingSchedule}
+    frequency={student.weeklyFrequency}
+    whatsapp={whatsappLink(student.phone)}
+    area={tab}
+    onArea={setTab}
+    reports={<>
+      {reports}
       <EvolutionReport key={student.id} students={[student]} initialStudent={student.id}/>
-      <AnnualReview key={"annual-" + student.id} student={student}/></CompactActions>:<>
-      <EvolutionReport key={student.id} students={[student]} initialStudent={student.id}/>
-      <AnnualReview key={"annual-" + student.id} student={student}/></>}
-    </div>
-  </div>;
+      <AnnualReview key={"annual-" + student.id} student={student}/>
+    </>}
+  />;
 }
 
 function normalizeStudentFinanceName(value:string){
@@ -6624,7 +6574,6 @@ function performanceActivityEmoji(activity:any){
 
 function formatMonths(months:number){const years=Math.floor(months/12);const rest=months%12;return [years?`${years} ano${years>1?"s":""}`:"",rest?`${rest} ${rest===1?"mês":"meses"}`:""].filter(Boolean).join(" e ")||"menos de 1 mês";}
 function displayNumber(value:number|null|undefined,suffix:string){return value===null||value===undefined?"—":`${Number(value).toLocaleString("pt-BR",{maximumFractionDigits:1})} ${suffix}`;}
-function tabLabel(tab:StudentTab){return({summary:"Dashboard",timeline:"Linha do tempo",workouts:"Treinos",history:"Histórico",assessments:"Avaliações",finance:"Financeiro",files:"Arquivos"})[tab];}
 
 // DMP_HOME_COMPACT_SCROLL_20260917
 

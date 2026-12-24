@@ -1,0 +1,142 @@
+"use client";
+
+import {useEffect, useRef, type ReactNode} from "react";
+import {schedule76, weekdays76} from "./schedule76";
+import styles from "./NotebookHeader76.module.css";
+
+const titles = {
+  summary: "Visão geral",
+  timeline: "Linha do tempo",
+  workouts: "Treinos",
+  history: "Histórico",
+  assessments: "Avaliações",
+  finance: "Financeiro",
+  files: "Arquivos"
+};
+type Area = keyof typeof titles;
+
+const icons = {
+  back: <path d="M21 12H3m8-8-8 8 8 8"/>,
+  presence: <><circle cx="12" cy="12" r="9.4"/><path d="m7.7 12 3 3 5.7-6"/></>,
+  plus: <path d="M12 4v16M4 12h16"/>,
+  more: <path strokeWidth="4" d="M4 12h.01M12 12h.01M20 12h.01"/>,
+  whatsapp: <>
+    <path d="M3.8 16.3A9.5 9.5 0 1 1 7.6 20L2 21.8Z"/>
+    <path fill="currentColor" stroke="none" d="M8 6.7c.5-.1 1.1 0 1.3.5l1 2.3c.2.5-.7 1.3-1 1.8a8 8 0 0 0 3.9 3.4l1.3-1.6c.3-.2 2.7.9 3 1.3.3.4-.1 1.8-.9 2.4-1.6 1.1-5.2-.1-7.8-2.8C6.7 11.8 5.3 8.1 8 6.7Z"/>
+  </>,
+  summary: <><rect x="3" y="3" width="7" height="7" rx="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.7"/></>,
+  timeline: <><circle cx="5" cy="5" r="2.3"/><circle cx="19" cy="19" r="2.3"/><path d="M7.5 5H17a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h9.5"/></>,
+  workouts: <g transform="rotate(-40 12 12)"><rect x="4" y="5" width="4" height="14" rx="1.3"/><rect x="16" y="5" width="4" height="14" rx="1.3"/><path d="M8 12h8M1 9v6m22-6v6"/></g>,
+  history: <path d="M3 4v6h6M3 10a9.2 9.2 0 1 1 .6 6M12 7v5l3.5 2.3"/>,
+  assessments: <path d="M3 3v16a2 2 0 0 0 2 2h16M6 14l4-5 4 3 7-9m-6 1 6-1v6"/>,
+  finance: <path d="M17 7V2L5 4a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v1M3 6v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1m1-6h-4a3 3 0 0 0 0 6h4Z"/>,
+  files: <path d="M2 9V5a2 2 0 0 1 2-2h5l3 4h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9Zm0 1h20"/>
+};
+function Icon({name}: {name: keyof typeof icons}) {
+  return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{icons[name]}</svg>;
+}
+
+function OtherActions({children}: {children: ReactNode}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const el = ref.current;
+      if (el?.open && event.target instanceof Node && !el.contains(event.target)) el.open = false;
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
+  return <details ref={ref} className={styles.more} onKeyDown={event => {
+    if (event.key === "Escape" && event.currentTarget.open) {
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector("summary")?.focus();
+    }
+  }}>
+    <summary className={styles.control} aria-label="Mais ações do aluno" title="Mais ações do aluno"><Icon name="more"/></summary>
+    <div className={styles.menu} onClick={event => {
+      if (ref.current && event.target instanceof Element && event.target.closest("button")) ref.current.open = false;
+    }}>{children}</div>
+  </details>;
+}
+
+type Props = {
+  name: string;
+  status: string;
+  active: boolean;
+  age: number | null;
+  date: string;
+  duration: string;
+  schedule?: string;
+  frequency?: string;
+  whatsapp: string | null;
+  area: Area;
+  onArea: (area: Area) => void;
+  onBack?: () => void;
+  onRegisterAttendance: () => void;
+  onRegisterWorkout: () => void;
+  onEdit: () => void;
+  reports: ReactNode;
+};
+
+export default function NotebookHeader76(props: Props) {
+  const {time, frequency, details, days, raw} = schedule76(props.schedule, props.frequency);
+  const age = props.age !== null && Number.isFinite(props.age) && props.age >= 0
+    ? props.age + (props.age === 1 ? " ano" : " anos") : "Idade não informada";
+  return <section id={styles.frame} className="student-profile-command" data-notebook-head="" aria-label="Caderno do aluno">
+    <div className={styles.row}>
+      <div className={styles.identity}>
+        {props.onBack && <button className={styles.back} type="button" onClick={props.onBack} title="Voltar">
+          <Icon name="back"/><span className={styles.sr}>Voltar</span>
+        </button>}
+        <div>
+          <div className={styles.name}>
+            <h1>{props.name}</h1>
+            <span className={styles.status} data-active={props.active}>{props.status}</span>
+          </div>
+          <div className={styles.meta}>
+            <span>{age}</span>
+            <span>{props.date ? "Desde " + props.date + (props.duration ? " (" + props.duration + ")" : "") : "Data de início não cadastrada"}</span>
+          </div>
+        </div>
+      </div>
+      <div className={styles.agenda} data-expanded={!!details || !time || frequency.length > 15} title={raw || undefined}>
+        <div className={styles.when}>
+          {time && <strong>{time}</strong>}
+          {details && <span className={styles.detail}>{details}</span>}
+          {!raw && <span>Horário não informado</span>}
+          {frequency && <span>{frequency}</span>}
+        </div>
+        <div className={styles.week} role="group" aria-label="Dias de treino">
+          {weekdays76.map(day => <span key={day} data-notebook-day={day} data-active={days.includes(day)}>
+            {day}{days.includes(day) && <span className={styles.sr}> com treino</span>}
+          </span>)}
+        </div>
+      </div>
+      <div id={styles.actions} className="student-profile-command-contact">
+        {props.whatsapp && <a className={`${styles.control} ${styles.chat}`} href={props.whatsapp}
+          target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><Icon name="whatsapp"/></a>}
+        <button type="button" className={styles.attendance} onClick={props.onRegisterAttendance} aria-label="Registrar presença">
+          <Icon name="presence"/>Presença
+        </button>
+        <button type="button" className={styles.register} onClick={props.onRegisterWorkout}>
+          <Icon name="plus"/>Registrar treino
+        </button>
+        <OtherActions>
+          <button type="button" onClick={props.onEdit}>Editar cadastro</button>
+          {props.reports}
+        </OtherActions>
+      </div>
+    </div>
+    <nav id={styles.tabs} className="student-profile-primary-tabs" aria-label="Áreas do aluno">
+      {(Object.keys(titles) as Area[]).map(item => <button key={item} type="button"
+        className={props.area === item ? "active" : ""}
+        aria-current={props.area === item ? "page" : undefined} onClick={() => props.onArea(item)}>
+        <Icon name={item}/><strong>{titles[item]}</strong>
+      </button>)}
+    </nav>
+  </section>;
+}
