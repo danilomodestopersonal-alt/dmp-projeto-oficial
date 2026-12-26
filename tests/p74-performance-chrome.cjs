@@ -41,8 +41,15 @@ async function check({resize,start,visible,click,wait,runJS,inspect,shot}){
     const tabs='[data-perf74] nav button';
     await click(tabs,1);await fit('activities');
     await click('[data-performance74] button[aria-pressed]',1);
-    await visible('#detail74');A.match(await runJS('document.querySelector("#detail74").innerText'),/Editar[\s\S]*Excluir/);
+    await visible('#detail74');
+    A.equal(await runJS('!!document.querySelector("#detail74 [data-remove77]")'),false);
+    await click('#detail74 [data-more77]');
+    await visible('#detail74 [data-remove77]');
+    A.match(await runJS('document.querySelector("#detail74").innerText'),/Editar/);
+    A.match(await runJS('document.querySelector("#detail74 [data-remove77]").innerText'),/Excluir/);
+    await click('#detail74 [data-more77]');
     await click(tabs,2);await fit('assessments');
+    if(width<940)await click('button[data-history77]');
     await click('#performance-assessment-a74 summary');
     await visible('#performance-assessment-a74[open] button');
     await click(tabs,3);await fit('records');

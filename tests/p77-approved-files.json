@@ -1,0 +1,50 @@
+{
+  "base": "a05f1ee69fce18425ee2d9df3e6330d7a731d0a0",
+  "baseTree": "26c77313d135b1d37e8e36f3fce6b6e74b45d347",
+  "files": {
+    "components/performance/Activities77.module.css": {
+      "before": null,
+      "after": "7d55798020e5810a9b0c604069678a766f7a6012bc8e8718aaf71cdc669509da"
+    },
+    "components/performance/Activities77.tsx": {
+      "before": null,
+      "after": "6522e10b69ef755630124ad0cbbc61276828cc45dceaee3bc8db6e6022880a21"
+    },
+    "components/performance/Assessments77.module.css": {
+      "before": null,
+      "after": "5fb4054341b6cb75f3771058c1e0950dd008fe9706136ad2638e1724cbced32e"
+    },
+    "components/performance/Assessments77.tsx": {
+      "before": null,
+      "after": "ed49f74694a624e48966802ef348aadef231ac093e08380ae6685d2fca7f0847"
+    },
+    "components/performance/Compare77.module.css": {
+      "before": null,
+      "after": "39414056b8429cce6e00df54917b2349c42483560086e1ffc5a2be609f7dae56"
+    },
+    "components/performance/InsightIcon77.tsx": {
+      "before": null,
+      "after": "b72202cc4b640f4cc063c9a4c8c2c3ae5e1e8ec8a31c5da9f2a6cdcddf9ac421"
+    },
+    "components/performance/PerformancePage.tsx": {
+      "before": "1eec3f1456ef6901fc53d9dc5de177682d2c3a4dacf311ba71e79d98ce8ef944",
+      "after": "d471a9da383def3842571c23aa2e3f4d0ecdfb2decf2e46e59b69c0c844e404b"
+    },
+    "components/performance/PerformanceSummaryInsights.tsx": {
+      "before": "52e07b3c57e07e31bcc0a5c2d49be851b52cd528f2e66544fc79367632facc12",
+      "after": "91a4da0d7e556031e86aceeb94ac6468c792c9d744361a81775b84fc83ead289"
+    },
+    "components/performance/Records77.module.css": {
+      "before": null,
+      "after": "a29a6e971271883ba6918ab10dd237b64074267d243d31455b24baff7bc52015"
+    },
+    "components/performance/Records77.tsx": {
+      "before": null,
+      "after": "9a5a8877c442cd33a31f9a7f95e962bb578ba62f66035c8dd60b0d8372428042"
+    },
+    "components/performance/marks77.ts": {
+      "before": null,
+      "after": "e985bc8d094fde3274ceb3364f6ddc4d3450fb53001fe6d05c4d340fad1d6090"
+    }
+  }
+}

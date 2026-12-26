@@ -1,5 +1,7 @@
+import Records77 from "./Records77";
 import {activityStreak} from "@/lib/performance-insights";
 import ui from "./Workspace74.module.css";
+import {Activities77, Bike77, ActivityDate77} from "./Activities77";
 import {DayRing74, Sign74} from "./Rings74";
 import {SportIcon71} from "./Monthly71";
 import {Velocity57} from "../Velocity57";
@@ -25,7 +27,7 @@ import type {
 import styles from "./PerformancePage.module.css";
 import PerformanceSummaryInsights,{PerformanceStreak} from "./PerformanceSummaryInsights";
 import PerformanceEvolution from "./PerformanceEvolution";
-import AssessmentInsights from "@/components/assessments/AssessmentInsights";
+import Assessments77 from "./Assessments77";
 import StravaBikes from "./StravaBikes";
 import StravaSyncCard from "./StravaSyncCard";
 
@@ -393,6 +395,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
   const [error, setError] = useState("");
   const [consultSport,setConsultSport]=useState<SummarySport|null>(null);
   const [selectedId,setSelectedId]=useState<string|null>(null);
+  const [activitySearch77,setActivitySearch77]=useState("");
   const [recordSport,setRecordSport]=useState<SummarySport|"ALL">("ALL");
   const [consultMonth,setConsultMonth]=useState<string|null>(null);
   const [tab, setTab] = useState<Tab>("summary");
@@ -602,16 +605,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
   const recordRows=useMemo(()=>recordSport==="ALL"?data.activities:
     data.activities.filter(a=>summarySport(a,data.gears)===recordSport),[recordSport,data.activities,data.gears]);
-  const derivedRecords = useMemo(() => {
-    const withDistance = recordRows.filter(a => (a.distanceKm || 0) > 0).sort((a, b) => (b.distanceKm || 0) - (a.distanceKm || 0));
-    const withDuration = recordRows.filter(a => (a.durationMinutes || 0) > 0).sort((a, b) => (b.durationMinutes || 0) - (a.durationMinutes || 0));
-    const withElevation = recordRows.filter(a => (a.elevationMeters || 0) > 0).sort((a, b) => (b.elevationMeters || 0) - (a.elevationMeters || 0));
-    return {
-      distance: withDistance[0],
-      duration: withDuration[0],
-      elevation: withElevation[0],
-    };
-  }, [recordRows]);
+
 
   const filteredActivities = useMemo(() => {
     return [...data.activities]
@@ -961,7 +955,6 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
   const unavailable=wideSummary&&Boolean(error)&&!data.activities.length;
   const monthView=wideSummary&&!unavailable?monthlyCards(monthActivities,data.gears):null;
-  const focused=filteredActivities.find(a=>a.id===selectedId)??filteredActivities[0];
   const theDay=localToday();
   const streak=useMemo(()=>wideSummary?activityStreak(summaryRows,theDay).current:0,[summaryRows,theDay,wideSummary]);
   const activeDays=new Set(calendarActivities.map(a=>a.date)).size;
@@ -1118,147 +1111,52 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
           </div>
         ) : null}
 
-        {tab==="activities"?<>
-          <div className={ui.tools}>
-            <h2>Atividades <small>· {filteredActivities.length}</small></h2>
-            <div className={ui.filters}>
+        {tab==="activities"&&<Activities77
+          rows={filteredActivities} selected={selectedId} onSelect={setSelectedId}
+          gears={data.gears} label={sessionLabel} search={activitySearch77} onSearch={setActivitySearch77}
+          onEdit={openEditActivity} onOpen={setDetailActivity} onDelete={id=>void deleteActivity(id)}
+          empty={<Empty text="Nenhuma atividade encontrada com estes filtros." action="Registrar atividade" onClick={openNewActivity}/>}
+          filters={<>
               <select aria-label="Modalidade" value={filterType} onChange={e => { const next=e.target.value as typeof filterType; setFilterType(next); if(next!=="CYCLING") setFilterCyclingKind("ALL"); }}>
                 <option value="ALL">Todas as modalidades</option>
                 {Object.entries(ACTIVITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
               {filterType === "CYCLING" ? <select aria-label="Tipo de ciclismo" value={filterCyclingKind} onChange={e => setFilterCyclingKind(e.target.value as typeof filterCyclingKind)}><option value="ALL">Todos os tipos de ciclismo</option>{CYCLING_KIND_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : null}
-              <input aria-label="Ano" type="number" value={filterYear} onChange={e => setFilterYear(e.target.value)} placeholder="Ano" />
-            </div>
-          </div>
-          <div className={ui.split}>
-            <section className={ui.panel}>
-              <div className={ui.columns}><span>Data</span><span>Atividade</span><span>Duração</span><span>Distância</span></div>
-              {filteredActivities.map(activity=>
-                <button type="button" key={activity.id} className={ui.line} aria-pressed={activity.id===focused?.id}
-                  onClick={()=>{
-                    setSelectedId(activity.id);
-                    if(window.matchMedia("(max-width: 960px)").matches)
-                      document.getElementById("detail74")?.scrollIntoView({block:"start"});
-                  }}>
-                  <b>{filterYear?shortPerformanceDate(activity.date):fmtDate(activity.date)}</b>
-                  <span className={ui.named}><Sign74 type={summarySport(activity,data.gears)}/>
-                    <span><b>{activity.title}</b><small>{sessionLabel(activity)}{activity.source==="STRAVA"?" · Strava":""}</small></span></span>
-                  <span>{activity.durationMinutes?fmtHours(activity.durationMinutes):"—"}</span>
-                  <span>{metric(activity.distanceKm,"km",2)}</span>
-                  <span aria-hidden="true">›</span>
-                </button>)}
-              {!filteredActivities.length&&<Empty text="Nenhuma atividade encontrada com estes filtros." action="Registrar atividade" onClick={openNewActivity}/>}
-            </section>
-            {focused&&<aside className={`${ui.panel} ${ui.preview}`} id="detail74">
-              <div className={ui.named}><Sign74 type={summarySport(focused,data.gears)}/>
-                <div><h2>{focused.title}</h2><small>{sessionLabel(focused)} · {fmtDate(focused.date)}</small></div>
-              </div>
-              <dl>
-                {focused.distanceKm!=null&&<div><dt>Distância</dt><dd>{metric(focused.distanceKm,"km",2)}</dd></div>}
-                <div><dt>Em movimento</dt><dd>{focused.durationMinutes?fmtHours(focused.durationMinutes):"—"}</dd></div>
-                {focused.averageSpeedKmh!=null&&<div><dt>Velocidade média</dt><dd>{metric(focused.averageSpeedKmh,"km/h")}</dd></div>}
-                {focused.elevationMeters!=null&&<div><dt>Elevação</dt><dd>{metric(focused.elevationMeters,"m",0)}</dd></div>}
-                {!!focused.strengthExercises?.length&&<div><dt>Exercícios</dt><dd>{focused.strengthExercises.length}</dd></div>}
-                {focused.calories!=null&&<div><dt>Energia</dt><dd>{metric(focused.calories,"kcal",0)}</dd></div>}
-              </dl>
-              <div className={ui.actions}>
-                <button type="button" className="secondary" onClick={()=>openEditActivity(focused)}>Editar</button>
-                <button type="button" className={styles.dangerButton} onClick={()=>void deleteActivity(focused.id)}>Excluir</button>
-                <button type="button" className="text-button" onClick={()=>setDetailActivity(focused)}>Ver detalhes →</button>
-              </div>
-            </aside>}
-          </div>
-        </>:null}
+              <select aria-label="Ano" value={filterYear} onChange={e=>setFilterYear(e.target.value)}>
+                <option value="">Todos os anos</option>
+                {Array.from(new Set([String(currentYear),...data.activities.map(a=>a.date.slice(0,4))])).sort().reverse()
+                  .map(yr=><option key={yr} value={yr}>{yr}</option>)}
+              </select>
+            </>}
+        />}
 
         {tab==="assessments"?<>
           <div className={ui.tools}>
             <h2>Avaliações físicas</h2>
             <button className="primary" onClick={openNewAssessment}>+ Nova avaliação</button>
           </div>
-          {latestAssessment&&<div className={ui.vitals} aria-label={`Última avaliação em ${fmtDate(latestAssessment.date)}`}>
-            <Measure label="Peso" value={latestAssessment.weightKg} unit="kg"/>
-            <Measure label="Gordura" value={latestAssessment.bodyFatPercent} unit="%"/>
-            <Measure label="Massa muscular" value={latestAssessment.muscleMassKg} unit="kg"/>
-            <Measure label="Cintura" value={latestAssessment.waistCm} unit="cm"/>
-          </div>}
-          <div className={ui.split}>
-            <div className={ui.evolution}>
-            <AssessmentInsights assessments={data.assessments.map(item=>({...item,weight:item.weightKg,muscleMass:item.muscleMassKg,measurements:{},notes:item.notes||"",photos:[]}))} preferenceKey="performance-owner" onOpenRecord={id=>{
-              const record=document.getElementById(`performance-assessment-${id}`);
-              if(record instanceof HTMLDetailsElement)record.open=true;
-              record?.scrollIntoView({behavior:"smooth",block:"center"});
-            }}/>
-            </div>
-            <section className={ui.panel}>
-              <h3>Histórico de avaliações</h3>
-              <div className={ui.history}><span>Data</span><span>Peso</span><span>Gordura</span></div>
-              {[...data.assessments].sort((a,b)=>b.date.localeCompare(a.date)).map(item=>
-                <details id={`performance-assessment-${item.id}`} key={item.id} className={ui.exam}>
-                  <summary><b>{fmtDate(item.date)}</b><span>{metric(item.weightKg,"kg")}</span><span>{metric(item.bodyFatPercent,"%")}</span></summary>
-                  <p>Massa muscular · {metric(item.muscleMassKg,"kg")}</p>
-                  <p>Cintura · {metric(item.waistCm,"cm")}</p>
-                  {item.notes&&<p>{item.notes}</p>}
-                  <div className={ui.actions}>
-                    <button className="secondary" onClick={()=>openEditAssessment(item)}>Editar</button>
-                    <button className={styles.dangerButton} onClick={()=>void deleteAssessment(item.id)}>Excluir</button>
-                  </div>
-                </details>)}
-              {!latestAssessment&&<Empty text="Nenhuma avaliação registrada ainda." action="Registrar avaliação" onClick={openNewAssessment}/>}
-            </section>
-          </div>
+          <Assessments77 assessments={data.assessments} onEdit={openEditAssessment}
+            onDelete={id=>void deleteAssessment(id)} onCreate={openNewAssessment}/>
         </>:null}
 
-        {tab==="records"?<>
-          <div className={ui.tools}>
-            <h2>Recordes pessoais</h2>
-            <select aria-label="Modalidade dos recordes" value={recordSport} onChange={e=>setRecordSport(e.target.value as typeof recordSport)}>
-              <option value="ALL">Todas as modalidades</option>
-              {(Object.keys(sportLabels) as SummarySport[]).map(type=><option key={type} value={type}>{sportLabels[type]}</option>)}
-            </select>
-          </div>
-          <div className={ui.split}>
-            <section className={ui.panel}>
-              <h3>Melhores marcas</h3>
-              {(["distance","duration","elevation"] as const).map(key=>{
-                const activity=derivedRecords[key];
-                const label={distance:"Maior distância",duration:"Maior duração",elevation:"Maior altimetria"}[key];
-                return <button type="button" key={key} className={ui.best} disabled={!activity} onClick={()=>setDetailActivity(activity)}>
-                  {activity&&<Sign74 type={summarySport(activity,data.gears)}/>}
-                  <span><b>{label}</b><small>{activity?fmtDate(activity.date):"Sem registro"}</small></span>
-                  {activity&&<strong>{key==="duration"?fmtHours(activity.durationMinutes||0):key==="distance"?metric(activity.distanceKm,"km"):metric(activity.elevationMeters,"m",0)}</strong>}
-                  {activity&&"›"}
-                </button>;
-              })}
-            </section>
-            <PerformanceStreak activities={recordRows} today={theDay} onOpen={setDetailActivity}/>
-          </div>
-          <section className={ui.panel}>
-            <h3>Por modalidade</h3>
-            <div className={ui.bestSports}>
-              {Array.from(new Set(recordRows.map(a=>summarySport(a,data.gears)))).map(type=>{
-                const items=recordRows.filter(a=>summarySport(a,data.gears)===type);
-                const distance=type==="CYCLING"||type==="RUNNING";
-                const field=distance?"distanceKm":"durationMinutes";
-                const best=items.sort((a,b)=>(b[field]||0)-(a[field]||0))[0];
-                return <button key={type} className={ui.best} type="button" onClick={()=>setDetailActivity(best)}>
-                  <Sign74 type={type}/>
-                  <span><b>{sportLabels[type]}</b><small>{best[field]?distance?"Maior distância · "+metric(best.distanceKm,"km"):
-                    "Maior duração · "+fmtHours(best.durationMinutes||0):"Sem medida registrada"}</small></span>›
-                </button>;
-              })}
-              {!recordRows.length&&<p>Sem atividades registradas para esta seleção.</p>}
-            </div>
-          </section>
-        </>:null}
+        {tab==="records"?<Records77 key={recordSport} rows={recordRows} gears={data.gears} today={theDay}
+          filter={recordSport} labels={sportLabels} onFilter={setRecordSport} onOpen={setDetailActivity}
+          onEdit={openEditActivity}>
+          <PerformanceStreak activities={recordRows} today={theDay} onOpen={setDetailActivity}/>
+        </Records77>:null}
       </section>
 
-      {detailActivity ? (
+      {detailActivity?.type==="CYCLING" ? <Bike77 key={detailActivity.id} a={detailActivity}
+        label={sessionLabel(detailActivity)} gears={data.gears} onClose={()=>setDetailActivity(null)}
+        onEdit={()=>{setDetailActivity(null);openEditActivity(detailActivity)}}>
+        {activityGearId(detailActivity)?<GearKindEditor gear={(data.gears||[]).find(g=>g.id===activityGearId(detailActivity))||{id:activityGearId(detailActivity)!,name:gearDisplay(detailActivity)==='Equipamento não identificado'?null:detailActivity.gearName||null}} busy={saving} onSave={async gear=>persist({...data,gears:[...(data.gears||[]).filter(g=>g.id!==gear.id),gear]})}/>:null}
+      </Bike77> : detailActivity ? (
         <ModalShell title={detailActivity.title} eyebrow="DETALHES DA ATIVIDADE" onClose={() => setDetailActivity(null)}>
           <div className={styles.stack}>
             <div className={styles.measureGrid}>
               <div className={styles.measure}><span>Data</span><strong>{fmtDate(detailActivity.date)}</strong></div>
               <DurationMeasure label="Tempo em movimento" value={detailActivity.durationMinutes} />
-              {detailActivity.type === "CYCLING" || detailActivity.type === "RUNNING" || detailActivity.source === "STRAVA" ? <>
+              {detailActivity.type === "RUNNING" || detailActivity.source === "STRAVA" ? <>
                 <Measure label="Distância" value={detailActivity.distanceKm} unit="km" />
                 <DurationMeasure label="Tempo decorrido" value={detailActivity.elapsedMinutes} />
                 <Measure label="Velocidade média" value={detailActivity.averageSpeedKmh} unit="km/h" />
@@ -1273,11 +1171,9 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
                 <Measure label="Esforço relativo" value={detailActivity.relativeEffort} unit="" />
               </> : null}
             </div>
-            {detailActivity.type === "CYCLING" ? <div className={styles.assessmentHeadline}><strong>Tipo de ciclismo</strong><span>{cyclingKindLabel(detailActivity.cyclingKind)}</span></div> : null}
             {detailActivity.type === "STRENGTH" && detailActivity.strengthSystem ? <div className={styles.assessmentHeadline}><strong>Sistema de treino</strong><span>{strengthSystemLabel(detailActivity.strengthSystem)}</span></div> : null}
             {detailActivity.type === "STRENGTH" && detailActivity.strengthExercises?.length ? <div className={styles.exerciseDetails}><strong>Exercícios</strong>{detailActivity.strengthExercises.map(item => <div key={item.id}><span>{item.block ? `${item.block} · ` : ""}{item.name}</span><small>{[item.sets && `${item.sets} séries`, item.reps && `${item.reps} reps`, item.load && item.load, item.notes].filter(Boolean).join(" · ")}</small></div>)}</div> : null}
             {detailActivity.type === "TENNIS" ? <div className={styles.exerciseDetails}><strong>{detailActivity.tennisKind === "MATCH" ? "Partida" : "Treino de tênis"}</strong>{detailActivity.tennisOpponent ? <div><span>Adversário</span><small>{detailActivity.tennisOpponent}</small></div> : null}{detailActivity.tennisScore ? <div><span>Placar</span><small>{detailActivity.tennisScore}</small></div> : null}</div> : null}
-            {detailActivity.type==='CYCLING'?<><div className={styles.assessmentHeadline}><strong>Equipamento</strong><span>{gearDisplay(detailActivity,data.gears)}</span></div><p className={styles.muted}>{detailActivity.cyclingKindSource==='MANUAL'?'Classificação manual · preservada na sincronização':detailActivity.cyclingKindSource==='LEGACY'||!detailActivity.cyclingKindSource?'Classificação anterior preservada':detailActivity.cyclingKindSource==='GEAR'?'Classificação pela bicicleta':'Classificação pelo Strava'}</p>{activityGearId(detailActivity)?<GearKindEditor gear={(data.gears||[]).find(g=>g.id===activityGearId(detailActivity))||{id:activityGearId(detailActivity)!,name:gearDisplay(detailActivity)==='Equipamento não identificado'?null:detailActivity.gearName||null}} busy={saving} onSave={async gear=>persist({...data,gears:[...(data.gears||[]).filter(g=>g.id!==gear.id),gear]})}/>:null}</>:null}
             {detailActivity.description ? <div className={styles.assessmentHeadline}><strong>Descrição</strong><span>{detailActivity.description}</span></div> : null}
             {detailActivity.notes ? <div className={styles.assessmentHeadline}><strong>Observações</strong><span>{detailActivity.notes}</span></div> : null}
             <div className={styles.rowActions}>
@@ -1290,7 +1186,7 @@ export default function PerformancePage({wideWorkspace=false,openActivityId}:{wi
 
       {consultMonth?<ModalShell title={`${consultSport?sportLabels[consultSport]:"Atividades"} de ${consultMonth.split("-").reverse().join("/")}`}
         eyebrow="ORIGEM DOS INDICADORES" onClose={()=>{setConsultSport(null);setConsultMonth(null);}}>
-        {monthSessions.map(activity=><ActivityRow sport={summarySport(activity,data.gears)} key={activity.id} activity={activity}
+        {monthSessions.map(activity=><ActivityRow showWeekday77 sport={summarySport(activity,data.gears)} key={activity.id} activity={activity}
           onClick={()=>{setConsultSport(null);setConsultMonth(null);setDetailActivity(activity);}}/>)}
         {!monthSessions.length?<p>Nenhuma atividade registrada neste mês.</p>:null}
       </ModalShell>:null}
@@ -1405,8 +1301,8 @@ function formatMetric(value:number,metric:PerformanceGoalMetric) {
   return `${fmtNumber(value)} treino${value === 1 ? "" : "s"}`;
 }
 
-function ActivityRow({activity,compact=false,onClick,sport}:{activity:PerformanceActivity;sport?:SummarySport;compact?:boolean;onClick?:()=>void}) {
-  return <div className={`${styles.activityRow} ${compact ? styles.activityCompact : ""}`} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick} onKeyDown={event => { if (onClick && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onClick(); } }}><div className={styles.activityIcon}><DmpActivityIcon type={sport??activity.type} /></div><div className={styles.activityMain}><strong>{activity.title}</strong><span>{fmtDate(activity.date)} · {sport==="SPINNING"?"Spinning":ACTIVITY_LABELS[activity.type]}{sport!=="SPINNING"&&activity.type === "CYCLING" ? " · " + cyclingKindLabel(activity.cyclingKind) : ""}{activity.type === "STRENGTH" && activity.strengthSystem ? " · " + strengthSystemLabel(activity.strengthSystem) : ""}{activity.source === "STRAVA" ? " · Strava" : ""}</span></div><div className={styles.activityMetrics}>{activity.type === "STRENGTH" && activity.strengthExercises?.length ? <span><strong>{activity.strengthExercises.length}</strong> exercício{activity.strengthExercises.length === 1 ? "" : "s"}</span> : null}{activity.type === "TENNIS" ? <span><strong>{activity.tennisKind === "MATCH" ? "Partida" : "Treino"}</strong>{activity.tennisOpponent ? `vs. ${activity.tennisOpponent}` : ""}</span> : null}{activity.distanceKm ? <span><strong>{fmtNumber(activity.distanceKm,1)}</strong> km</span> : null}{activity.durationMinutes ? <span><strong>{fmtHours(activity.durationMinutes)}</strong></span> : null}{activity.averageSpeedKmh ? <span><strong>{fmtNumber(activity.averageSpeedKmh,1)}</strong> km/h</span> : null}{activity.elevationMeters ? <span><strong>{fmtNumber(activity.elevationMeters)}</strong> m ↑</span> : null}</div></div>;
+function ActivityRow({activity,compact=false,onClick,sport,showWeekday77=false}:{activity:PerformanceActivity;showWeekday77?:boolean;sport?:SummarySport;compact?:boolean;onClick?:()=>void}) {
+  return <div className={`${styles.activityRow} ${compact ? styles.activityCompact : ""}`} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick} onKeyDown={event => { if (onClick && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onClick(); } }}><div className={styles.activityIcon}><DmpActivityIcon type={sport??activity.type} /></div><div className={styles.activityMain}><strong>{activity.title}</strong><span>{showWeekday77?<ActivityDate77 value={activity.date}/>:fmtDate(activity.date)} · {sport==="SPINNING"?"Spinning":ACTIVITY_LABELS[activity.type]}{sport!=="SPINNING"&&activity.type === "CYCLING" ? " · " + cyclingKindLabel(activity.cyclingKind) : ""}{activity.type === "STRENGTH" && activity.strengthSystem ? " · " + strengthSystemLabel(activity.strengthSystem) : ""}{activity.source === "STRAVA" ? " · Strava" : ""}</span></div><div className={styles.activityMetrics}>{activity.type === "STRENGTH" && activity.strengthExercises?.length ? <span><strong>{activity.strengthExercises.length}</strong> exercício{activity.strengthExercises.length === 1 ? "" : "s"}</span> : null}{activity.type === "TENNIS" ? <span><strong>{activity.tennisKind === "MATCH" ? "Partida" : "Treino"}</strong>{activity.tennisOpponent ? `vs. ${activity.tennisOpponent}` : ""}</span> : null}{activity.distanceKm ? <span><strong>{fmtNumber(activity.distanceKm,1)}</strong> km</span> : null}{activity.durationMinutes ? <span><strong>{fmtHours(activity.durationMinutes)}</strong></span> : null}{activity.averageSpeedKmh ? <span><strong>{fmtNumber(activity.averageSpeedKmh,1)}</strong> km/h</span> : null}{activity.elevationMeters ? <span><strong>{fmtNumber(activity.elevationMeters)}</strong> m ↑</span> : null}</div></div>;
 }
 
 function AssessmentSummary({item}:{item:PerformanceAssessment}) {
