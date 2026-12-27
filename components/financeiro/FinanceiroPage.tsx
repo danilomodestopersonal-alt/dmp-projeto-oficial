@@ -7,6 +7,11 @@ import {futureFinanceView} from "@/lib/financeiro/future-preview";
 import {editExpenseSeries,type ExpenseEditScope} from "@/lib/financeiro/expense-series";
 import {PixPayerProvider,PixPayerEditButton} from "./PixPayerEditor";
 import {pixDisplayLabel} from "@/lib/mercado-pago/pix-payer";
+import {Header78,Navigation78} from "./Desktop78";
+import {Summary78} from "./Summary78";
+import {Personal78,Expenses78,DS78} from "./Manage78";
+import {Closing78} from "./Closing78";
+import {Reports78} from "./Reports78";
 import { FinanceSummaryView } from "./FinanceSummaryView";
 import {InvoiceCancellation, InvoiceCancellationHistory, InvoiceCancelButton} from "./InvoiceCancellation";
 import cancellationStyles from "./InvoiceCancellation.module.css";
@@ -85,7 +90,7 @@ function normalizePaymentUrl(value:string){
 type Tab = "summary" | "mercado-pago" | "personal" | "ds" | "expenses" | "extras" | "closing" | "reports";
 type Filter = "ALL" | "OPEN" | "PAID" | "OVERDUE";
 
-type Action =
+export type Action =
   | { type: "personal-create" }
   | { type: "personal-edit"; invoice: PersonalInvoice }
   | { type: "personal-receipts"; invoice: PersonalInvoice }
@@ -615,6 +620,11 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
     setTab("summary");
   }
 
+  function open78(target:Tab,filter:Filter="ALL") {
+    setListFilter(filter);
+    setTab(target);
+  }
+
   function downloadReport() {
     const csv = (futureView.projected ? "PRÉVIA EM MEMÓRIA — NÃO É LANÇAMENTO CONFIRMADO\n" : "") + financeReportCsv(data, competence);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -631,6 +641,10 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   return (
     <PixPayerProvider revision={financeCloudRevision} disabled={futureReadOnly||!loaded||!cloudWritable||syncing||!payerMetadataReady} onSavingChange={setPayerSaving} onSaved={async()=>{const cloud=await fetchFinanceCloud(emptyFinanceView);if(!cloud)throw new Error("Não foi possível recarregar o Financeiro.");const next={...cloud,currentCompetence:data.currentCompetence};setData(next);saveFinanceData(next);setFinanceCloudRevision(value=>value+1);}}>
     <>
+      {wideWorkspace ? <Header78 month={competence} options={competences} label={competenceLabel}
+        status={futureReadOnly ? "Consulta futura" : !loaded ? "Carregando" : competenceStatusLabel(data.competences[competence]?.status)}
+        cloud={syncing ? "Sincronizando…" : cloudWritable ? "Nuvem ativa" : !loaded ? "Carregando" : storedData === emptyFinanceView ? "Dados indisponíveis" : "Backup local"}
+        onMonth={value=>dispatch({type:"SWITCH_COMPETENCE",competence:value})}/> : (
       <header className={`dashboard-topbar ${styles.topbar} ${tab === "summary" && !futureView.unavailable ? styles.approvedTopbar : ""}`}>
         <div>
           <p className="dashboard-eyebrow">Gestão financeira</p>
@@ -646,10 +660,11 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
             <input type="month" aria-label="Consultar outro mês" value={competence} onChange={event => {if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) dispatch({type:"SWITCH_COMPETENCE",competence:event.target.value});}}/>
           </label>
         </div>
-      </header>
+      </header>)}
 
       <section data-finance-tab={tab} className={`dashboard-content ${styles.content}`}>
         {undoDeletion ? <div className={styles.undoStrip}><span>Exclusão realizada.</span><button onClick={undoLastDeletion}>Desfazer</button></div> : null}
+        {wideWorkspace ? <Navigation78 tab={tab} onTab={open78}/> : (
         <nav className={styles.tabs}>
           {([
             ["summary", "Resumo"], ["mercado-pago", "Mercado Pago"], ["personal", "Personal"], ["ds", "DS Tênis"],
@@ -658,10 +673,10 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
           ] as [Tab, string][]).map(([key, label]) => (
             <button key={key} className={tab === key ? styles.activeTab : ""} onClick={() => setTab(key)}>{label}</button>
           ))}
-        </nav>
+        </nav>)}
 
         {futureReadOnly ? <section className={styles.closedBanner}><strong>Consulta futura · somente leitura</strong><span>{futureView.projected ? "Prévia das recorrências e parcelas pelas regras atuais. Nenhum lançamento foi gravado. Ranking, eventos e valores variáveis ainda não informados não são previstos." : "Valores já registrados, separados entre previstos e recebidos. Nenhum lançamento é criado ao consultar."}</span>{!storedData.competences[competence] ? <span>{futureView.unavailable ? "Ainda não gerado: não há base suficiente para calcular esta competência." : "Esta competência ainda não foi aberta. Os valores previstos são estimativas, não recebimentos confirmados."}</span> : null}</section> : null}
-        {!editable && !futureReadOnly ? <section className={styles.closedBanner}><strong>🔒 {competenceLabel(competence)} está fechada.</strong><span>Os dados estão em modo somente leitura. Para corrigir algo, use Reabrir na aba Fechamento.</span></section> : null}
+        {!editable && !futureReadOnly ? <section className={styles.closedBanner}><strong>🔒 {competenceLabel(competence)} está fechada.</strong><span>Os dados estão em modo somente leitura. Para corrigir algo, use Reabrir na aba {wideWorkspace?"Conferência":"Fechamento"}.</span></section> : null}
 
         {voiceText ? (
           <section className={`panel ${styles.voicePreview} ${voicePreview?.kind==="extra"?styles.voiceExtraPreview:""}`}>
@@ -682,6 +697,9 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
         {tab === "summary" && !futureView.unavailable ? (
           <>
             {cancellationMessage?<p role="status" className={cancellationStyles.success}>{cancellationMessage}</p>:null}
+            {wideWorkspace ? <Summary78 key={competence} summary={summary} mercadoPagoBalance={mercadoPagoBalance}
+              future={futureReadOnly} onOpen={open78} recent={recent}
+              receiptEditing={{data:storedData,disabled:cancellationDisabled,onSaving:invoiceSaving,onSaved:acceptInvoiceCancellation}}/> : <>
             <FinanceSummaryView wide={wideWorkspace} receiptEditing={{data:storedData,disabled:cancellationDisabled,onSaving:invoiceSaving,onSaved:acceptInvoiceCancellation}} summary={summary} mercadoPagoBalance={mercadoPagoBalance} onOpen={setTab} onFilter={(next,target)=>{setListFilter(next);setTab(target);}} />
 
 
@@ -690,12 +708,13 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
               <div className="panel-head"><div><h2>Movimentações recentes</h2><p className="muted">Seu extrato interno do Financeiro.</p></div></div>
               <div data-recent="" className={styles.list}>{recent.length ? recent.map(item => <div className={`${styles.row} ${styles.staticRow}`} key={item.id}><span><strong>{item.label}</strong><PixPayerEditButton recordId={item.id}/><small>{formatDate(item.date)}</small></span><strong className={item.direction === "IN" ? styles.inValue : styles.outValue}>{item.direction === "IN" ? "+ " : "− "}{money.format(item.amount)}</strong></div>) : <Empty text="Nenhuma movimentação registrada nesta competência." />}</div>
             </section>
+            </>}
           </>
         ) : null}
 
 
 
-        {tab === "personal" && !futureView.unavailable ? (
+        {tab === "personal" && !futureView.unavailable ? wideWorkspace ? <Personal78 key={competence} summary={summary} editable={editable} openAction={openAction} filter={listFilter} onFilter={setListFilter} data={data} audit={personalAudit} cancellationMessage={cancellationMessage} cancellationDisabled={cancellationDisabled} onCancel={openInvoiceCancellation} /> : (
           <section className="panel">
             <div className="panel-head"><div><h2>Personal · {competenceLabel(competence)}</h2><p className="muted">{money.format(summary.personalReceived)} recebidos de {money.format(summary.personalExpected)} previstos.{personalAudit?" · "+personalAudit.linked+" vinculados ao cadastro"+(personalAudit.ambiguous?" · "+personalAudit.ambiguous+" pendência(s) para conferência":"")+(personalAudit.unmatchedInvoices?" · "+personalAudit.unmatchedInvoices+" lançamento(s) sem aluno correspondente":""):""}</p></div><button className="primary" disabled={!editable} onClick={() => openAction({ type: "personal-create" })}>+ Mensalidade manual</button></div>
             {cancellationMessage?<p role="status" className={cancellationStyles.success}>{cancellationMessage}</p>:null}
@@ -711,7 +730,26 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
           </section>
         ) : null}
 
-        {tab === "ds" && !futureView.unavailable ? (
+        {tab === "ds" && !futureView.unavailable ? wideWorkspace ? <DS78 key={competence} summary={summary} editable={editable} openAction={openAction} competence={competence} percent={data.dsPercent} canEditOpening={!storedData.priorPlanning?.some(r=>r.active&&r.competence===competence&&r.kind.startsWith("DS_"))}
+            notice={<>
+              {competence === "2026-08" && summary.ranking === 6500 ? <div className={styles.importNote}><strong>Conferência da planilha</strong><span>O Resumo DS informa Ranking de R$ 6.500,00. Outro quadro da planilha mostra R$ 7.000,00. O DMP está usando R$ 6.500,00; altere aqui se necessário.</span></div> : null}
+            </>}
+            history={<>
+              <div className={styles.receiptList}>{summary.receipts.length ? summary.receipts.map(receipt => <div key={receipt.id} className={styles.receipt}><span>{pixDisplayLabel(receipt.mercadoPago,receipt.sourceName || "DS")}<small>{receipt.date ? formatDate(receipt.date) : "Data não informada na planilha"}</small></span><div className={styles.receiptActions}><strong>{money.format(receipt.amount)}</strong><PixPayerEditButton recordId={receipt.id}/><button disabled={!editable} onClick={() => { if (window.confirm(`Excluir recebimento de ${money.format(receipt.amount)} da DS?`)) dispatch({ type: "DS_RECEIPT_DELETE", competence, receiptId: receipt.id }); }}>Excluir</button></div></div>) : <Empty text="Nenhum recebimento da DS registrado." />}</div>
+              {(storedData.dsBankLinks||[]).filter(l=>l.active&&l.competence===competence).map(link=><DsReturnReconciliation key={link.id} link={link} data={storedData} disabled={!editable||syncing||!cloudWritable} onSaved={refreshFinanceAfterMercadoPago}/>)}
+              {(storedData.dsBankAudit||[]).some(a=>a.competence===competence)?<details><summary>Histórico das devoluções vinculadas a PIX</summary>{storedData.dsBankAudit!.filter(a=>a.competence===competence).slice().reverse().map(a=><p key={a.operationId}>{a.occurredAt} · {a.operator} · {a.action} · {a.reason}</p>)}</details>:null}
+              <div className={styles.receiptList}>{summary.returns.length ? summary.returns.map(payment => <div key={payment.id} className={styles.receipt}><span>Devolução para DS<small>{formatDate(payment.date)}{payment.note?` · ${payment.note}`:""}</small></span><div className={styles.receiptActions}><strong>{money.format(payment.amount)}</strong><button disabled={!editable||Boolean(storedData.dsBankLinks?.some(l=>l.active&&l.returnId===payment.id&&l.competence===competence))} onClick={() => { if (window.confirm(`Excluir devolução de ${money.format(payment.amount)} para a DS?`)) dispatch({ type: "DS_RETURN_DELETE", competence, returnId: payment.id }); }}>Excluir</button></div></div>) : null}</div>
+            </>}
+            carry={<>
+              <div className={styles.importNote}><strong>🔴 Pendências trazidas de meses anteriores</strong><span>Você escolhe somente quem deve entrar nesta competência. Esses valores entram no Kids bruto deste mês e não seguem automaticamente para o próximo.</span></div>
+              <button className={`secondary ${styles.fullButton}`} disabled={!editable || !Object.keys(data.competences).some(item=>item<competence)} onClick={() => openAction({ type: "carry-create" })}>+ Trazer pendência</button>
+              <div className={styles.receiptList}>{summary.kidsCarryovers.length ? summary.kidsCarryovers.slice().sort((a,b)=>a.studentName.localeCompare(b.studentName,"pt-BR")).map(item => <div key={item.id} className={styles.receipt}><span><strong>{item.studentName}</strong><small>Veio de {competenceLabel(item.originCompetence)} · {carryoverKindLabel(item.kind)}{item.note?` · ${item.note}`:""}</small></span><div className={styles.receiptActions}><strong className={styles.outValue}>{money.format(item.amount)}</strong><button disabled={!editable} onClick={() => openAction({type:"carry-edit",carry:item})}>Editar</button></div></div>) : <span className="muted">Nenhuma pendência trazida para este mês.</span>}</div>
+            </>}
+            kids={<>
+              <div className="panel-head"><div><h2>Alunos Kids</h2><p className="muted">{summary.kids.length} registros válidos · {money.format(summary.kidsGross)} bruto.{kidsAudit?.excluded?` · ${kidsAudit.excluded} registro(s) antigo(s) preservado(s) fora da soma.`:""}{kidsAudit?.legacyIncluded?` · ${kidsAudit.legacyIncluded} registro(s) ainda sem vínculo.`:""}</p></div></div>
+              <div className={`${styles.list} ${styles.scrollList}`}>{summary.kids.slice().sort((a,b)=>a.studentName.localeCompare(b.studentName,"pt-BR")).map(kid => <div className={styles.rowShell} key={kid.id}><div className={`${styles.row} ${styles.staticRow} ${styles.rowMain}`}><span><strong><FinanceCategoryDot category={kid.tennisCategory}/>{kid.studentName}</strong><small>{kid.installmentCurrent && kid.installmentTotal ? `${kid.installmentCurrent}/${kid.installmentTotal}` : kid.installmentTotal ? `${kid.installmentTotal} parcelas · atual a configurar` : "Parcelas a configurar"}</small></span><strong>{money.format(kid.amount)}</strong></div><button className={styles.manageButton} disabled={!editable} onClick={() => openAction({ type: "kid-edit", kid })}>Editar</button></div>)}</div>
+            </>}
+          /> : (
           <div className={`finance-ds-single ${styles.dsSettlementPanel}`}>
             <section className="panel">
               <div className="panel-head"><div><h2>Acerto DS Tênis</h2><p className="muted">Saldo recalculado automaticamente.</p></div><div className={styles.inlineActions}><button className="secondary" disabled={!editable} onClick={() => openAction({ type: "ranking" })}>Editar ranking</button><button className="secondary" disabled={!editable} onClick={() => openAction({ type: "events" })}>Editar eventos</button></div></div>
@@ -735,7 +773,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
           </div>
         ) : null}
 
-        {tab === "expenses" && !futureView.unavailable ? <ExpenseList wideWorkspace={wideWorkspace} title="Despesas" items={summary.expenses} filter={listFilter} setFilter={setListFilter} editable={editable} onCreate={() => openAction({ type: "expense-create" })} onPay={expense => openAction({ type: "expense-payment", expense })} onEdit={expense => openAction({ type: "expense-edit", expense })} /> : null}
+        {tab === "expenses" && !futureView.unavailable ? wideWorkspace ? <Expenses78 key={competence} summary={summary} editable={editable} openAction={openAction} filter={listFilter} onFilter={setListFilter} onExtras={()=>setTab("extras")} /> : <ExpenseList wideWorkspace={wideWorkspace} title="Despesas" items={summary.expenses} filter={listFilter} setFilter={setListFilter} editable={editable} onCreate={() => openAction({ type: "expense-create" })} onPay={expense => openAction({ type: "expense-payment", expense })} onEdit={expense => openAction({ type: "expense-edit", expense })} /> : null}
 
         {tab === "extras" && !futureView.unavailable ? (
           <div className={styles.twoColWide}>
@@ -812,9 +850,11 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
 
         {tab === "mercado-pago" ? <MercadoPagoTestPage wideWorkspace={wideWorkspace} financeData={storedData} financeBusy={futureReadOnly||syncing||!cloudWritable||!payerMetadataReady} financeRefreshKey={financeCloudRevision} onFinanceChanged={refreshFinanceAfterMercadoPago} onBalanceChanged={setMercadoPagoBalance} /> : null}
 
-        {tab === "closing" && !futureReadOnly ? <ClosingTab data={data} competence={competence} summary={summary} pendencies={pendencies} editable={editable} onClose={closeCompetence} onReopen={reopenCompetence} onCreateNext={createNextCompetence} onSwitch={value => dispatch({ type: "SWITCH_COMPETENCE", competence: value })} /> : null}
+        {wideWorkspace && tab==="closing" && futureReadOnly && !futureView.unavailable ? <p className={styles.closedBanner}>A conferência estará disponível a partir de {competenceLabel(competence)}.</p> : null}
 
-        {tab === "reports" && !futureView.unavailable ? <ReportsTab data={data} competence={competence} onDownload={downloadReport} /> : null}
+        {tab === "closing" && !futureReadOnly ? wideWorkspace ? <Closing78 key={competence} onOpen={open78} data={data} competence={competence} summary={summary} pendencies={pendencies} editable={editable} onClose={closeCompetence} onReopen={reopenCompetence} onCreateNext={createNextCompetence} onSwitch={value => {dispatch({ type: "SWITCH_COMPETENCE", competence: value });setTab("summary");}} /> : <ClosingTab data={data} competence={competence} summary={summary} pendencies={pendencies} editable={editable} onClose={closeCompetence} onReopen={reopenCompetence} onCreateNext={createNextCompetence} onSwitch={value => dispatch({ type: "SWITCH_COMPETENCE", competence: value })} /> : null}
+
+        {tab === "reports" && !futureView.unavailable ? wideWorkspace ? <Reports78 key={competence} onOpen={open78} data={data} competence={competence} onDownload={downloadReport} /> : <ReportsTab data={data} competence={competence} onDownload={downloadReport} /> : null}
 
         {/* Mantém o rascunho ao trocar de aba dentro da mesma competência. */}
         <PriorPlanning

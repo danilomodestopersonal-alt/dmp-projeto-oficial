@@ -1,0 +1,19 @@
+.heading,.tabs{display:flex;align-items:center;color:white;background:linear-gradient(100deg,#113d34,#095342);padding-inline:max(24px,calc((100% - 1752px)/2));min-width:0;box-sizing:border-box}
+.heading{padding-block:15px 10px;gap:16px;width:100%}
+.heading h1{margin:0 14px 0 0;color:white;font-size:clamp(26px,2.25vw,34px);font-weight:760;letter-spacing:-1.2px;line-height:1.25}
+.state,.cloud,.picker,.picker label,.picker button,.tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.state{padding:6px 12px;font-size:13px;font-weight:700;border-radius:24px;background:#ffffff1c;line-height:1.12}
+.state:before{content:"";height:7px;width:7px;border-radius:50%;background:#e3d1a0}
+.state[data-open=true]:before{background:#ddfb80}
+.cloud{color:#ecfff7;font-size:13px}.caption{margin-left:auto;font-size:13px;font-weight:660}
+.picker{gap:0;overflow:hidden;background:#fcfffd;color:#0a392e;padding:3px;border-radius:12px}
+.picker label{border-inline:1px solid #dfeae4;padding:0 9px;gap:8px;margin:0;color:#0a795b}
+.picker :is(select,input,button){min-height:34px;color:#0b3a30;background:transparent;padding:0;border:0;font-family:inherit;line-height:1.25;font-size:14px;font-weight:660;cursor:pointer;box-shadow:none;width:auto}
+.picker :is(input,select){width:174px}.picker input{width:218px;padding-inline:8px}
+.picker button{width:35px;min-width:35px;border-radius:7px}.picker button:hover{background:#e0f4e8}
+.tabs{justify-content:space-between;gap:5px;padding:6px 24px 15px;margin:0 -24px 2px;width:auto;flex-wrap:nowrap}
+.tabs button{background:transparent;color:#fafffc;border:0;min-height:39px;font-size:clamp(13px,1vw,15px);font-weight:650;white-space:nowrap;border-radius:10px;cursor:pointer;padding:6px clamp(10px,1.6vw,28px)}
+.tabs button:hover{background:#ffffff1e}.tabs button[aria-current]{background:#dffa81;color:#0d382e}
+.tabs button:focus-visible,.picker :focus-visible{outline:3px solid #42ae94;outline-offset:-3px}
+@media(max-width:1160px){.tabs button{padding-inline:10px}.heading{gap:11px}}
+@media print{.heading,.tabs{display:none!important}}

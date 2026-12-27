@@ -1,0 +1,85 @@
+.daily,.turn,.left,.openCards,.closing,.closeButtons,.review {display:grid;gap:16px;min-width:0}
+.daily {grid-template-columns:minmax(0,1.47fr) minmax(0,1fr)}
+.turn {grid-template-columns:minmax(0,1.29fr) minmax(0,1fr)}
+.left {grid-template-columns:minmax(0,1fr);align-content:start}
+.openCards,.closeButtons {grid-template-columns:repeat(2,minmax(0,1fr))}
+.openCards {margin:22px 0 18px}
+.openCards button {border-radius:17px;padding:clamp(14px,1.47vw,24px);display:grid;align-content:space-between;gap:12px;min-width:0}
+.openCards .personal {background:#e0f7ef;border:1px solid #bfefdf;color:#00563e}
+.openCards .bills {background:#ffebe2;border:1px solid #ffd1bf;color:#9f2913}
+.openCards button span,.openCards b,.statusLine,.statusLine button,.difference h2,.difference button,.pix > div,.pix button,.reviewLine strong,.closing small,.readActions,.simTotal,.history,.option {display:flex;align-items:center;gap:9px}
+.openCards button span:first-child {font-weight:700;font-size:1.1em}
+.personal span:first-child svg,.bills span:first-child svg {width:36px;height:36px;padding:7px;border-radius:11px}
+.personal span:first-child svg {background:#baf0da}
+.bills span:first-child svg {background:#ffcdbb}
+.openCards strong {font-size:clamp(1.52rem,2.55vw,2.85rem);letter-spacing:-.045em;line-height:1.15}
+.openCards button span:last-child {font-size:.91em;justify-content:space-between;flex-wrap:wrap;padding-top:15px;border-top:1px solid #14362c22}
+.statusLine {font-size:.96em;flex-wrap:wrap;gap:10px 28px}
+.statusLine button {font-weight:645}
+.statusLine button:last-child {margin-left:auto;color:#0c4338}
+.difference {position:relative;isolation:isolate;overflow:hidden;display:flex;flex-wrap:wrap;gap:22px 12px;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#073a30,#0e5d4b);border-radius:18px;color:#fff;padding:clamp(20px,1.95vw,32px)}
+.difference::before {content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 32% 67% at 121% 48%,transparent 0 9px,#dbfbb733 10px 11px,transparent 12px 13px);mask-image:linear-gradient(90deg,transparent 58%,black)}
+.difference h2 {color:white;margin:0;font-size:1.14em;letter-spacing:-.025em}
+.difference h2 svg,.difference strong {color:#dfff87}
+.difference strong {display:block;font-size:clamp(1.72rem,2.98vw,3rem);line-height:1.1;margin:18px 0;letter-spacing:-.05em}
+.difference p {color:white}
+.difference small {color:#c3e3d9;margin-top:6px}
+.difference button {background:var(--lime78);border-radius:12px;min-height:46px;color:#153b31;font-weight:700;padding:12px 23px}
+.changes {display:flex;flex-direction:column;gap:10px}
+.changes>small,.empty {text-align:center}
+.pill {color:#1556ab;background:#e7f2ff;border-radius:99px;padding:5px 16px;font-size:.9em;font-weight:650}
+.feed {height:0;overflow:auto;min-height:260px;flex:1 1 auto;margin:8px -5px;padding:1px 5px;scrollbar-width:thin}
+.pix {background:#fff6e5;border:1px solid #ffdfae;border-radius:14px;color:#763400;padding:16px 19px;margin-bottom:12px}
+.pix>div {gap:12px;flex-wrap:wrap}
+.pix b {font-size:1.09em}
+.pix small,.pix p {color:#834211}
+.pix > div > small {margin-left:auto}
+.pix p {font-size:.87em;margin:9px 0 12px}
+.pix button {padding:14px 0 0;border-top:1px solid #f2d7ae;width:100%;font-weight:650;color:#843808;justify-content:space-between}
+.event {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;width:100%;padding:17px 2px;border-bottom:1px solid var(--line78);font-size:.96em}
+.event small:nth-child(3){text-align:right;font-size:.86em}
+.readActions {justify-content:center;flex-wrap:wrap}
+.readActions button:first-child {width:100%}
+.empty {min-height:230px;display:grid;align-content:center;justify-items:center;gap:8px;color:#086449}
+.review {gap:0;grid-template-rows:auto auto repeat(5,1fr)}
+.review > p {padding:12px 0 17px}
+.reviewLine {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line78)}
+.reviewLine small {margin-top:4px}
+.reviewLine strong {font-size:1.12em;color:#9b3c10}
+.reviewLine[data-ok=true] strong {font-size:.92em;border-radius:28px;padding:7px 14px;background:#e2f7ed;color:#005b45}
+.reviewLine[data-ok=false] > span:first-child {background:#fff0e1;color:#a7470d}
+.outcome {display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0 10px;padding:16px 20px;border-radius:14px;background:#e3f7ef;color:#0c513e}
+.outcome+.outcome {background:#eaf4ff;color:#064a83;margin-top:10px}
+.outcome small {margin-top:5px;color:inherit}
+.outcome strong {font-size:clamp(1.3rem,1.74vw,2rem);letter-spacing:-.035em}
+.closing {gap:13px}
+.closeButtons {gap:10px}
+.closeButtons button {padding-inline:12px}
+.simTotal {position:sticky;bottom:0;justify-content:space-between;background:var(--green78);border-radius:13px;color:white;font-weight:600;padding:16px}
+.simTotal b {color:var(--lime78);font-size:1.25em}
+.option {margin:0;gap:14px;padding:10px;border-bottom:1px solid var(--line78);cursor:pointer}
+.option:hover {background:#f4faf7}
+.option input[type=checkbox] {margin:0;appearance:auto;accent-color:var(--green78);width:20px;height:20px;min-height:0;padding:0;flex:none}
+.option strong {margin-left:auto;flex:none;text-align:right}
+.history {gap:16px;border-bottom:1px solid var(--line78);padding:11px 0}
+.history>div:first-child {flex:1;min-width:0}
+.history strong {white-space:nowrap}
+.payer:empty {display:none}
+.payer button {background:#e5f1ec;color:#0a5643;padding:8px 12px;border-radius:8px;font-weight:660}
+@container (max-width:1130px) {
+  .daily {grid-template-columns:minmax(0,1.38fr) minmax(0,1fr)}
+  .openCards {gap:10px;margin:14px 0}
+  .openCards button span:first-child {font-size:1em}
+  .openCards strong {font-size:clamp(1.35rem,2.7cqw,1.85rem)}
+  .difference {gap:15px}
+  .difference button {padding:10px 13px}
+  .statusLine {gap:10px}
+  .turn {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .reviewLine {gap:9px}
+  .event {gap:7px}
+  .outcome {padding:14px}
+}
+@container (max-width:860px) {
+  .daily,.turn {grid-template-columns:minmax(0,1fr)}
+  .feed {height:auto;max-height:410px}
+}

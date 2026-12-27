@@ -1,0 +1,70 @@
+{
+  "base": "89008b330824050c55e3058085af114087544aee",
+  "baseTree": "35a9723fcad0b7bc353be851b3a83fb031ced13c",
+  "files": {
+    "components/financeiro/Closing78.module.css": {
+      "before": null,
+      "after": "0b929b2f1e445d72106839b9716527cf37d82fd084b3c893d33988b9903ca3bf"
+    },
+    "components/financeiro/Closing78.tsx": {
+      "before": null,
+      "after": "b4b7d36d629943d3f5e5df59ac361e6da72382068f471efef25d1525381d4d50"
+    },
+    "components/financeiro/Desktop78.module.css": {
+      "before": null,
+      "after": "77d9ff7563347196de26742053f7fb70b0bfcfc5c0ec9504552a93c780cefd8d"
+    },
+    "components/financeiro/Desktop78.tsx": {
+      "before": null,
+      "after": "4be87e18138c491e304658a37bef4da78f60fa712705e0897a657a92b43f565e"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "2f0947e3e1c65e0c19d24adbbf63231df33d8e0a256faafb4e40e79dff5ac7e0",
+      "after": "48bcf2c4a24df50a3ce008904deb215b9e5bee48ad6446b183a572c791446203"
+    },
+    "components/financeiro/Icon78.tsx": {
+      "before": null,
+      "after": "3bd3bf53804458d1dabb4182b3daadbf91b16d92c45d38de17675b05f4508ad3"
+    },
+    "components/financeiro/Insights78.module.css": {
+      "before": null,
+      "after": "26880ac616b3c76666d3ceaa04d0f9c2d89ff70d72ed7816653e22368b90a7e9"
+    },
+    "components/financeiro/Insights78.tsx": {
+      "before": null,
+      "after": "c12ed20bf6833a37c2beb5d7f72557a1043feed9da6652e4c3e589f5b63f2c9d"
+    },
+    "components/financeiro/Manage78.module.css": {
+      "before": null,
+      "after": "542802ca6a8aef6a9859245a20a595e52167bffdc6260fa8309c4fe72430b6f1"
+    },
+    "components/financeiro/Manage78.tsx": {
+      "before": null,
+      "after": "2c1878b2706529ddaa74307c14b83f9bd8d796407cdb5e499470d00b4e4cd2d4"
+    },
+    "components/financeiro/ManageRows78.ts": {
+      "before": null,
+      "after": "310c2b15953d72f0389a590f04ab68a77f7de43930092ec9691633186e67ee72"
+    },
+    "components/financeiro/Reports78.module.css": {
+      "before": null,
+      "after": "592a8ed65570d8800fccde64a81b1200491b09d26cf3996a964d5990caf67432"
+    },
+    "components/financeiro/Reports78.tsx": {
+      "before": null,
+      "after": "ac2590ffa0454da5cb7952f465e19b0f2d4c29366b011da9bb9c557852d5b68a"
+    },
+    "components/financeiro/Summary78.module.css": {
+      "before": null,
+      "after": "42d6fc052ed2da9269d94f0197ceba7b57a4b924e44ea5174101a8727454126b"
+    },
+    "components/financeiro/Summary78.tsx": {
+      "before": null,
+      "after": "221de8a9bc6175d515682c5e7fa51d2373bdd5936ec3a6573c2a91e5f1a3609e"
+    },
+    "components/financeiro/insightData78.ts": {
+      "before": null,
+      "after": "635074c3b6a6c5251daa9ce3d8d1a5c79d1fcb5b4521b67994e5f7e62cef76a7"
+    }
+  }
+}
