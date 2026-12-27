@@ -1,0 +1,31 @@
+/* A largura de .person52 é definida com prioridade nesta mesma camada. */
+@layer dmpDesktop52 {
+  main :global(.event52) button.row { width: 100% !important; }
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px 5px;
+}
+.name {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: inherit;
+}
+/* Em horários simultâneos o selo pode passar inteiro à linha seguinte. */
+.absent {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 0 5px;
+  border: 1px solid #f3b6b9;
+  border-radius: 999px;
+  background: #ffe9eb;
+  color: #a11d2d;
+  font-size: clamp(10px, .68vw, 12px);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}

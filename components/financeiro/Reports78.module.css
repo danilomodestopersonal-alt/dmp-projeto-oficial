@@ -130,3 +130,29 @@
   .table td span {padding-inline:2px}
   .table tr {break-inside:avoid}
 }
+
+@media screen and (max-width:999.98px) {
+ .contents,.panes,.months,.trend{grid-template-columns:minmax(0,1fr);gap:10px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .cards .kpi{padding:11px;gap:7px;border-radius:15px}
+ .cards .kpi>span:first-child{font-size:12px;gap:5px;line-height:1.23}
+ .cards .kpi>span:nth-child(2){gap:4px;flex-wrap:wrap}
+ .cards .kpi strong{font-size:clamp(16px,4.65vw,23px);line-height:1.18}
+ .cards .kpi i{width:26px;height:26px;border-radius:8px;flex-shrink:0}
+ .kpi i svg{width:16px;height:16px}
+ .cards .kpi small{font-size:11px}
+ .contents .split{grid-template-columns:minmax(0,1fr);gap:12px}
+ .ring{width:min(65vw,210px);margin:auto}
+ .legend button{gap:6px;grid-template-columns:10px minmax(0,1fr) auto auto;font-size:13px;min-height:40px}
+ .pair,.alert{padding:10px;gap:8px}
+ .controls{gap:8px}.controls>div{flex:1 1 auto;gap:2px;flex-wrap:wrap}
+ .controls button{padding:8px 5px;font-size:12px;flex:1;min-height:36px}
+ .scroll{max-width:100%;overscroll-behavior-x:contain}
+ .table{font-size:13px;min-width:665px}
+ .table th,.table td{padding:9px 6px}
+ .types{min-width:0}
+ .types>div,.types>button{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 1px;font-size:12px}
+ .types>div>span:first-child,.types button>b:first-child{grid-column:1/-1;text-align:left;font-size:14px;justify-content:flex-start}
+ .types button b{justify-content:flex-start;gap:6px}
+ .types>button span{text-align:left;font-variant-numeric:tabular-nums}
+}

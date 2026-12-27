@@ -135,6 +135,7 @@ function History78({items, competence, close, onOpen}: {
 
 function changesLink(row: FinanceHistoryEntry): Parameters<FinanceLink78>[0] | null {
   if (row.mercadoPago?.isPix) return "mercado-pago";
+  if (typeof row.kind !== "string") return null;
   if (row.kind.startsWith("PERSONAL_")) return "personal";
   if (row.kind.startsWith("EXPENSE_")) return "expenses";
   if (row.kind.startsWith("DS_") || ["RANKING_UPDATED","EVENTS_UPDATED"].includes(row.kind)) return "ds";

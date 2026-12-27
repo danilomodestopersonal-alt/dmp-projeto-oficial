@@ -50,7 +50,7 @@ type Tab78=typeof destinations[number][0];
 export function Navigation78({tab,onTab}:{tab:Tab78;onTab:(t:Tab78)=>void}){
   return <nav className={s.tabs+" FinanceiroPage_tabs78"} aria-label="Seções do Financeiro" data-nav78="">
     {destinations.map(([id,label,icon])=><button type="button" key={id} aria-current={tab===id?"page":undefined} onClick={()=>onTab(id)}>
-      {tab===id?<Icon78 name={icon} size={16}/>:null}{label}
+      {tab===id?<Icon78 name={icon} size={16}/>:null}<span>{label}</span>
     </button>)}
   </nav>;
 }

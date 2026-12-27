@@ -45,6 +45,6 @@ for(const el of page.props.children[0].props.children.slice(1))el.props.onClick(
 A.deepEqual(calls,[["personal","OPEN"],["expenses","OPEN"]]);
 A.equal(JSON.stringify(data),snapshot);
 const source=read('components/financeiro/FinanceiroPage.tsx');
-for(const name of ['FinanceSummaryView','PriorPlanning','PixPayerProvider','InvoiceCancellation','ReportsTab','ClosingTab','MercadoPagoTestPage','ExpenseList']) A.ok(source.includes('<'+name+' ' )||source.includes('<'+name+'\n'),name);
+for(const name of ['Summary78','PriorPlanning','PixPayerProvider','InvoiceCancellation','Reports78','Closing78','MercadoPagoTestPage','Expenses78','Personal78','DS78','Header78','Navigation78']) A.ok(source.includes('<'+name+' ' )||source.includes('<'+name+'\n'),name);
 for(const name of ['Desktop78','Summary78','Manage78','Closing78','Reports78'])A.doesNotMatch(read('components/financeiro/'+name+'.tsx'),/\b(fetch|XMLHttpRequest|applyFinanceCommand)\s*\(/);
 console.log('PASS P78 • Cabeçalho, calendário, saldos, filtros, grupos por data e controles anteriores.');

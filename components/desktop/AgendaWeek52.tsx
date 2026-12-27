@@ -3,6 +3,7 @@ import {useState,useEffect,useRef} from "react";
 import {useWeekHeader} from "../weekScroll57";
 import type {Student,CalendarEvent} from "@/types/models";
 import {conflict,hhmm,midnight,weekLayout,type Slot} from "./week52";
+import status from "./AgendaAbsence79.module.css";
 type Info={people:Student[];ball?:string;fixed?:boolean;absent:(s:Student)=>boolean};
 const balls:Record<string,string>={RED:"Vermelha",ORANGE:"Laranja",GREEN:"Verde",WHITE:"Branca",PURPLE:"Roxa",YELLOW:"Amarela"};
 export function Week52({events,days,info,compact,today,open,student,fit,connected,scroll}:{
@@ -42,7 +43,12 @@ export function Week52({events,days,info,compact,today,open,student,fit,connecte
       return <article key={e.id} className="event52" data-kind={kind} data-ball={ball} data-next={next?.id===e.id} style={{gridRow:place(a,b),gridColumn:col,marginLeft:"calc("+lane*100/lanes+"% + 2px)",width:"calc("+100/lanes+"% - 4px)"}}>
        <button className="area52" aria-label={label+" "+e.summary} onClick={()=>open(e)}/>
        <small>{label} {next?.id===e.id&&<b>· Próxima</b>}</small>
-       {ball?<strong>Bola {balls[ball]||ball}</strong>:people.length?people.map(s=><button className="person52" key={s.id} onClick={()=>student(s.id)}>{s.name}{absent(s)&&" · Ausente"}</button>):<strong>{e.summary}</strong>}
+       {ball?<strong>Bola {balls[ball]||ball}</strong>:people.length?people.map(s=>{
+         const missing=absent(s);
+         return <button className={missing?"person52 "+status.row:"person52"} type="button" key={s.id} onClick={()=>student(s.id)}>
+           {missing?<><span className={status.name}>{s.name}</span>{" "}<span className={status.absent} data-absence79="">Ausente</span></>:s.name}
+         </button>;
+       }):<strong>{e.summary}</strong>}
       </article>;
     })}
   </div>;

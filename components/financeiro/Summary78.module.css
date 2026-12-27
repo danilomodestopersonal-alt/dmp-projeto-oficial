@@ -55,3 +55,35 @@
 .move b{color:#006846}.move i{width:37px;height:37px}
 @media(max-width:1320px){.balance,.panel,.focus{padding:14px}.grid,.top{gap:12px}.grid{grid-template-columns:minmax(0,1.62fr) minmax(0,1fr)}.costs{grid-template-columns:1fr 1fr}.costs button{gap:6px}.revenue :is(td,th){padding:8px 4px}.move{gap:8px}.move i{height:29px;width:29px}}
 @media print{.recent{overflow:visible;max-height:none}.grid{display:block}.page{display:block}}
+
+@media screen and (max-width:999.98px) {
+ .page,.grid,.left,.top{gap:10px;grid-template-columns:minmax(0,1fr)}
+ .top,.costs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .balance{grid-column:1/-1}
+ .balance,.focus,.panel{border-radius:15px;padding:13px}
+ .balance{gap:8px}.balance .big{font-size:26px}.split{height:6px}
+ .focus{gap:8px;padding:11px}.focus>span{font-size:14px;gap:6px}
+ .focus .big{font-size:clamp(16px,4.7vw,22px);letter-spacing:-.03em}
+ .focus>span:last-child{font-size:12px;min-height:37px;padding-top:7px;gap:4px;line-height:1.18}
+ .focus i,.move i,.panel h2 i{width:28px;height:28px;border-radius:9px}
+ .focus i svg,.move i svg{width:17px;height:17px}
+ .panel h2{flex-wrap:wrap;gap:6px}.link{font-size:12px;min-height:34px}
+ .costs{margin-top:10px}.costs button{gap:9px;padding:10px}
+ .costs button strong{font-size:16px}
+ .recent{max-height:none;overflow:visible;padding:0;margin-top:10px}
+ .move{font-size:13px;gap:7px;padding:10px 0}.move b{white-space:nowrap}
+ .move button{background:#f1f7f5;color:#115944;padding:5px 9px;min-height:30px;border:1px solid #d9e8e2;border-radius:8px;font-size:12px;margin:4px}
+ .revenue{margin-top:10px}
+ .revenue :is(th,td){padding:8px 3px;font-size:13px}
+}
+@media screen and (max-width:550px) {
+ .revenue,.revenue tbody,.revenue tfoot{display:block;width:100%}
+ .revenue thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .revenue tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 0 10px;border-top:1px solid #e0ebe6;gap:3px}
+ .revenue tr th{grid-column:1/-1}.revenue tr :is(th,td){text-align:left;border:0;padding:1px 0;white-space:normal;font-size:clamp(11px,3.2vw,14px);font-weight:650;font-variant-numeric:tabular-nums}
+ .revenue th button{font-size:14px;min-height:32px}.revenue :is(td,th) button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .revenue tr td:before{display:block;font-size:11px;font-weight:500;color:#556962;margin-bottom:3px}
+ .revenue td:nth-child(2):before{content:"Previsto"}.revenue td:nth-child(3):before{content:"Recebido"}.revenue td:nth-child(4):before{content:"A receber"}
+ .revenue tfoot tr{padding:7px 5px;background:#ecf7f1;border-radius:10px;border:0}
+ .revenue tfoot button{text-align:left}
+}

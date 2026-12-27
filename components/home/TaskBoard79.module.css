@@ -1,0 +1,140 @@
+/* Desktop only. The two columns share a panel and the existing editor. */
+.board[data-tasks79] {
+  --ink79:#153e34;
+  --tint79:#e6f5ee;
+  --tone79:#146548;
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr) !important;
+  align-items:stretch !important;
+  gap:0 !important;
+  border:1px solid #d6e5dc;
+  background:#fff;
+  border-radius:15px;
+  color:var(--ink79);
+  box-sizing:border-box;
+}
+/* Match the layer used by the desktop task cards so their old borders do not return. */
+@layer dmpDesktop51 {
+.board[data-tasks79]>.scheduled,
+.board[data-tasks79]>:global(#todoist-notes-panel.panel.notes-panel) {
+  display:block !important;
+  box-sizing:border-box;
+  margin:0 !important;
+  min-width:0;
+  padding:12px clamp(10px,1vw,18px) !important;
+  border:0 !important;
+  box-shadow:none !important;
+  border-radius:0 !important;
+  background:transparent !important;
+}
+.board[data-tasks79]>:global(#todoist-notes-panel.panel.notes-panel) {
+  --tint79:#f1ebff;
+  --tone79:#6940a3;
+  border-left:1px solid #e0e9e4 !important;
+}
+}
+.board[data-tasks79] .head,
+.board[data-tasks79] :global(#todoist-notes-panel)>.head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between !important;
+  min-height:34px;
+  flex-wrap:wrap !important;
+  gap:7px !important;
+  margin:0 !important;
+}
+.board .title,.board .actions,.board .symbol,.board .count,.board .tools,
+.board .date,.board .meta,.board .actions a {display:flex;align-items:center;gap:7px}
+.board[data-tasks79] :global(#todoist-notes-panel) .head>.actions {flex:0 1 auto !important;flex-wrap:wrap;margin-left:auto}
+.board[data-tasks79] .title h2,
+.board[data-tasks79] :global(#todoist-notes-panel) .title h2 {
+  font-size:16px !important;
+  font-weight:720 !important;
+  line-height:1.2 !important;
+  margin:0 !important;
+  color:var(--ink79) !important;
+  letter-spacing:-.025em;
+}
+.board .symbol,.board .count,.board .date {
+  color:var(--tone79);
+  background:var(--tint79);
+  font-variant-numeric:tabular-nums;
+  justify-content:center;
+  font-weight:650;
+}
+.symbol {width:30px;height:30px;border-radius:9px}
+.count {min-width:22px;height:22px;box-sizing:border-box;border-radius:15px;padding:0 6px;font-size:12px}
+.board[data-tasks79] .head .add:global(.todoist-widget-add) {
+  display:grid !important;
+  place-items:center;
+  height:30px !important;
+  font-size:21px !important;
+  padding:0 !important;
+  border:none !important;
+  border-radius:8px !important;
+  color:var(--tone79) !important;
+  background:var(--tint79) !important;
+  cursor:pointer;
+}
+.board .empty {margin:3px 0 0 37px;color:#61746b;font-size:13px;line-height:1.4}
+.board .list {margin:9px 0 0;padding:0;list-style:none;container-type:inline-size}
+.board .row {
+  display:grid;
+  grid-template-columns:28px minmax(0,1fr) auto;
+  align-items:start;
+  gap:6px;
+  padding:10px 0;
+  border-top:1px solid #e6ede9;
+}
+.row:last-child {padding-bottom:1px}
+.row[data-due=late] {--tone79:#a03126;--tint79:#ffebe7}
+.row[data-due=future] {--tone79:#145f9f;--tint79:#e9f4ff}
+.board .row :is(button,a) {
+  appearance:none;
+  display:grid;
+  place-items:center;
+  padding:0;
+  background:none;
+  border:none;
+  border-radius:7px;
+  width:28px;
+  height:28px;
+  min-height:0;
+  color:#587068;
+  cursor:pointer;
+  box-shadow:none;
+}
+.board .row .copy {
+  width:100%;
+  height:auto;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:3px;
+  overflow-wrap:anywhere;
+  text-align:left;
+  padding:3px 0;
+}
+.board .copy strong {font-size:14px;line-height:1.4;font-weight:680;color:var(--ink79)}
+.board .copy small {color:#61746b;font-size:13px;line-height:1.4;white-space:pre-wrap}
+.board .meta {margin-top:2px;color:#61746b;font-size:12px;flex-wrap:wrap}
+.board .date {font-size:12px;line-height:1.4;border-radius:7px;padding:3px 7px;gap:4px}
+.board .row .complete svg {box-sizing:border-box;width:19px;height:19px;border-radius:50%;border:1.6px solid var(--tone79);stroke:transparent}
+.board .complete:hover svg {stroke:var(--tone79);background:var(--tint79)}
+.board .tools {gap:1px}
+.board .tools :is(button,a):hover {color:#135e45;background:#e8f5ef}
+.board .tools button:last-child:hover {color:#a03126;background:#ffebe7}
+.board .copy:hover strong {text-decoration:underline;text-underline-offset:3px}
+.board .row :disabled {opacity:.55;cursor:wait}
+.board :is(button,a):focus-visible {outline:2px solid #168368;outline-offset:1px}
+@container (max-width:350px) {
+  .board .row {grid-template-columns:28px minmax(0,1fr);row-gap:0}
+  .board .tools {grid-column:2;justify-content:flex-end}
+}
+@media(max-width:1290px) {
+  .board[data-tasks79] .title h2,
+  .board[data-tasks79] :global(#todoist-notes-panel) .title h2 {font-size:14px !important}
+  .board .title {gap:5px}
+  .board .symbol {width:24px;height:24px}
+  .board .empty {margin-left:29px}
+}

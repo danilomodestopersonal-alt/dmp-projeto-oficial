@@ -10,9 +10,8 @@ async function check({start,resize,visible,click,wait,inspect,runJS,shot}){
   await visible('[data-finance-tab="summary"]');
   if(width<1000){
    await visible('[data-recent]');
-   A.equal(await runJS('!!document.querySelector("[data-nav78], [data-summary78], [data-header78]")'),false);
-   A.match(await runJS('document.querySelector("[data-finance-tab] > nav").textContent'),/Fechamento/);
-   continue;
+   A.equal(await runJS('!!document.querySelector("[data-nav78], [data-summary78], [data-header78]")'),true);
+   A.match(await runJS('document.querySelector("[data-finance-tab] > nav").textContent'),/Conferência/);
   }
   await visible('[data-summary78]');await visible('[data-header78] select');
   A.equal(await runJS('document.querySelectorAll("[data-header78] select, [data-header78] input").length'),1);

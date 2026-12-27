@@ -69,6 +69,8 @@ import {projectRoster} from "@/lib/calendar/roster";
 
 import logoPresentation from "./navigation/LogoPresentation.module.css";
 import homeCentral from "./HomeCentral.module.css";
+import {Commitments79, InboxHead79, TaskRows79, taskColumns79} from "./home/TaskBoard79";
+import tasks79 from "./home/TaskBoard79.module.css";
 import homeVisual from "./home/HomeAppearance.module.css";
 import {useHomeAppearance} from "./home/appearance";
 import HomeIcon from "./home/HomeIcon";
@@ -1735,6 +1737,11 @@ fetch("/api/google/status")
     const filteredHistory = allHistory.filter(({student,session}) => { const q=normalizeName(historySearch); const matchText=!q || normalizeName(`${session.date} ${student.name} ${session.workoutName} ${session.focus||""} ${session.notes} ${session.completedExercises.map(ex=>ex.name).join(" ")}`).includes(q); const matchSource=historySource==="ALL" || (session.source||"PLANNED")===historySource; const now=today(); const cutoff=historyPeriod==="30"?dateOffset(now,-29):historyPeriod==="90"?dateOffset(now,-89):historyPeriod==="YEAR"?`${now.slice(0,4)}-01-01`:""; const matchPeriod=!cutoff||session.date>=cutoff; return matchText&&matchSource&&matchPeriod; });
 
     const TaskGroup=wideWorkspace?"div":Fragment;
+    const board79=wideWorkspace?taskColumns79(notes):null;
+    const noteActions79={
+      today:todayKey,busy:notesBusy,edit:startEditingNote,priority:todoistPriorityValue,dueLabel:formatNoteDue,
+      complete:(note:DmpNote)=>void patchNote(note.id,{done:true}),remove:(note:DmpNote)=>void removeNote(note.id)
+    };
     const homeDate=new Date(todayKey+"T12:00:00");
     const homeMonth74=homeDate.toLocaleDateString("pt-BR",{month:"long"});
     const monthLabel74=homeMonth74.charAt(0).toUpperCase()+homeMonth74.slice(1);
@@ -1783,9 +1790,13 @@ fetch("/api/google/status")
               <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide lateral={wideWorkspace} desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               {!wideWorkspace&&<div id="month-home57" className="today-highlight-grid todoist-home-grid"/>}
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
-              <TaskGroup {...(wideWorkspace?{className:"desk-tasks"}:{})}>
-              <div id="home-desktop-commitments"/>
+              <TaskGroup {...(wideWorkspace?{className:"desk-tasks "+tasks79.board,"data-tasks79":""}:{})}>
+              {board79?<Commitments79 items={board79.scheduled} actions={noteActions79} add={()=>{
+                setComposeTask(true);
+                requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus());
+              }}/>:<div id="home-desktop-commitments"/>}
               <section className="panel notes-panel todoist-notes-panel" id="todoist-notes-panel" data-home-size-key="notes">
+                {board79?<InboxHead79 count={board79.inbox.length} expanded={composeTask} toggle={()=>setComposeTask(value=>!value)}/>:
                 <div className="panel-head todoist-panel-head">
                   <div>
                     <p className="todoist-kicker">TODOIST</p>
@@ -1794,7 +1805,7 @@ fetch("/api/google/status")
                   </div>
                   <button type="button" className="primary" aria-expanded={composeTask} aria-controls="desk-compose" onClick={()=>setComposeTask(value=>!value)}>{composeTask?"Recolher":"+ Nova tarefa"}</button>
                   <a className="secondary todoist-open-link" href="https://app.todoist.com/app/inbox" target="_blank" rel="noreferrer">Abrir Todoist</a>
-                </div>
+                </div>}
 
                 <div id="desk-compose" className="todoist-create-box" hidden={!composeTask}>
                   <input className="note-title-input todoist-task-title-input" value={newNoteTitle} onChange={e=>setNewNoteTitle(e.target.value)} placeholder="Nome da tarefa"/>
@@ -1823,7 +1834,7 @@ fetch("/api/google/status")
 
                 {notesError?<div className="todoist-error"><strong>Integrações</strong><span>{notesError}</span></div>:null}
 
-                {notes.length?
+                {board79?<TaskRows79 items={board79.inbox} actions={noteActions79}/>:notes.length?
                   <div className="todoist-task-list">
                     {notes.map(note=>
                       <article className={`todoist-task-row priority-${todoistPriorityValue(note)}`} key={note.id}>
@@ -3214,7 +3225,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
 
       {!wide?<MiniMonthCalendar onSelect={onAgenda} notes={notes}/>:null}
 
-      {desktop?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():commitmentsReady?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():null}
+      {!wide&&(desktop?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():commitmentsReady?(()=>{const slot=document.getElementById("home-desktop-commitments");return slot?createPortal(commitmentsCard,slot):null;})():null)}
 
       {wide&&summaryTarget?createPortal(summaryCard,summaryTarget):summaryCard}
 

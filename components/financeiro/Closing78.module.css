@@ -83,3 +83,25 @@
   .daily,.turn {grid-template-columns:minmax(0,1fr)}
   .feed {height:auto;max-height:410px}
 }
+
+@media screen and (max-width:999.98px) {
+ .daily,.turn,.review,.left,.closing,.changes{grid-template-columns:minmax(0,1fr);gap:10px}
+ .review{grid-template-rows:auto}
+ .openCards,.closeButtons{gap:8px;margin-block:12px}
+ .openCards button{padding:11px;gap:8px;border-radius:13px;grid-template-columns:minmax(0,1fr)}
+ .openCards button span:first-child{font-size:13px;gap:5px;flex-wrap:wrap}
+ .openCards button span:first-child svg{width:25px;height:25px;padding:4px}
+ .openCards strong{font-size:clamp(16px,4.7vw,22px)}
+ .openCards button span:last-child{padding-top:9px;font-size:12px;text-align:left;gap:3px}
+ .statusLine,.statusLine button,.pix>div,.readActions,.outcome,.option,.simTotal{gap:6px;flex-wrap:wrap}
+ .statusLine button:last-child{margin:0}
+ .statusLine button{min-height:36px}
+ .difference{gap:12px;padding:16px}
+ .difference h2,.difference p{color:white!important}
+ .event,.reviewLine{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 9px;padding:11px 0}
+ .event>small,.reviewLine>strong{grid-row:2;grid-column:2;font-size:12px}
+ .event>svg,.reviewLine>svg{grid-row:1;grid-column:3}
+ .history{flex-wrap:wrap;gap:6px}
+ .history>div:first-child{flex-basis:65%}
+ .closeButtons{grid-template-columns:minmax(0,1fr)}
+}

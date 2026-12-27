@@ -17,3 +17,31 @@
 .tabs button:focus-visible,.picker :focus-visible{outline:3px solid #42ae94;outline-offset:-3px}
 @media(max-width:1160px){.tabs button{padding-inline:10px}.heading{gap:11px}}
 @media print{.heading,.tabs{display:none!important}}
+
+/* P79 • Mesmos destinos, sem rolagem lateral no telefone. */
+@media screen and (max-width:999.98px){
+ .heading,.tabs{background:#0f493c;box-sizing:border-box}
+ .heading{padding:10px 12px 6px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+ .heading h1{font-size:22px;letter-spacing:-.6px;margin:0}
+ .state,.cloud{font-size:11px;gap:4px}
+ .state{padding:5px 7px}.cloud svg{height:15px;width:15px}
+ .caption{display:none}
+ .picker{grid-column:1/-1;width:100%;padding:0;min-width:0}
+ .picker label{flex:1 1 auto;min-width:0;justify-content:center;padding:0 5px}
+ .picker :is(select,input){font-size:14px;max-width:100%;min-width:0;height:38px;text-align:center}
+ .picker button{width:44px;height:42px}
+ .tabs{display:grid;grid-template-columns:.95fr .95fr 1.13fr .97fr;gap:3px;padding:3px 8px 10px;margin:0 -10px 2px}
+ .tabs button{padding:5px 2px;min-height:42px;line-height:1.13;white-space:normal;font-size:clamp(11.5px,3vw,14px);font-weight:650;min-width:0;gap:4px}
+ .tabs button span{overflow-wrap:normal;hyphens:auto}
+ .tabs button svg{display:none}
+ .tabs button[aria-current]{color:#0c392b;background:#dffa81}
+}
+@media screen and (min-width:580px) and (max-width:999.98px){
+ .heading{display:flex;gap:12px}.picker{width:auto;margin-left:auto}
+ .tabs button svg{display:block}
+}
+@media screen and (max-width:359px){
+ .heading{grid-template-columns:1fr auto}.cloud{grid-column:2;grid-row:2}.state{justify-self:end}.heading h1{grid-row:span 2}
+ .picker label>svg{display:none}.picker :is(select,input){font-size:13px}
+ .tabs{gap:2px;padding-inline:4px}.tabs button{font-size:10.8px}
+}

@@ -47,3 +47,19 @@
   .panel {margin-top:10px;box-shadow:none;break-inside:avoid}
   .page * {print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+@media screen and (max-width:999.98px) {
+ .page,.dialog{--pad78:13px;--font78:14px;min-width:0}
+ .page{grid-template-columns:minmax(0,1fr);gap:10px}
+ .page :is(section,div,button),.dialog :is(div,section,button){min-width:0}
+ .toolbar,.heading,.actions,.heading h2,.row,.dialog header{gap:7px}
+ .toolbar>.tabs{display:flex;width:100%;gap:3px}
+ .toolbar>.tabs button{flex:1 1 auto;min-height:40px;padding:6px;font-size:13px}
+ .toolbar .actions{width:100%;justify-content:space-between}
+ .actions .button,.actions .primary,.heading .button{min-height:40px;padding:8px 12px}
+ .toolbar .actions>*{flex:1 1 auto}
+ .heading h2{font-size:17px}
+ .dialog,.dialog[data-wide=true]{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:90dvh}
+ .dialog header{padding:12px}.dialog h2{font-size:18px}.dialog .row{flex-wrap:wrap}
+ .dialog header button{flex-shrink:0}
+}

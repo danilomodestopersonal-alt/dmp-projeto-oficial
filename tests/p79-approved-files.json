@@ -1,0 +1,62 @@
+{
+  "base": "0f35860269ab07609971039b9b3378f0e8bb4e62",
+  "baseTree": "93e8a29cb96bab65c6b35c788ed95129bcd85979",
+  "files": {
+    "components/DmpApp.tsx": {
+      "before": "9db00fe018dd2a2bc044dc3952b8a235340119da5fc7ec3cde0e2d715394fdda",
+      "after": "7e2fbecfea70fb6b45985b03afbac6e31e2abb66330fe715719227eaf77f53d3"
+    },
+    "components/desktop/AgendaAbsence79.module.css": {
+      "before": null,
+      "after": "f9c2697469fce7cafa290d8e636e945aa55590943888df4e9a532eded859fe44"
+    },
+    "components/desktop/AgendaWeek52.tsx": {
+      "before": "4eaacc76b50e4c618c3903ad35afe7608f3676e947a5a65ab6f9882e4856db51",
+      "after": "fca6e5c002b3af3dd02868a3a53175d0ac1c2d8e4bf1e352222822f6b57d7d0c"
+    },
+    "components/financeiro/Closing78.module.css": {
+      "before": "0b929b2f1e445d72106839b9716527cf37d82fd084b3c893d33988b9903ca3bf",
+      "after": "5370eb6a2a7ed80ee79a0f645a83442bdbbea17e5a5d8d8665e7823edb0e3924"
+    },
+    "components/financeiro/Closing78.tsx": {
+      "before": "b4b7d36d629943d3f5e5df59ac361e6da72382068f471efef25d1525381d4d50",
+      "after": "39e2f372a85282f3fd56cd70d55795b0bd999cfd3979e9564a303630a7022934"
+    },
+    "components/financeiro/Desktop78.module.css": {
+      "before": "77d9ff7563347196de26742053f7fb70b0bfcfc5c0ec9504552a93c780cefd8d",
+      "after": "cead9834e27265a9465c6e6176c931920d6f1e5a9b06b8b255abe57128e8493a"
+    },
+    "components/financeiro/Desktop78.tsx": {
+      "before": "4be87e18138c491e304658a37bef4da78f60fa712705e0897a657a92b43f565e",
+      "after": "770096f8be01e276d78146ac20f00521d4427f1ce467414fee1c8a900e1c9788"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "48bcf2c4a24df50a3ce008904deb215b9e5bee48ad6446b183a572c791446203",
+      "after": "984d04f3fea402226e7a11b152eeface87b32349cf664e1241726feca7fc7e4d"
+    },
+    "components/financeiro/Insights78.module.css": {
+      "before": "26880ac616b3c76666d3ceaa04d0f9c2d89ff70d72ed7816653e22368b90a7e9",
+      "after": "c1e2826a54062d9ac980e194960aeb08b1e2c855318da495501b9bfe6333aa8c"
+    },
+    "components/financeiro/Manage78.module.css": {
+      "before": "542802ca6a8aef6a9859245a20a595e52167bffdc6260fa8309c4fe72430b6f1",
+      "after": "8a2b62bc0c5135e6b98ebc38acddc6a64360ba1ffa7ae6576357d4389279010a"
+    },
+    "components/financeiro/Reports78.module.css": {
+      "before": "592a8ed65570d8800fccde64a81b1200491b09d26cf3996a964d5990caf67432",
+      "after": "fd36acc67393b93f4bc2845a47cd350b16c373443ee96a78a5d5812be2c26648"
+    },
+    "components/financeiro/Summary78.module.css": {
+      "before": "42d6fc052ed2da9269d94f0197ceba7b57a4b924e44ea5174101a8727454126b",
+      "after": "a0493d641042685a5efb9069581ece235dc7b77c7951fed3e4aaea9173d0833c"
+    },
+    "components/home/TaskBoard79.module.css": {
+      "before": null,
+      "after": "2cac2f7735bfa670e26311a60bf07529592f0ff7d05d11ebacf4aae768781353"
+    },
+    "components/home/TaskBoard79.tsx": {
+      "before": null,
+      "after": "1a5db58f44063016a8ed11b703bc9a70360b7793e20d56242f11e67b3b1b3623"
+    }
+  }
+}

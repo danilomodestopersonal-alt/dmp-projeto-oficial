@@ -208,3 +208,68 @@
   .shortcuts button{padding:12px}
   .shortcuts .badge{display:none}
 }
+
+@media screen and (max-width:999.98px) {
+ .manage{--gap:10px;--pad:12px;grid-template-columns:minmax(0,1fr);font-size:14px}
+ .manage .side,.manage .expenseGrid,.manage .dsGrid{grid-template-columns:minmax(0,1fr)}
+ .head,.divider{gap:6px}
+ .head .primary,.head .history,.divider button{min-height:38px;font-size:13px;padding:7px 9px}
+ .manage h2{gap:7px}
+ .manage .badge{width:29px;height:29px}
+ .stat .statText{font-size:13px}
+ .stat .statText strong{font-size:clamp(15px,3.8vw,21px)}
+ .tools{margin:10px 0;gap:8px}
+ .tools .tabs{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;gap:1px}
+ .tools .tabs button{min-height:38px;font-size:12px;padding:3px 0;line-height:1.15;white-space:normal}
+ .tools .search{margin:0;flex:1 1 100%;width:100%;max-width:100%;min-width:0}
+ .manage .table,.manage .table tbody{display:block;width:100%;min-width:0}
+ .manage .table thead,.manage .table thead tr{display:flex;justify-content:flex-end;background:transparent}
+ .table thead th:not(:nth-child(2)){position:absolute;clip-path:inset(50%);height:1px;width:1px!important;overflow:hidden;padding:0}
+ .manage .table thead th:nth-child(2){width:auto;background:none;padding:0 2px;text-align:right}
+ .table .sort{font-size:12px;height:30px;font-weight:600;color:var(--muted)}
+ .table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto auto;gap:7px 4px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+ .manage .table tbody tr td{padding:0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:left;min-width:0;font-size:13px}
+ .manage .table tbody td:first-child{grid-column:1/3;grid-row:1}
+ .manage .table .identity{gap:8px}.table .identity button{font-size:15px;line-height:1.24}
+ .manage .table tbody td:nth-child(2){grid-column:3;grid-row:1;text-align:right;color:var(--muted);font-size:12px}
+ .manage .table tbody td:nth-last-child(2){grid-column:1/2;grid-row:3}
+ .manage .table tbody td:last-child{grid-column:2/-1;grid-row:3;text-align:right}
+ .table .actions{justify-content:flex-end;gap:7px}
+ .table .actions button{min-height:38px}
+ .table .actions .more>button{width:38px;justify-content:center}
+ .table .status{font-size:11px;padding:5px 7px;gap:3px}
+ .manage .table tbody td.number{grid-row:2;background:#f5f9f7;padding:7px 4px;border-radius:7px;font-size:clamp(11.4px,3.18vw,14px)}
+ .table td.number:before{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-bottom:3px}
+ .personal td:nth-child(3):before{content:"Mensalidade"}.personal td:nth-child(4):before{content:"Recebido"}.personal td:nth-child(5):before{content:"A receber"}
+ .expenses td:nth-child(3):before{content:"Valor da conta"}
+ .manage .table.expenses tbody td.number{grid-column:1/3;background:transparent;font-size:16px;padding:0}
+ .manage .table.expenses tbody td:nth-last-child(2){grid-row:2;grid-column:3;text-align:right}
+ .manage .table.expenses tbody td:last-child{grid-column:1/-1}
+ .table .menu{width:max-content;max-width:min(260px,78vw)}
+ .manage .table tbody td[colspan]{display:block;grid-column:1/-1;grid-row:auto}
+ .shortcuts button{font-size:13px;overflow-wrap:anywhere;padding:10px}
+}
+@media screen and (max-width:660px) {
+ .manage .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .manage .stat{gap:6px;padding:10px;min-height:66px;border-radius:14px}
+ .manage .stat:first-child{grid-column:1/-1}
+ .manage .stat:first-child .statText{display:flex;flex:1;align-items:center;justify-content:space-between;flex-wrap:wrap}
+ .manage .stat:not(:first-child)>.badge,.stat:not(:first-child)>svg{display:none}
+ .manage .stat:not(:first-child) .statText{font-size:13px}
+ .manage .stat .statText strong{font-size:clamp(16px,4.6vw,21px)}
+ .manage .head h2{width:100%}
+ .head .primary{margin-left:auto}
+ .head .history,.head .primary{padding-inline:6px}
+ .manage .compositionBody,.manage .register,.manage .shortcuts{grid-template-columns:minmax(0,1fr)}
+ .manage .chart{width:min(66vw,212px)}
+ .manage .legendItem{padding:10px 0;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .manage .legendItem .badge{display:none}
+ .manage .balance,.manage .entry,.manage .total,.manage .bucket{flex-wrap:wrap;gap:6px}
+ .manage .extras{padding:10px;font-size:14px}
+}
+@media screen and (max-width:999.98px) {
+ .manage .table tbody tr td{height:auto;min-height:0}
+ .manage .table tbody tr td:first-child{width:auto}
+ .manage .table :is(.link,.pay,.receive){white-space:normal}
+ .manage .tools .tabs{flex:1 1 100%}
+}
