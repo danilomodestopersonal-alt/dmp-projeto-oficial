@@ -359,6 +359,8 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const widgetNavigationHandled=useRef<string|null>(null);
   const [widgetAgendaOccurrence,setWidgetAgendaOccurrence]=useState<WidgetOccurrence|null>(null);
   const sessionReturnView = useRef<View>("student");
+  const [homePresence,setHomePresence]=useState<{studentId:string;slot:CalendarEvent}|null>(null);
+  useEffect(()=>{if(view!=="attendance-session")setHomePresence(null);},[view]);
   const browserHistoryReady = useRef(false);
   const browserBackRestoring = useRef(false);
   useEffect(() => {
@@ -1787,7 +1789,11 @@ fetch("/api/google/status")
               </div>}
               <section className={`dashboard-content home-main-content home-scroll74 ${homeCentral.central}`}>
               <div data-home-size-key="highlights"><TodayHighlights trainingStatus={trainingStatus} retryTraining={()=>setTrainingRetry(n=>n+1)} wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}} onOpenNote={note=>window.open(`https://app.todoist.com/app/task/${encodeURIComponent(note.id)}`,"_blank","noopener,noreferrer")} onCompleteNote={note=>void patchNote(note.id,{done:true})} onNotes={()=>{if(wideWorkspace){setComposeTask(true);requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#desk-compose input")?.focus({preventScroll:true}));}document.getElementById("todoist-notes-panel")?.scrollIntoView({behavior:"smooth",block:"start"});}}/></div>
-              <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide lateral={wideWorkspace} desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
+              <div data-home-size-key="calendar">{calendarWarning}{calendarLoading&&calendarEvents.length>0?<span role="status">Atualizando agenda…</span>:null}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide lateral={wideWorkspace} desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions} onOpenAgenda={() => setView("agenda")} onOpenStudent={openStudent} onStartStudent={(id,mode)=>startStudentFlow(id,mode,"today")}
+                onPresenceAt={(studentId,slot)=>{
+                  setHomePresence({studentId,slot});
+                  startStudentFlow(studentId,"attendance","today");
+                }} onAbsence={registerAbsence} onOpenKids={openKidsCalendarEvent}/></div>
               {!wideWorkspace&&<div id="month-home57" className="today-highlight-grid todoist-home-grid"/>}
               <RoutineToday onOpen={()=>{sessionStorage.setItem("dmp.performance.openRoutine","1");setSelectedPerformanceActivityId(null);setView("performance");}}/>
               <TaskGroup {...(wideWorkspace?{className:"desk-tasks "+tasks79.board,"data-tasks79":""}:{})}>
@@ -2122,7 +2128,15 @@ fetch("/api/google/status")
   if(view==="historical-workout"&&historicalSessionPreview)return <ModuleSurface choices={moduleAppearance} module="treinos"><HistoricalWorkoutScreen student={selectedStudent} session={historicalSessionPreview} onBack={()=>{setHistoricalSessionPreview(null);if(new URLSearchParams(window.location.search).get("mode")==="historical-session"&&window.opener){window.close();return;}setTab("history");setView("student");}} onUseToday={editedSession=>{setSessionToReuse({...editedSession,completedExercises:editedSession.completedExercises.map(exercise=>({...exercise}))});setHistoricalSessionPreview(null);setSelectedWorkoutId(null);sessionReturnView.current="student";if(new URLSearchParams(window.location.search).get("mode")==="historical-session")window.history.replaceState(null,"","/app");setView("free-session");}} onSaveAsWorkout={(slot,editedSession,protocol)=>saveHistoricalSessionAsWorkout(editedSession,slot,protocol)} /></ModuleSurface>;
   if (view === "workout-editor") return <ModuleSurface choices={moduleAppearance} module="treinos"><WorkoutEditor student={selectedStudent} workout={selectedWorkoutId ? selectedWorkout : null} slot={workoutEditorSlot} exerciseCatalog={exerciseCatalog} personalTemplates={personalWorkoutTemplates} onTemplatesChange={setPersonalWorkoutTemplates} onBack={() => {setTab("workouts");setView("student");}} onSave={saveWorkout} /></ModuleSurface>;
   if (view === "planned-session") return <ModuleSurface choices={moduleAppearance} module="treinos"><PlannedSession student={selectedStudent} workout={selectedWorkout} onBack={() => setView("student")} onSave={saveSession} /></ModuleSurface>;
-  if (view === "attendance-session") return <ModuleSurface choices={moduleAppearance} module="treinos"><AttendanceSessionScreen student={selectedStudent} onBack={() => setView("student")} onSave={saveSession} /></ModuleSurface>;
+  if (view === "attendance-session") {
+    const slot=homePresence?.studentId===selectedStudent.id ? homePresence.slot : undefined;
+    return <ModuleSurface choices={moduleAppearance} module="treinos">
+      <AttendanceSessionScreen student={selectedStudent} slot={slot} onBack={()=>{
+        setView(slot?"today":"student");
+        sessionReturnView.current="student";
+      }} onSave={saveSession}/>
+    </ModuleSurface>;
+  }
   return <ModuleSurface choices={moduleAppearance} module="treinos"><FreeSessionScreen student={selectedStudent} initialSession={sessionToReuse} onBack={() => {setSessionToReuse(null);setView(wideWorkspace&&sessionReturnView.current==="workouts-overview"?"workouts-overview":"student");sessionReturnView.current="student";}} onSave={session=>{setSessionToReuse(null);void saveSession(session);}} /></ModuleSurface>;
 }
 
@@ -2140,7 +2154,7 @@ function completedWorkoutStatusLabel(student:Student,session:Session|null|undefi
   return "Treino finalizado";
 }
 
-function CalendarTodayPanel({desktopUpdated,lateral=false,wide=false,desktopTone=false,mobileCorrections=false,onCorrected,kidsData,onKidsData,status,events,loading,sync,students,todaySessions,onOpenAgenda,onOpenStudent,onStartStudent,onAbsence,onOpenKids}:{desktopUpdated?:string;lateral?:boolean;wide?:boolean;desktopTone?:boolean;mobileCorrections?:boolean;onCorrected:(students:Student[])=>void;kidsData:KidsData|null;onKidsData:(data:KidsData)=>void;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];todaySessions:{student:Student;session:Session}[];onOpenAgenda:()=>void;onOpenStudent:(id:string,tab?:StudentTab)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onAbsence:(student:Student,event:CalendarEvent)=>void;onOpenKids:(event:CalendarEvent)=>void}) {
+function CalendarTodayPanel({desktopUpdated,onPresenceAt,lateral=false,wide=false,desktopTone=false,mobileCorrections=false,onCorrected,kidsData,onKidsData,status,events,loading,sync,students,todaySessions,onOpenAgenda,onOpenStudent,onStartStudent,onAbsence,onOpenKids}:{desktopUpdated?:string;onPresenceAt?:(studentId:string,event:CalendarEvent)=>void;lateral?:boolean;wide?:boolean;desktopTone?:boolean;mobileCorrections?:boolean;onCorrected:(students:Student[])=>void;kidsData:KidsData|null;onKidsData:(data:KidsData)=>void;status:{configured:boolean;connected:boolean};events:CalendarEvent[];loading:boolean;sync:{dailyAt:string;weeklyAt:string;weeklyCount:number};students:Student[];todaySessions:{student:Student;session:Session}[];onOpenAgenda:()=>void;onOpenStudent:(id:string,tab?:StudentTab)=>void;onStartStudent:(id:string,mode:"session"|"free"|"attendance")=>void;onAbsence:(student:Student,event:CalendarEvent)=>void;onOpenKids:(event:CalendarEvent)=>void}) {
   todaySessions=todaySessions.filter(item=>operationalSession(item.session));
   const completedIds=new Set(todaySessions.filter(item=>item.session.source!=="ABSENCE").map(item=>item.student.id));
   const absentIds=new Set(todaySessions.filter(item=>item.session.source==="ABSENCE").map(item=>item.student.id));
@@ -2157,7 +2171,7 @@ function CalendarTodayPanel({desktopUpdated,lateral=false,wide=false,desktopTone
   displayEvents.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
   const tones=desktopTone?lessonTones(displayEvents,Date.now(),e=>!e.cancelled&&!fixedById.has(e.id)&&
     (!!kidsCalendarRequest(e)||getCalendarEventStudents(e,students).length>0)):undefined;
-  return <section className="panel calendar-today-panel calendar-today-panel-clickable" onClick={event=>{const target=event.target as HTMLElement;if(target.closest("button,a,input,select,textarea,label"))return;onOpenAgenda();}}><div className="panel-head"><div><h2>{wide?<button type="button" className="agendaTitle52" onClick={onOpenAgenda}>{desktopUpdated!==undefined&&<span className="glyph58"><HomeIcon58 name="agenda"/></span>}Agenda de hoje</button>:"Agenda de hoje"}</h2>
+  return <section className="panel calendar-today-panel calendar-today-panel-clickable" onClick={event=>{const target=event.target as HTMLElement;if(target.closest("button,a,input,select,textarea,label,.calendar-student-actions"))return;onOpenAgenda();}}><div className="panel-head"><div><h2>{wide?<button type="button" className="agendaTitle52" onClick={onOpenAgenda}>{desktopUpdated!==undefined&&<span className="glyph58"><HomeIcon58 name="agenda"/></span>}Agenda de hoje</button>:"Agenda de hoje"}</h2>
     {desktopUpdated!==undefined
       ? status.connected&&desktopUpdated&&<p className="calendar-auto-sync updated58"><HomeIcon58 name="refresh"/>Atualizado às {desktopUpdated}</p>
       : status.connected?<p className="calendar-auto-sync">↻ Atualização automática ativa{sync.dailyAt?` · última ${formatSyncTime(sync.dailyAt)}`:""}</p>:null}</div>{!wide&&<button className="secondary" onClick={onOpenAgenda}>Abrir agenda</button>}</div>
@@ -2193,7 +2207,9 @@ function CalendarTodayPanel({desktopUpdated,lateral=false,wide=false,desktopTone
     }}
   ><svg viewBox="0 0 24 24" aria-hidden="true" className="calendar-whatsapp-icon"><path fill="currentColor" d="M12.04 2a9.84 9.84 0 0 0-8.39 14.98L2 22l5.18-1.62A9.96 9.96 0 1 0 12.04 2Zm0 17.93a8.02 8.02 0 0 1-4.09-1.12l-.29-.17-3.07.96 1-2.99-.19-.31a7.91 7.91 0 1 1 6.64 3.63Zm4.4-5.93c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19-.71-.63-1.19-1.42-1.33-1.66-.14-.24-.02-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.51.1.46-.07 1.43-.58 1.63-1.15.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg></button>:null}
   <button className="calendar-slot-student-name" title={student.name} onClick={()=>onOpenStudent(student.id)}>{student.name}</button>{wide?<span className="last52">Última presença {lastConfirmedPresence(student.sessions,localDay())?.slice(5).split("-").reverse().join("/")||"—"}</span>:<LastPresence sessions={student.sessions}/>}
-</span><span className={latestAssessment?(assessmentExpired?"home-assessment-badge expired":"home-assessment-badge ok"):"home-assessment-badge none"}>{wide?(latestAssessment?"Avaliação "+formatDate(latestAssessment.date):"Sem avaliação"):latestAssessment?`📏 ${formatDate(latestAssessment.date)}`:"📏 Sem avaliação"}</span>{done?<button type="button" className="status-chip ok home-completed-workout" onClick={()=>onOpenStudent(student.id,"history")} title="Abrir treino realizado">✓ {completedWorkoutStatusLabel(student,completedSession)}</button>:absent?(()=>{const absence=todaySessions.find(item=>item.student.id===student.id&&item.session.source==="ABSENCE"&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id))?.session;return absence?<AttendanceCorrection studentId={student.id} session={absence} onCorrected={onCorrected}/>:<span className="status-chip absent">Ausente</span>;})():null}<HomeStudentActions settled={done||absent} onHistory={()=>onOpenStudent(student.id,"history")} onRegister={()=>onStartStudent(student.id,"free")} onPresence={()=>onStartStudent(student.id,"attendance")} onAbsence={()=>void onAbsence(student,event)}/></div>})}</div>:null}</div>{!sideTime&&flag}</article>})}</div> : !status.configured ? <div className="calendar-empty"><strong>Integração pronta no aplicativo</strong><span>Falta apenas configurar as credenciais do Google para conectar sua agenda.</span></div> : !status.connected ? <div className="calendar-empty"><strong>Google Agenda ainda não conectado</strong><span>Abra a aba Agenda e toque em “Conectar Google”.</span></div> : loading ? <div className="calendar-empty"><span>Carregando compromissos...</span></div> : <div className="calendar-empty"><strong>Nenhum compromisso hoje</strong><span>Sua agenda Google está conectada.</span></div>}
+</span><span className={latestAssessment?(assessmentExpired?"home-assessment-badge expired":"home-assessment-badge ok"):"home-assessment-badge none"}>{wide?(latestAssessment?"Avaliação "+formatDate(latestAssessment.date):"Sem avaliação"):latestAssessment?`📏 ${formatDate(latestAssessment.date)}`:"📏 Sem avaliação"}</span>{done?<button type="button" className="status-chip ok home-completed-workout" onClick={()=>onOpenStudent(student.id,"history")} title="Abrir treino realizado">✓ {completedWorkoutStatusLabel(student,completedSession)}</button>:absent?(()=>{const absence=todaySessions.find(item=>item.student.id===student.id&&item.session.source==="ABSENCE"&&(!item.session.calendarEvent||item.session.calendarEvent.id===event.id))?.session;return absence?<AttendanceCorrection studentId={student.id} session={absence} onCorrected={onCorrected}/>:<span className="status-chip absent">Ausente</span>;})():null}<HomeStudentActions settled={done||absent} onHistory={()=>onOpenStudent(student.id,"history")} onRegister={()=>onStartStudent(student.id,"free")}
+    onPresence={()=>onPresenceAt?onPresenceAt(student.id,event):onStartStudent(student.id,"attendance")}
+    onAbsence={()=>void onAbsence(student,event)}/></div>})}</div>:null}</div>{!sideTime&&flag}</article>})}</div> : !status.configured ? <div className="calendar-empty"><strong>Integração pronta no aplicativo</strong><span>Falta apenas configurar as credenciais do Google para conectar sua agenda.</span></div> : !status.connected ? <div className="calendar-empty"><strong>Google Agenda ainda não conectado</strong><span>Abra a aba Agenda e toque em “Conectar Google”.</span></div> : loading ? <div className="calendar-empty"><span>Carregando compromissos...</span></div> : <div className="calendar-empty"><strong>Nenhum compromisso hoje</strong><span>Sua agenda Google está conectada.</span></div>}
     {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
     {(!wide||mobileCorrections)&&<AbsenceDateCorrections students={students} onCorrected={onCorrected}/>}
   </section>;
@@ -3144,7 +3160,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
               aria-label={workouts.length?
                 [selectedMetric==="workouts"?"Fechar meus treinos":"Abrir meus treinos",
                  workouts.length===1?"1 treino":workouts.length+" treinos",workouts[0].label,
-                 workouts[0].distance,workouts[0].time].filter(Boolean).join(" · "):metricAction("workouts")["aria-label"]}>
+                 workouts[0].exerciseLabel||[workouts[0].distance,workouts[0].time].filter(Boolean).join(" · ")].filter(Boolean).join(" · "):metricAction("workouts")["aria-label"]}>
               {workouts.length?<WorkoutTile73 workouts={workouts}/>:<>
                 <b>{trainingReady?0:"—"}</b><span className="home-metric-label">Meus treinos</span>
                 <span className="lines54" data-training72={trainingReady?"empty":"info"}>
@@ -5909,12 +5925,30 @@ function FreeSessionScreen({student,initialSession,onBack,onSave,initialDate}:{s
   </section></main>;
 }
 
-function AttendanceSessionScreen({student,onBack,onSave}:{student:Student;onBack:()=>void;onSave:(session:Session)=>void}) {
-  const [sessionDate,setSessionDate]=useState(today());
+function AttendanceSessionScreen({student,slot,onBack,onSave}:{student:Student;slot?:CalendarEvent;onBack:()=>void;onSave:(session:Session)=>Promise<void>}) {
+  const [sessionDate,setSessionDate]=useState(()=>slot?calendarEventDate(slot):today());
   const [notes,setNotes]=useState("");
+  const [saving,setSaving]=useState(false);
+  // A manual change of day must not associate a different date with this lesson.
+  const lesson=slot&&sessionDate===calendarEventDate(slot)?slot:undefined;
+  async function confirmAttendance(){
+    if(saving)return;
+    setSaving(true);
+    try {
+      const calendarEvent=lesson&&{id:lesson.id,summary:lesson.summary,start:lesson.start,end:lesson.end,allDay:lesson.allDay};
+      await onSave({id:crypto.randomUUID(),date:sessionDate,workoutName:"Presença",notes,completedExercises:[],source:"ATTENDANCE",
+        ...(calendarEvent?{calendarEvent}:{})});
+    } finally { setSaving(false); }
+  }
   return <main className="app-page"><Header title={`${student.name} — Presença`} back={onBack}/><section className="content narrow">
     {student.restrictions ? <div className="session-alert"><strong>⚠ Atenção com {student.name}</strong><span>{student.restrictions}</span></div> : null}
-    <article className="panel attendance-panel"><div className="attendance-hero"><div className="attendance-check">✓</div><div><span>Registro simples</span><h1>Marcar que treinou</h1><p>Use quando você quer registrar somente a presença, sem detalhar exercícios.</p></div></div><div className="form-stack"><label>Data<input type="date" value={sessionDate} onChange={e=>setSessionDate(e.target.value)}/></label><label>Observação opcional<textarea rows={5} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex.: sessão curta, chegou atrasado, jogou tênis depois..."/></label><button className="primary finish-button" onClick={()=>onSave({id:crypto.randomUUID(),date:sessionDate,workoutName:"Presença",notes,completedExercises:[],source:"ATTENDANCE"})}>✓ Salvar presença</button></div></article>
+    <article className="panel attendance-panel">
+      <div className="attendance-hero"><div className="attendance-check">✓</div><div><span data-attendance-time={lesson?formatCalendarTime(lesson):undefined}>Registro simples{lesson?" · "+formatCalendarTime(lesson):""}</span><h1>Marcar que treinou</h1><p>Use quando você quer registrar somente a presença, sem detalhar exercícios.</p></div></div>
+      <div className="form-stack">
+        <label>Data<input type="date" value={sessionDate} onChange={e=>setSessionDate(e.target.value)}/></label><label>Observação opcional<textarea rows={5} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex.: sessão curta, chegou atrasado, jogou tênis depois..."/></label>
+        <button type="button" className="primary finish-button" disabled={saving} onClick={confirmAttendance}>✓ Salvar presença</button>
+      </div>
+    </article>
   </section></main>;
 }
 

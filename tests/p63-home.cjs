@@ -107,7 +107,21 @@ async function run(extension,extra){
   const visible=async selector=>wait('document.querySelector('+JSON.stringify(selector)+')?.getBoundingClientRect().width>0');
   const inspect=(fn,arg)=>runJS('('+fn.toString()+')('+JSON.stringify(arg)+')');
   const shot=async name=>fs.writeFileSync(path.join(out,name+'.png'),Buffer.from((await commands('Page.captureScreenshot',{format:'png'})).data,'base64'));
-  if(extension)return await extension({start,resize,visible,click,wait,runJS,delay,inspect,shot});
+  const mouse=async (x,y)=>{
+    await commands('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+    await commands('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+    await commands('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',buttons:0,clickCount:1});
+  };
+  const touch=async (x,y)=>{
+    await commands('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+    try{
+      await commands('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await commands('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }finally{
+      await commands('Emulation.setTouchEmulationEnabled',{enabled:false});
+    }
+  };
+  if(extension)return await extension({start,resize,visible,click,wait,runJS,delay,inspect,shot,mouse,touch});
   const inspectHome=()=>inspect(()=>{
     const all=s=>Array.from(document.querySelectorAll(s)),q=s=>all(s)[0],box=e=>e.getBoundingClientRect();
     const errors=[...window.errors],check=(v,label)=>{if(!v)errors.push(label)};

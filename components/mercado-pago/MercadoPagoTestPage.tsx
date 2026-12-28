@@ -1,7 +1,8 @@
 "use client";
 import {DsReturnReconciliation} from "./DsReturnReconciliation";
 import {pixTitle,type PixMetadata} from "../../lib/mercado-pago/pix-payer";
-import {legacy68} from "../../lib/mercado-pago/legacy68";
+import {cvcInvoice80,suggestions80} from "../../lib/mercado-pago/cvc80";
+import {CvcAction80,useCvc80} from "../financeiro/CvcSuggestions80";
 import { expenseOptionsForPayment } from "../../lib/mercado-pago/expense-options";
 import { outgoingIdentityHint, outgoingIdentityTitle, type OutgoingIdentity } from "../../lib/mercado-pago/outgoing-identity";
 import { ExpenseAllocationEditor, allocationAmount, allocationError, type ExpenseOption, type ExpenseSplit, type RemainderChoice } from "./ExpenseAllocationEditor";
@@ -114,8 +115,6 @@ import {MobileExplanation} from "./MobileExplanation";
 
 export default function MercadoPagoTestPage({wideWorkspace=false,financeData,financeBusy=false,financeRefreshKey=0,onFinanceChanged,onBalanceChanged}:Props&{wideWorkspace?:boolean}){
   const [data,setData]=useState<ApiData|null>(null);
-  const [hidden68,hide68]=useState("");
-  useEffect(()=>{try{hide68(localStorage.getItem("dmp.hideCvcAug68")||"")}catch{}},[])
   const [filter,setFilter]=useState<Filter>("ALL");
   const [q,setQ]=useState("");
   const [loading,setLoading]=useState(true);
@@ -279,7 +278,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
     void load(true);
   },[financeRefreshKey]);
 
-  function defaultChoice(move:Move):Choice{
+  function defaultChoice(move:Move,excludedId=""):Choice{
     const target=move.suggestedTarget||(move.kind==="IN"?"PERSONAL":"EXTRA");
     let targetId="";
     let targetName=move.suggestedTargetName||"";
@@ -290,12 +289,12 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
     }
     if(target==="EXPENSE"&&targetName){
       const matches=expenseOptionsForPayment(currentExpenses,move.dateKey).filter(item=>item.name.toLocaleLowerCase("pt-BR")===targetName.toLocaleLowerCase("pt-BR"));
-      const found=matches.length===1?matches[0]:undefined;
+      const found=matches.length===1 && matches[0].id!==excludedId ? matches[0] : undefined;
       if(found){targetId=found.id;if(found.competence<move.dateKey.slice(0,7))ruleChoice="ONCE";}
     }
     return {receiptDescription:target==="OTHER_RECEIPT"?targetName:"",payerName:move.pix?.payerName||"",target,category:move.category||"Outros",expenseName:move.status==="REVIEW"?"":move.expenseName||move.description,targetId,targetName,ruleChoice,splitPersonal:false,personalSplits:[],splitExpenses:false,expenseSplits:target==="EXPENSE"&&targetId?[{targetId,amount:String(currentExpenses.find(e=>e.id===targetId)?.remaining||0).replace(".",",")}]:[],remainder:"",remainderCategory:"",remainderDescription:""};
   }
-  function choiceFor(move:Move){return choices[move.fingerprint]||defaultChoice(move);}
+  function choiceFor(move:Move){return choices[move.fingerprint]||defaultChoice(move,hiddenId);}
   // An older open form may outlive the report used to build it.
   async function readDecision(response:Response){
     const result=await response.json();
@@ -318,7 +317,6 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   }
 
   const currentExpenses:ExpenseOption[]=financeData?financeData.expenses.map(e=>{const paid=e.payments.reduce((s,p)=>s+p.amount,0);return {id:e.id,name:e.name,competence:e.competence,dueDay:e.dueDay,expectedAmount:e.expectedAmount,paid,remaining:Math.max(0,e.expectedAmount-paid),closed:financeData.competences[e.competence]?.status==="CLOSED"};}):data?.financeContext.expenses||[];
-  const legacy=legacy68(currentExpenses);
   function expenseOptions(move:Move):ExpenseOption[]{
     return currentExpenses.map(item=>{
       const previous=editingId===move.id?move.expenseReconciliation?.allocations.find(a=>a.expenseId===item.id)?.payment.amount||0:0;
@@ -326,6 +324,8 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
       return {...item,expectedAmount:adjustment?.before??item.expectedAmount,paid:item.paid-previous,remaining:item.remaining+previous-(adjustment?adjustment.after-adjustment.before:0)};
     });
   }
+  const cvc=useCvc80(cvcInvoice80(financeData?.expenses || currentExpenses));
+  const hiddenId=cvc.phase==="loading" ? cvc.id : cvc.hiddenId;
   async function saveExpenseAllocation(move:Move,correct=false){
     const choice=choiceFor(move);
     if(financeBusy){setError("Aguarde a gravação do Financeiro antes de conciliar.");return;}
@@ -345,7 +345,7 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
   }
   function allocationEditor(move:Move){
     const choice=choiceFor(move);
-    return <ExpenseAllocationEditor amount={move.amount} date={move.dateKey} expenses={expenseOptions(move)} splits={choice.expenseSplits} remainder={choice.remainder} category={choice.remainderCategory} description={choice.remainderDescription} categories={categories} onChange={expenseSplits=>patchChoice(move,{expenseSplits,ruleChoice:"ONCE"})} onRemainder={(remainder,remainderCategory,remainderDescription)=>patchChoice(move,{remainder,remainderCategory,remainderDescription,ruleChoice:"ONCE"})}/>;
+    return <ExpenseAllocationEditor amount={move.amount} date={move.dateKey} expenses={suggestions80(expenseOptions(move),hiddenId,choice.expenseSplits.map(s=>s.targetId))} splits={choice.expenseSplits} remainder={choice.remainder} category={choice.remainderCategory} description={choice.remainderDescription} categories={categories} onChange={expenseSplits=>patchChoice(move,{expenseSplits,ruleChoice:"ONCE"})} onRemainder={(remainder,remainderCategory,remainderDescription)=>patchChoice(move,{remainder,remainderCategory,remainderDescription,ruleChoice:"ONCE"})}/>;
   }
 
   async function decide(move:Move){
@@ -574,7 +574,15 @@ export default function MercadoPagoTestPage({wideWorkspace=false,financeData,fin
                     <small style={{color:"#71796d"}}>A soma precisa fechar exatamente o valor do PIX. Esta divisão vale somente para esta movimentação.</small>
                   </div>:null}
                   {choice.target==="EXPENSE"?<div className={styles.fullField}>
-                    {!choice.splitExpenses?<><label><span>Conta do plano</span><select value={choice.targetId} onChange={e=>{const item=currentExpenses.find(x=>x.id===e.target.value);patchChoice(move,{targetId:e.target.value,targetName:item?.name||"",expenseSplits:item?[{targetId:item.id,amount:String(item.remaining).replace(".",",")}]:[],...(item&&item.competence<move.dateKey.slice(0,7)?{ruleChoice:"ONCE" as const}:{})});}}><option value="">Selecione...</option>{expenseOptionsForPayment(currentExpenses,move.dateKey).filter(x=>move.dateKey<="2026-08-31"||x.id===choice.targetId||x.id!==legacy?.id||hidden68!==x.id).map(item=><option key={item.id} value={item.id}>{item.name} · {item.competence} · {money.format(item.remaining)} em aberto</option>)}</select></label>{legacy&&move.dateKey>"2026-08-31"&&<details><summary>Cartão CVC · agosto de 2026</summary><p>Este ajuste só muda as sugestões da seleção simples neste navegador. Não registra pagamento nem altera o saldo. Uma conta já selecionada continua visível.</p><button type="button" onClick={()=>{const value=hidden68===legacy.id?"":legacy.id;hide68(value);try{localStorage.setItem("dmp.hideCvcAug68",value)}catch{setMessage("Preferência temporária nesta tela.")}}}>{hidden68===legacy.id?"Mostrar novamente":"Ocultar nas sugestões"}</button></details>}{choice.targetId?allocationEditor(move):null}</>:<>{allocationEditor(move)}<button type="button" className="secondary" onClick={()=>patchChoice(move,{splitExpenses:false,expenseSplits:[]})}>Voltar à seleção simples</button></>}
+                    {!choice.splitExpenses?<><label><span>Conta do plano</span><select value={choice.targetId} onChange={e=>{const item=currentExpenses.find(x=>x.id===e.target.value);patchChoice(move,{targetId:e.target.value,targetName:item?.name||"",expenseSplits:item?[{targetId:item.id,amount:String(item.remaining).replace(".",",")}]:[],...(item&&item.competence<move.dateKey.slice(0,7)?{ruleChoice:"ONCE" as const}:{})});}}><option value="">Selecione...</option>{suggestions80(expenseOptionsForPayment(currentExpenses,move.dateKey),hiddenId,[choice.targetId]).map(item=><option key={item.id} value={item.id}>{item.name} · {item.competence} · {money.format(item.remaining)} em aberto</option>)}</select></label>
+                    {cvc.id && !hiddenId && move.dateKey>"2026-08-31" && currentExpenses.some(x=>x.id===cvc.id && x.remaining>0.005) ?
+                      <details>
+                        <summary>Cartão CVC · agosto de 2026</summary>
+                        <p>Esta opção só muda as sugestões. Para desfazer, abra Despesas de agosto e use o menu da conta.</p>
+                        <CvcAction80 control={cvc}/>
+                      </details> : null}
+                    {cvc.message ? <small role="status">{cvc.message}</small> : null}
+                    {choice.targetId?allocationEditor(move):null}</>:<>{allocationEditor(move)}<button type="button" className="secondary" onClick={()=>patchChoice(move,{splitExpenses:false,expenseSplits:[]})}>Voltar à seleção simples</button></>}
                   </div>:null}
                   {choice.target==="DS_RETURN"?<DsReturnReconciliation fingerprint={move.fingerprint} identity={outgoingIdentityTitle(move.outgoingIdentity)} data={financeData} disabled={financeBusy} onSaved={async()=>{await onFinanceChanged?.();await load(true);}}/>:null}
                   {choice.target==="OTHER_RECEIPT"?<label className={styles.fullField}><span>Motivo do recebimento</span><input required maxLength={300} value={choice.receiptDescription} onChange={e=>patchChoice(move,{receiptDescription:e.target.value,ruleChoice:"ONCE"})} placeholder="Ex.: Venda de equipamento"/></label>:null}

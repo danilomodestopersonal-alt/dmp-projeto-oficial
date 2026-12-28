@@ -5,7 +5,8 @@ export default function HomeStudentActions({settled,onHistory,onRegister,onPrese
     <button type="button" className="secondary compact-action home-workouts-open" onClick={onHistory} title="Abrir histórico do aluno">Histórico</button>
     <span className="calendar-student-actions">
       <button type="button" className="secondary compact-action" onClick={onRegister}>Registrar</button>
-      <button type="button" className="secondary compact-action" onClick={onPresence}>Presença</button>
+      <button type="button" className="secondary compact-action" data-home-presence
+        onClick={event=>{event?.stopPropagation();onPresence();}}>Presença</button>
       <button type="button" className="absence-action compact-action" onClick={onAbsence}>Ausência</button>
     </span>
   </>;

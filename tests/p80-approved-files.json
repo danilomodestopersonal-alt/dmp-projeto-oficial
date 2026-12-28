@@ -1,0 +1,54 @@
+{
+  "base": "8fa45b5e05dec40023883c59a8cf9dd0778862c7",
+  "baseTree": "fa2449206defd77cddc400c4ae21dfceeaf28db1",
+  "files": {
+    "app/api/finance/cvc-suggestions/route.ts": {
+      "before": null,
+      "after": "5f9e8d9396e49c044c2a4567f4c731211074ca6a5acb2c2f4e146a1481f99b6f"
+    },
+    "app/api/widget/today/route.ts": {
+      "before": "06b6fc1aa81ee93b1dd583fce28cec47be435d8ba85117921dcb2feff46ca0d3",
+      "after": "f72802474757df8a216c673a5a5f6f2e0e240087ddcc501dc0f9df153341c743"
+    },
+    "components/DmpApp.tsx": {
+      "before": "7e2fbecfea70fb6b45985b03afbac6e31e2abb66330fe715719227eaf77f53d3",
+      "after": "863a2b30b5d70bd58e451db04bfe1a694c7c927dc134eb763fa7efbe256d5660"
+    },
+    "components/HomeStudentActions.tsx": {
+      "before": "23e1865fd8d9eb785b547ef32a304211d20efe8208812252656b92b4223862d1",
+      "after": "e1931cf356bc3390135c4cb7f8235b5272050b4d1f81876ddc1fe03b2858628e"
+    },
+    "components/financeiro/CvcSuggestions80.tsx": {
+      "before": null,
+      "after": "9a18b4bdeea9a0565e5def9ebb81e6c53b4059628d48d7895166c1ee59e6af13"
+    },
+    "components/financeiro/Manage78.tsx": {
+      "before": "2c1878b2706529ddaa74307c14b83f9bd8d796407cdb5e499470d00b4e4cd2d4",
+      "after": "7c641fffbee1db3b104fe34a390d9c71a938a1c8c3f82f109cacc9a4961b91fc"
+    },
+    "components/home/Workouts73.tsx": {
+      "before": "a0f8720fcdd5e7dab958600e5d10fb055f5caad176be15498022b553f3be84e7",
+      "after": "55b3e178d3efa3fa921738835898291f4e51913cb1c581ee170f8f8b3251f7ce"
+    },
+    "components/home/agenda73.css": {
+      "before": "a0733361203761a7a1d0e180a2a803e1c8cb6d3c6fb23beee864b70df5c27216",
+      "after": "dea7285e441bba2b89022cd3afad746ba2f8e926a903f2be043ce078d6f6d137"
+    },
+    "components/mercado-pago/MercadoPagoTestPage.tsx": {
+      "before": "ac5ef3e9c4c5977f7b72e228732b5ac642634faf1925682884b37253d354b24a",
+      "after": "ba7a4955ccd74a7d1af3f49d0484d33dfeb326ee7dff8fd7862a6f0af4c67086"
+    },
+    "lib/mercado-pago/cvc80.ts": {
+      "before": null,
+      "after": "1325eb8401685c6764f4af9154476a0b76b5055fa2804df978a4540c8f1ae478"
+    },
+    "lib/widget/load-v2.ts": {
+      "before": "cb85de17f9e10390f9443c1b72cb9a46c196699610a8d6a806bec47b5886a7e2",
+      "after": "959abd5021b10caed1e4829e4784a93c663dba652560486e0c09a41ed7dd52c6"
+    },
+    "lib/widget/watch80.ts": {
+      "before": null,
+      "after": "29350f4bb1304bd49eb644b8212417b210e1fe4a48ab4061ad4193d4a98f1302"
+    }
+  }
+}

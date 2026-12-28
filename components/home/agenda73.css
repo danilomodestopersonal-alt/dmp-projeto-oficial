@@ -1,5 +1,21 @@
 /* Agenda de hoje • Personal. A lista de alunos define a altura do horário. */
 @layer dmpDesktop52 {
+  /* The visual corners stay round. Cover the full hit box, including the
+     one-pixel border and a small margin within the gap between actions. */
+  .calendar-today-panel .calendar-student-actions button[data-home-presence] {
+    position:relative!important;
+    overflow:visible!important;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  .calendar-today-panel .calendar-student-actions button[data-home-presence]::after {
+    content:"";
+    display:block;
+    position:absolute;
+    inset:-3px;
+    border-radius:0;
+    pointer-events:auto;
+  }
   @media screen and (min-width:1000px) {
     main[data-desk=today] .calendar-preview-list:has(> [data-side-time]) {
       gap:8px!important;

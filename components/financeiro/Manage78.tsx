@@ -1,5 +1,8 @@
 "use client";
 
+import {cvcInvoice80} from "../../lib/mercado-pago/cvc80";
+import {CvcAction80,useCvc80} from "./CvcSuggestions80";
+
 import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from "react";
 import type {FinanceData, FinanceExpense, PersonalInvoice} from "@/types/financeiro";
 import {localDateISO, sum, type financeSummary} from "@/lib/financeiro/calculos";
@@ -215,6 +218,7 @@ function billType(item:FinanceExpense) {
 
 export function Expenses78({summary:m,editable,openAction,filter,onFilter,onExtras}: ListProps & {onExtras:()=>void}) {
   const list=useList78(m.expenses,filter,onFilter);
+  const cvc=useCvc80(cvcInvoice80(m.expenses));
   const {groups,undated}=outstanding78(list.rows,m.payable);
   return <div className={s.manage} data-manage="expenses">
     <div className={s.stats}>
@@ -229,6 +233,7 @@ export function Expenses78({summary:m,editable,openAction,filter,onFilter,onExtr
           <button type="button" className={s.primary} disabled={!editable} onClick={()=>openAction({type:"expense-create"})}><Icon78 name="Plus" size={18}/>Nova conta</button>
         </div>
         <Tools list={list}/>
+        {cvc.message ? <p role="status" data-cvc-notice>{cvc.message}</p> : null}
         <table className={cx(s.table,s.expenses)} aria-label="Contas do mês">
           <thead><tr><th scope="col">Conta</th><DueHeader list={list}/><th scope="col" className={s.number}>Valor</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
           <tbody>{list.visible.map(row=>{
@@ -249,6 +254,7 @@ export function Expenses78({summary:m,editable,openAction,filter,onFilter,onExtr
                 {settled ? <button type="button" className={s.link} disabled={!editable} onClick={details}>Detalhes</button>
                   : <button type="button" className={s.pay} disabled={!editable} onClick={pay}><Icon78 name="ArrowUpRight" size={16}/>Pagar</button>}
                 <More name={row.name}>
+                  {cvc.id && cvc.id===expense.id ? <CvcAction80 control={cvc}/> : null}
                   <button type="button" disabled={!editable} onClick={()=>openAction({type:"expense-edit",expense})}>Editar conta</button>
                   {settled?<button type="button" disabled={!editable} onClick={pay}>Registrar pagamento</button>:<button type="button" disabled={!editable} onClick={details}>Detalhes</button>}
                 </More>

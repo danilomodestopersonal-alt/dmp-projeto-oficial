@@ -24,7 +24,15 @@ export function workouts73(entries:ReturnType<typeof dayWorkouts>, gears:Perform
     const time=positive(minutes)?duration73(minutes):"";
     const distance=positive(a.distanceKm)?a.distanceKm.toLocaleString("pt-BR",{maximumFractionDigits:2})+" km":"";
     const label=entry.name.slice(entry.name.indexOf(" ")+1);
-    return {...entry,sport,label,time,distance};
+    // Older imports can have a duration without a recorded exercise list.
+    const n=sport==="STRENGTH" && Array.isArray(a.strengthExercises)
+      ? a.strengthExercises.filter(e=>
+          (typeof e?.name==="string" || typeof e?.name==="number") &&
+          String(e.name).replace(/[\x00-\x1f\x7f]/g," ").trim()
+        ).length
+      : 0;
+    const exerciseLabel=n===1?"1 exercício":n>1?n+" exercícios":"";
+    return {...entry,sport,label,time,distance,exerciseLabel};
   });
   const at=list.findIndex(w=>w.activity.type==="CYCLING");
   return at>0 ? [list[at], ...list.slice(0,at), ...list.slice(at+1)] : list;
@@ -51,7 +59,7 @@ function StrengthIcon75() {
 
 export function WorkoutTile73({workouts}:{workouts:ReturnType<typeof workouts73>}) {
   if (!workouts.length) return null;
-  const {sport,label,distance,time}=workouts[0];
+  const {sport,label,distance,time,exerciseLabel}=workouts[0];
   const strength=sport==="STRENGTH";
   return <span className="tile73">
     <span className="heading73">Meus treinos</span>
@@ -59,8 +67,14 @@ export function WorkoutTile73({workouts}:{workouts:ReturnType<typeof workouts73>
     {strength?<StrengthIcon75/>:<WorkoutIcon73 sport={sport}/>}
     <span className="type73">{label}</span>
     <span className="metrics73">
-      {distance&&<span>{distance}</span>}
-      {time&&<span className={strength?"duration75":undefined}>
+      {!exerciseLabel&&distance&&<span>{distance}</span>}
+      {exerciseLabel?<span className="duration75 exercises80">
+        <svg aria-hidden="true" focusable="false" width="1em" height="1em"
+          viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
+          <path d="M2 3h.3M2 8h.3M2 13h.3M5.5 3H14M5.5 8H14M5.5 13H14"/>
+        </svg>
+        {exerciseLabel}
+      </span>:time&&<span className={strength?"duration75":undefined}>
         {strength&&<svg aria-hidden="true" focusable="false" width="1em" height="1em"
           viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
           <circle cx="8" cy="8" r="6.8"/>
