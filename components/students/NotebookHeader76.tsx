@@ -44,7 +44,7 @@ export function Icon({name}: {name: keyof typeof icons}) {
   return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{icons[name]}</svg>;
 }
 
-function OtherActions({children}: {children: ReactNode}) {
+function OtherActions({children,areas,selected}: {children: ReactNode;areas?:boolean;selected?:boolean}) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function closeOutside(event: Event) {
@@ -58,13 +58,14 @@ function OtherActions({children}: {children: ReactNode}) {
       document.removeEventListener("focusin", closeOutside);
     };
   }, []);
-  return <details ref={ref} className={styles.more} onKeyDown={event => {
+  const label=areas?"Mais áreas":"Mais ações do aluno";
+  return <details ref={ref} className={styles.more} data-more83={areas?"":undefined} data-selected={selected} onKeyDown={event => {
     if (event.key === "Escape" && event.currentTarget.open) {
       event.currentTarget.open = false;
       event.currentTarget.querySelector("summary")?.focus();
     }
   }}>
-    <summary className={styles.control} aria-label="Mais ações do aluno" title="Mais ações do aluno"><Icon name="more"/></summary>
+    <summary className={styles.control} aria-label={label} title={label}><Icon name="more"/>{areas && <strong>Mais</strong>}</summary>
     <div className={styles.menu} onClick={event => {
       if (ref.current && event.target instanceof Element && event.target.closest("button")) ref.current.open = false;
     }}>{children}</div>
@@ -72,6 +73,8 @@ function OtherActions({children}: {children: ReactNode}) {
 }
 
 type Props = {
+  mobile?: boolean;
+  backLabel?: string;
   name: string;
   status: string;
   active: boolean;
@@ -97,40 +100,52 @@ export default function NotebookHeader76(props: Props) {
   const {time, frequency, details, days, raw} = schedule76(props.schedule, props.frequency);
   const age = props.age !== null && Number.isFinite(props.age) && props.age >= 0
     ? props.age + (props.age === 1 ? " ano" : " anos") : "Idade não informada";
-  const tabs = <nav id={styles.tabs} className="student-profile-primary-tabs" aria-label="Áreas do aluno">
-      {(Object.keys(titles) as Area[]).map(item => <button key={item} type="button"
+  const tab = (item:Area) => <button key={item} type="button"
         className={props.area === item ? "active" : ""}
         aria-current={props.area === item ? "page" : undefined} onClick={() => props.onArea(item)}>
         <Icon name={item}/><strong>{titles[item]}</strong>
-      </button>)}
-    </nav>;
-  if(props.side) return <section id={profile.layout} data-profile82="" data-notebook-head="" aria-label="Caderno do aluno">
+      </button>;
+  const all=Object.keys(titles) as Area[];
+  const main:Area[]=["summary","workouts","history"];
+  const tabs = <nav id={props.mobile?profile.tabs83:styles.tabs} className="student-profile-primary-tabs" aria-label="Áreas do aluno">
+    {(props.mobile?main:all).map(tab)}
+    {props.mobile && <OtherActions areas selected={!main.includes(props.area)}>
+      {all.filter(item=>!main.includes(item)).map(tab)}
+    </OtherActions>}
+  </nav>;
+  const dayList=days.length>1 ? days.slice(0,-1).join(", ")+" e "+days[days.length-1] : days[0];
+  const schedule=props.mobile
+    ? [details||dayList,time,!raw&&"Horário não informado",(!days.length||props.frequency?.trim())&&frequency]
+    : [time || details || (!raw && "Horário não informado"),frequency];
+  if(props.side || props.mobile) return <section id={profile.layout} data-profile82={props.mobile?undefined:""} data-profile83={props.mobile?"":undefined} data-notebook-head="" aria-label="Caderno do aluno">
     <div className={profile.rail}>
       <div className={profile.identity}>
         <div className={profile.tools}>
-          <button type="button" onClick={props.onBack} title="Voltar"><Icon name="back"/>Alunos</button>
+          <button type="button" onClick={props.onBack} title="Voltar" data-back83={props.mobile?"":undefined}><Icon name="back"/>{props.mobile&&props.backLabel||"Alunos"}</button>
           <OtherActions>
             <button type="button" onClick={props.onEdit}>Editar cadastro</button>
             {props.reports}
           </OtherActions>
         </div>
         <div className={profile.portrait}>{props.avatar}</div>
-        <h1>{props.name}</h1>
-        <span className={profile.status} data-active={props.active}>{props.status}</span>
+        <div className={profile.nameLine}>
+          <h1>{props.name}</h1>
+          <span className={profile.status} data-active={props.active}>{props.status}</span>
+        </div>
         <div className={profile.bio} title={props.duration || undefined}>
           {age} · {props.date ? "Desde " + props.date : "Início não informado"}
         </div>
-        <div className={profile.schedule} title={raw || undefined}>
+        <div className={profile.schedule} data-schedule83={props.mobile?"":undefined} title={raw || undefined}>
           <Icon name="clock"/>
-          <span>{[time || details || (!raw && "Horário não informado"),frequency].filter(Boolean).join(" · ")}</span>
+          <span>{schedule.filter(Boolean).join(" · ")}</span>
         </div>
-        {!!days.length && <div className={profile.week} role="group" aria-label="Dias de treino">
+        {!props.mobile && !!days.length && <div className={profile.week} role="group" aria-label="Dias de treino">
           {weekdays76.map(day => <span key={day} data-notebook-day={day} data-active={days.includes(day)}>
             {day}{days.includes(day) && <span className={styles.sr}> com treino</span>}
           </span>)}
         </div>}
         <div className={profile.actions}>
-          {props.whatsapp && <a href={props.whatsapp} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp"/>WhatsApp</a>}
+          {props.whatsapp && <a href={props.whatsapp} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp"/>{!props.mobile&&"WhatsApp"}</a>}
           <button type="button" onClick={props.onRegisterAttendance} aria-label="Registrar presença">
             <Icon name="presence"/>Presença
           </button>

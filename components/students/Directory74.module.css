@@ -135,24 +135,48 @@
 #directory .workout[data-kind=renew] {color:#985005}
 #directory .workout[data-kind=renew]::before {background:#ee920d}
 
+/* Keep the full identity area inside the existing button. Photographs are
+   decorative, so their arrival cannot alter the name, actions or row height. */
+:global(main.dashboard-shell) #directory:global(.students-directory-content):global(.dashboard-content) :global(.student-card-open [data-directory-photo]) {
+  display:grid !important;
+  place-items:center;
+  flex:none !important;
+  box-sizing:border-box;
+  width:var(--photo-size) !important;
+  height:var(--photo-size) !important;
+  background:linear-gradient(125deg,#e4fba3,#ccf783) !important;
+  color:#103c31 !important;
+  font-size:calc(var(--photo-size) * .38) !important;
+  font-weight:750;
+  letter-spacing:-.035em;
+  overflow:hidden;
+  border-radius:50% !important;
+}
+#directory :global([data-directory-photo]) img {
+  box-sizing:border-box;
+  width:var(--photo-size);
+  height:var(--photo-size);
+  display:block;
+  border-radius:50%;
+  border:1.5px solid #afe7cc;
+  object-fit:cover;
+}
+
 @media(min-width:1000px) {
   :global(main[data-desk=students]) #directory:global(.students-directory-content):global(.dashboard-content) {
     --actions:clamp(378px,32vw,460px) !important;
-    --roster:30px minmax(95px,1.45fr) minmax(83px,1.1fr) minmax(83px,1fr) minmax(88px,.67fr) !important;
+    --photo-size:44px;
+    --roster:var(--photo-size) minmax(95px,1.45fr) minmax(83px,1.1fr) minmax(83px,1fr) minmax(88px,.67fr) !important;
   }
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card) {padding:6px 14px !important;min-height:50px !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card.workout-needs-renewal) {border-left:none !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-card-open) {min-height:36px !important}
-  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-avatar) {width:30px !important;height:30px !important;font-size:12px !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-card-headline)>strong {font-size:14px !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-card-meta-line)>small {font-size:13px !important;color:#42645a !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini) {border-radius:7px !important;padding:4px !important;white-space:normal !important;color:#42645a !important;background:none !important;font-weight:500 !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini.expired) {color:#b12e20 !important;background:#fdefee !important;font-weight:650 !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) button {min-height:33px !important;height:auto !important;font-size:12px !important;padding:6px !important;border-radius:7px !important}
   :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) button:nth-child(3) {background:#e8f5ee !important;color:#086044 !important}
-  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card):nth-child(4n+2) :global(.student-avatar) {background:#eaeefa !important;color:#395594 !important}
-  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card):nth-child(4n+3) :global(.student-avatar) {background:#f7eddc !important;color:#7e540d !important}
-  :global(main[data-desk=students]) #directory:global(.students-directory-content) :global(.compact-student-card):nth-child(4n+4) :global(.student-avatar) {background:#f1eaf9 !important;color:#65458b !important}
 }
 @media(max-width:1099px) {
   #directory #toolbar .strip {grid-template-columns:1fr 1fr 2.6fr;gap:10px;padding:8px}
@@ -182,6 +206,56 @@
   #directory #toolbar .quick button {padding:4px !important;font-size:12px !important;white-space:normal}
   #directory #toolbar .quick button.clear {grid-column:2;grid-row:1;min-height:25px !important}
 }
-@media(max-width:389px) {
-  :global(main[data-m53=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) {grid-template-columns:1fr 1fr !important}
+@media(max-width:999.98px) {
+  #directory {--photo-size:clamp(50px,15.5vw,60px)}
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.student-card-open) {
+    grid-template-columns:var(--photo-size) minmax(0,1fr) 10px !important;
+    gap:8px !important;
+  }
+  #directory :global(.compact-student-card .student-card-open .student-card-main) {grid-template-columns:minmax(0,1fr)}
+  :global(main[data-m53=students]) #directory:global(.students-directory-content) :global(.student-card-headline strong) {
+    font-size:16px !important;
+    overflow:visible !important;
+    letter-spacing:-.025em;
+  }
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini) {
+    font-size:12px !important;
+    padding:2px 6px !important;
+    background:#e0f7e9 !important;
+    color:#105140 !important;
+    border-radius:14px !important;
+    font-weight:700;
+  }
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini.expired) {background:#ffece9 !important;color:#ac3123 !important}
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.student-assessment-mini.none) {background:#edf0f1 !important;color:#465652 !important}
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.student-card-meta-line) {
+    gap:2px 8px !important;
+    overflow-wrap:anywhere;
+  }
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.student-card-meta-line small) {
+    font-size:12px !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  #directory .workout {font-size:12px;gap:6px}
+  :global(main[data-m53=students]) #directory:global(.students-directory-content) :global(.student-workout-summary) {
+    max-width:100%;
+    overflow:visible !important;
+    white-space:normal !important;
+    margin:0 !important;
+  }
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.compact-card-actions) {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:5px !important;
+  }
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.compact-card-actions button) {
+    font-size:13px !important;
+    min-height:39px !important;
+    font-weight:680;
+  }
+  :global(main.dashboard-shell[data-m53=students]) #directory:global(.students-directory-content) :global(.compact-card-actions button:nth-child(3)) {
+    background:#e5f6ea !important;
+    color:#0a583f !important;
+    border-color:#c6e6d5 !important;
+  }
 }

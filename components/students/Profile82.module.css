@@ -225,3 +225,164 @@
   #layout .pair h2 {font-size:14px}
   #layout .pair h2 button {gap:1px}
 }
+
+/* P83 • O painel lateral vira o cabeçalho do Caderno no celular. */
+.nameLine {display:contents}
+:global(main.app-page[data-m53="notebook"]) :global(.content.student-profile-page):has(#layout[data-profile83]) {
+  padding:0 8px 28px!important;
+}
+#layout[data-profile83] {
+  --radius82:14px;--gap82:9px;
+  display:flex;flex-direction:column;gap:var(--gap82);
+  color:#102d2b;font-size:14px;margin-inline:-8px;padding-inline:8px;
+}
+#layout[data-profile83] .rail {
+  margin-inline:-8px;border-radius:0 0 17px 17px;border:0!important;
+  position:relative;z-index:4;
+}
+#layout[data-profile83] .identity {
+  display:grid;align-items:center;text-align:left;
+  grid-template-columns:auto minmax(0,1fr);column-gap:13px;
+  border-radius:0 0 17px 17px;padding:6px 14px 13px;
+  background:linear-gradient(148deg,#073d32,#004837 84%,#085242);
+}
+#layout[data-profile83] .identity::before {inset:0}
+#layout[data-profile83] .tools {grid-column:1/-1;margin-bottom:6px}
+#layout[data-profile83] .tools>button {font-size:16px;min-height:42px;padding:0 6px}
+#layout[data-profile83] .tools summary {width:40px;min-height:40px}
+#layout[data-profile83] .tools details>div {width:min(255px,85vw);max-height:74svh;overflow:auto}
+#layout[data-profile83] .portrait {grid-row:2/5;grid-column:1;margin:0 0 2px}
+#layout[data-profile83] .portrait [data-student-photo] {
+  --size:clamp(64px,20vw,90px);font-size:clamp(24px,7vw,32px);
+  border-width:3px;border-color:#d8fc87;box-shadow:none;
+}
+#layout[data-profile83] .portrait [data-student-photo]>span {right:-3px;bottom:-2px;border:0;width:26px;height:26px}
+#layout[data-profile83] .nameLine {display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+#layout[data-profile83] .identity .nameLine h1 {
+  font-size:clamp(19px,5.65vw,25px)!important;font-weight:770;color:#fff;
+}
+#layout[data-profile83] .status {margin:0;font-size:12px;line-height:1;padding:5px 8px;gap:5px}
+#layout[data-profile83] .bio {margin:4px 0;font-size:clamp(12px,3.38vw,15px)}
+#layout[data-profile83] .schedule {margin:0;font-size:clamp(12px,3.38vw,15px);justify-content:flex-start;color:#f0faf6;gap:5px}
+#layout[data-profile83] .actions {grid-column:1/-1;display:flex;gap:8px;margin-top:12px}
+#layout[data-profile83] .actions a {width:50px;flex:none}
+#layout[data-profile83] .actions a svg {height:24px;width:24px}
+#layout[data-profile83] .actions :is(button,a) {min-height:43px;border:1px solid #ffffff87;padding:6px 3px}
+#layout[data-profile83] .actions button {flex:1 1 0;font-size:clamp(12px,3.52vw,16px);white-space:normal;gap:5px}
+#layout[data-profile83] .actions button:last-child {flex:1.48 1 0;color:#0b382e;background:#d7fb7f;letter-spacing:-.02em}
+#layout[data-profile83] .actions button svg {width:18px}
+#layout[data-profile83][data-notebook-head] nav#tabs83:global(.student-profile-primary-tabs) {
+  position:relative;z-index:3;display:grid!important;padding:4px!important;gap:2px!important;
+  grid-template-columns:1.12fr 1fr 1fr .9fr!important;min-height:56px;
+  border:1px solid var(--stroke82)!important;border-radius:var(--radius82)!important;background:white!important;
+  box-shadow:0 2px 5px #113a2e09!important;overflow:visible!important;
+}
+#layout[data-profile83][data-notebook-head] nav#tabs83:global(.student-profile-primary-tabs) :is(button,summary) {
+  display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;
+  width:100%!important;gap:3px!important;grid-column:auto!important;
+  height:100%!important;min-width:0!important;min-height:48px!important;
+  font:650 clamp(11.5px,3.13vw,14px)/1.18 Inter,system-ui,sans-serif!important;
+  letter-spacing:-.02em!important;background:white!important;color:#36564e!important;
+  border:0!important;border-radius:10px!important;margin:0!important;padding:4px 0!important;
+  text-align:center!important;box-shadow:none!important;cursor:pointer;list-style:none;
+}
+#layout[data-profile83] nav :is(button,summary) strong {font:inherit!important;color:inherit!important;white-space:normal}
+#layout[data-profile83][data-notebook-head] nav#tabs83:global(.student-profile-primary-tabs) :is([aria-current],details[data-selected=true]>summary,details[open]>summary) {
+  background:#e2f5eb!important;color:#075e46!important;font-weight:735!important;
+}
+#layout[data-profile83] nav details {background:none;padding:0;margin:0;border:none;position:relative;min-width:0}
+#layout[data-profile83] nav details>div {
+  position:absolute;right:0;top:calc(100% + 9px);background:white;border-radius:14px;padding:5px;
+  width:min(224px,80vw);border:1px solid #dbe6df;box-shadow:0 10px 28px #14342b29;
+}
+#layout[data-profile83][data-notebook-head] nav#tabs83:global(.student-profile-primary-tabs) details>div button {
+  justify-content:flex-start!important;flex-direction:row!important;padding:6px 12px!important;gap:10px!important;
+  height:auto!important;min-height:44px!important;font-size:14px!important;
+}
+
+#layout[data-profile83] .chart {padding:3px 12px 30px;min-height:0}
+#layout[data-profile83] .chart h2 {min-height:47px;gap:8px;flex-wrap:wrap}
+#layout[data-profile83] .chart select {min-height:34px;font-size:13px;padding:5px 6px;max-width:42%!important}
+#layout[data-profile83] .chartBody {display:block;min-height:0}
+#layout[data-profile83] .chart .summary {
+  display:grid;grid-template-columns:42% minmax(0,1fr);gap:3px 12px;
+  align-items:center;border:0;padding:0;width:100%;margin:4px 0 0;
+}
+#layout[data-profile83] .summary>span:first-child {font-size:clamp(12px,3.3vw,14px);grid-column:1;grid-row:1;line-height:1.3}
+#layout[data-profile83] .summary strong {
+  grid-column:1;grid-row:2/4;margin:0;gap:6px;align-items:baseline;
+  font-size:clamp(15px,4vw,19px);line-height:1.1;flex-wrap:wrap;
+}
+#layout[data-profile83] .summary::before {
+  content:"";grid-column:1;grid-row:1/4;justify-self:end;
+  width:1px;background:var(--stroke82);align-self:stretch;
+}
+#layout[data-profile83] .summary strong b {font-size:clamp(30px,9.5vw,43px)}
+#layout[data-profile83] .summary>b {grid-column:2;grid-row:1;margin:0;font-size:clamp(13px,3.6vw,16px)}
+#layout[data-profile83] .summary .meter {grid-column:2;grid-row:2;height:8px}
+#layout[data-profile83] .summary small {grid-column:2;grid-row:3;font-size:clamp(11.5px,3.1vw,14px)}
+#layout[data-profile83] .plot {height:clamp(74px,19vw,118px);margin:24px 0 0}
+#layout[data-profile83] .plot .guide span {display:none}
+#layout[data-profile83] .column>div {width:min(65%,50px)}
+#layout[data-profile83] .column b {font-size:13px;bottom:calc(100% + 2px)}
+#layout[data-profile83] .column small {font-size:12px;bottom:-21px}
+#layout[data-profile83] .plot[data-period="12"] .column :is(small,b) {font-size:clamp(10px,2.7vw,13px)}
+#layout[data-profile83] .metrics {gap:7px}
+#layout[data-profile83] .metrics button {
+  padding:7px clamp(7px,2.7vw,14px) 9px;min-height:0;justify-content:flex-start;
+}
+#layout[data-profile83] .metrics button>span {display:flex;font-size:clamp(12px,3.3vw,15px);gap:5px;letter-spacing:-.025em}
+#layout[data-profile83] .metrics button>span:first-child {margin-bottom:4px}
+#layout[data-profile83] .metrics button>span svg:first-child {width:25px;height:25px;padding:4px;border-radius:8px}
+#layout[data-profile83] .metrics button>span svg:last-child {display:block;width:15px}
+#layout[data-profile83] .metrics strong {font-size:clamp(16px,4.55vw,22px);margin:3px 0 0;letter-spacing:-.045em;line-height:1.12}
+
+#layout[data-profile83] .pair {grid-template-columns:minmax(0,1fr)}
+#layout[data-profile83] .pair>div {min-height:0;padding:0 11px}
+#layout[data-profile83] .pair h2 {min-height:44px;padding:1px 0;gap:7px}
+#layout[data-profile83] .pair h2>svg {display:block}
+#layout[data-profile83] .pair h2 button {font-size:13px;min-height:40px;gap:3px}
+#layout[data-profile83] .pair .row {min-height:40px;padding:5px 0;gap:7px}
+#layout[data-profile83] .pair .row strong {font-size:14px}
+#layout[data-profile83] .pair .row time {font-size:13px}
+#layout[data-profile83] .mark {width:25px;height:25px}
+#layout[data-profile83] .row[aria-expanded=true]>svg {transform:rotate(90deg)}
+#layout[data-profile83] .pair .absence {border-radius:10px;background:#fff3f1;padding:9px 11px;margin-bottom:6px}
+#layout[data-profile83] .pair .absence p {white-space:pre-wrap;padding:6px 0}
+#layout[data-profile83] .pair .absence button {color:var(--green82);min-height:38px}
+#layout[data-profile83] .pair .upcoming {display:flex;justify-content:flex-start;width:100%;min-height:48px;gap:6px;text-align:left}
+#layout[data-profile83] .upcoming svg {color:var(--green82)}
+#layout[data-profile83] .upcoming :is(time,span) {margin-left:auto;color:#395e53;font-size:13px;flex:none}
+#layout[data-profile83] .upcoming svg:last-child {width:15px}
+#layout[data-profile83] .notes,#layout[data-profile83] .moreInfo {
+  background:#fff;border:1px solid var(--stroke82);border-radius:var(--radius82);padding:0 13px;
+}
+#layout[data-profile83] .notes section {padding:12px 0;gap:6px}
+#layout[data-profile83] .notes button {min-height:40px}
+#layout[data-profile83] .moreInfo {order:1}
+#layout[data-profile83] .moreInfo summary {cursor:pointer;padding:13px 0;color:var(--green82);font-size:14px;font-weight:650}
+#layout[data-profile83] .moreInfo>button {display:grid;gap:4px;border:0;border-radius:0;border-top:1px solid var(--stroke82);padding:10px 0;width:100%;color:inherit;font:inherit;text-align:left;background:none}
+#layout[data-profile83] :global(.student-assessment-trends) {grid-template-columns:1fr!important}
+@container student-notebook (max-width:360px) {
+  #layout[data-profile83] .identity {padding-inline:10px;column-gap:10px}
+  #layout[data-profile83] .actions {gap:5px}
+  #layout[data-profile83] .actions a {width:42px}
+  #layout[data-profile83] .actions button {letter-spacing:-.02em;gap:3px}
+  #layout[data-profile83] .metrics button {padding-inline:6px}
+  #layout[data-profile83] .metrics strong {font-size:15px}
+  #layout[data-profile83] .chart {padding-inline:9px}
+  #layout[data-profile83] .summary>span:first-child {font-size:11.5px}
+  #layout[data-profile83] .chart h2 {gap:4px;font-size:15px!important}
+  #layout[data-profile83] .pair .upcoming {gap:4px;font-size:13px}
+}
+@container student-notebook (max-width:330px) {
+  #layout[data-profile83] .actions button svg {display:none}
+  #layout[data-profile83] .metrics {gap:5px}
+  #layout[data-profile83] .actions button {font-size:12px}
+  #layout[data-profile83] .pair h2 {gap:4px;font-size:14px!important}
+  #layout[data-profile83] .chart select {font-size:12px;padding-inline:3px}
+}
+@container student-notebook (min-width:640px) {
+  #layout[data-profile83] :global(.student-assessment-trends) {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #layout[data-profile83] .pair {grid-template-columns:1fr 1fr;align-items:start}
+}

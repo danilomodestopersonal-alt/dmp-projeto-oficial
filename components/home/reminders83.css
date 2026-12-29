@@ -1,0 +1,89 @@
+/* Mobile only. One source row per task and no portal into a second panel. */
+@media screen and (max-width:999.98px) {
+  #todoist-notes-panel[data-r83] {
+    --r-ink:#123d34; --r-muted:#536c63; --r-rule:#e1eae5;
+    display:block!important;padding:0 14px!important; color:var(--r-ink);
+    width:100%!important; min-width:0!important; max-width:100%!important; margin:0!important;
+    border:1px solid #d8e4dd!important; border-radius:17px!important; background:white!important;
+    box-shadow:0 2px 7px #14352804!important; box-sizing:border-box;
+  }
+  [data-r83] :where(.r83-head,.r83-group,.r83-foot) * {box-sizing:border-box}
+  [data-r83] :where(.r83-head,.r83-group,.r83-foot) svg {flex:none;display:block}
+  [data-r83] :where(.r83-head,.r83-group,.r83-foot) :is(button,a) {touch-action:manipulation;cursor:pointer}
+  [data-r83] :where(.r83-head,.r83-group,.r83-foot) :is(button,a):focus-visible {outline:2px solid #197764!important;outline-offset:0!important}
+  [data-r83] .r83-head.todoist-inbox-widget {
+    display:flex!important;flex-direction:row!important;justify-content:space-between!important;gap:5px!important;
+    align-items:center!important;flex-wrap:wrap!important;background:transparent!important;
+    min-height:0!important;max-height:none!important; height:auto!important;margin:0!important;
+    width:100%!important;overflow:visible!important;padding:11px 0!important;border:0!important;box-shadow:none!important;
+  }
+  #todoist-notes-panel[data-r83] .r83-head h2 {
+    color:var(--r-ink)!important; font-size:18px!important;letter-spacing:-.42px!important; line-height:1.2!important;
+    display:flex!important;align-items:center!important;gap:8px!important;margin:0!important; font-weight:740!important;
+  }
+  [data-r83] .r83-head h2 span {display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:#e6f6c9;color:#165338}
+  [data-r83] .r83-head h2 svg {width:19px;height:19px}
+  #todoist-notes-panel[data-r83] .r83-head button {
+    display:inline-flex!important;align-items:center!important;justify-content:center!important; gap:5px!important;
+    width:auto!important; margin:0 0 0 auto!important; padding:0 13px!important;min-height:44px!important;
+    border-radius:12px!important; color:white!important;background:#105541!important;border:0!important;
+    font-weight:650!important;font-size:13px!important;line-height:1!important;letter-spacing:0!important
+  }
+  #todoist-notes-panel[data-r83] .r83-head button:active {background:#09372b!important}
+  [data-r83] .r83-group {--tone:#14654d;--wash:#e4f6ed;padding:10px 0 4px;margin:0;border-top:1px solid var(--r-rule)}
+  [data-r83] [data-tone=late] {--tone:#b33627;--wash:#ffefea}
+  [data-r83] [data-tone=next] {--tone:#215c96;--wash:#e8f3ff}
+  [data-r83] [data-tone=inbox] {--tone:#735298;--wash:#f3edfb}
+  #todoist-notes-panel[data-r83] .r83-group h3 {
+    display:flex!important;align-items:center;gap:6px;line-height:1.2!important;text-transform:none!important;
+    margin:0 0 2px!important;font-size:14px!important;font-weight:730!important; color:var(--tone)!important;
+  }
+  [data-r83] .r83-group h3 span {font-size:12px;line-height:20px;min-width:21px;text-align:center;padding:0 6px;border-radius:8px;background:var(--wash)}
+  [data-r83] .r83-group :is(ul,li) {margin:0!important;list-style:none;padding:0!important;}
+  #todoist-notes-panel[data-r83] .r83-group li+li {border-top:1px solid #edf2ef}
+  #todoist-notes-panel[data-r83] .todoist-task-row.r83-row {
+    display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;align-items:center!important;
+    width:auto!important; min-width:0!important; gap:0!important; margin:0 -10px!important;
+    border:0!important;background:none!important;box-shadow:none!important;padding:0!important;
+  }
+  #todoist-notes-panel[data-r83] .r83-group :is(button,a),#todoist-notes-panel[data-r83] .r83-foot a {
+    display:flex!important; align-items:center!important;justify-content:center; min-height:44px!important;
+    background:transparent!important; border:0!important; border-radius:8px!important; color:var(--r-muted)!important; box-shadow:none!important;
+    text-decoration:none!important;font-size:13px!important; font-weight:600!important; width:auto!important; min-width:0!important;
+    line-height:1.3!important; padding:0!important; margin:0!important;
+  }
+  #todoist-notes-panel[data-r83] .r83-row button:active {background:#f5f8f6!important}
+  #todoist-notes-panel[data-r83] .r83-row .r83-check {align-self:stretch}
+  [data-r83] .r83-check span {width:21px;height:21px;border-radius:50%;border:1.7px solid #86a79a}
+  [data-r83] .r83-more svg {width:19px;height:19px;color:#617970}
+  #todoist-notes-panel[data-r83] .r83-row button.r83-copy {
+    gap:6px!important;text-align:left!important;justify-content:flex-start!important;
+    white-space:normal!important; padding:8px 0!important;min-height:48px!important;
+  }
+  [data-r83] .r83-text {display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+  #todoist-notes-panel[data-r83] .r83-text strong {font-size:14px!important;color:var(--r-ink)!important;line-height:1.3!important;font-weight:600!important}
+  [data-r83] .r83-text small {display:-webkit-box; -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; color:var(--r-muted); font-size:12px;font-weight:400}
+  [data-r83] .r83-time {color:var(--tone);background:var(--wash);display:inline-flex;align-items:center;gap:4px;border-radius:8px; font-variant-numeric:tabular-nums;font-size:12px;font-weight:650; padding:5px 7px;max-width:45%;text-align:center;}
+  [data-r83] .r83-time svg {width:14px;height:14px}
+  [data-r83] [data-priority] svg {width:14px;height:14px}
+  [data-r83] [data-priority="1"] {color:#ba332e}
+  [data-r83] [data-priority="2"] {color:#a65b0c}
+  [data-r83] [data-priority="3"] {color:#3774a0}
+  [data-r83] .r83-tools {display:flex;flex-wrap:wrap;justify-content:space-around;gap:4px;background:#f4f8f6;border-radius:12px;margin:2px 0 6px}
+  #todoist-notes-panel[data-r83] .r83-tools button:last-child {color:#b02f21!important}
+  #todoist-notes-panel[data-r83] .r83-group .r83-expand {width:100%!important;color:var(--tone)!important}
+  [data-r83] .r83-foot {display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:4px;border-top:1px solid var(--r-rule); min-height:52px; padding:3px 0}
+  [data-r83] .r83-foot span {display:inline-flex;gap:6px;align-items:center;color:var(--r-muted);font-size:13px;font-weight:550}
+  [data-r83] .r83-foot span:has(svg) {color:#196849}
+  #todoist-notes-panel[data-r83] .r83-foot a {gap:5px;color:var(--r-ink)!important}
+  [data-r83] .r83-foot a svg:last-child {margin-left:-3px;width:16px;height:16px}
+  #todoist-notes-panel[data-r83] #desk-compose[hidden] {display:none!important}
+  #todoist-notes-panel[data-r83] #desk-compose .todoist-add-button {min-height:44px!important}
+  @media (max-width:359px){
+    #todoist-notes-panel[data-r83] {padding:0 10px!important}
+    #todoist-notes-panel[data-r83] .r83-head h2 {gap:5px!important;font-size:16px!important}
+    [data-r83] .r83-head h2 span {width:27px;height:27px;border-radius:9px}
+    #todoist-notes-panel[data-r83] .r83-head button {padding:0 9px!important;font-size:12px!important}
+    [data-r83] .r83-time {padding:5px;font-size:11px}
+  }
+}

@@ -47,7 +47,7 @@ async function check({start,resize,visible,click,wait,inspect,runJS,shot,delay})
    await delay(140);
  };
  async function open(name){
-   if(await runJS('!!document.querySelector("[data-notebook-head]")&&innerWidth<1000'))await click('.app-page .topbar button');
+   if(await runJS('!!document.querySelector("[data-notebook-head]")&&innerWidth<1000'))await click('[data-back83]');
    if(!await runJS('!!document.querySelector(".student-card-open")'))await click(nav);
    await visible('.student-card-open');
    await inspect(prefix=>{
