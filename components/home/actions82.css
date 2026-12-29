@@ -1,0 +1,43 @@
+/* Use the sync caption's line during loading. Keep hit areas stable even when the name wraps. */
+@layer dmpDesktop52 {
+  .calendar-today-panel :is(.agendaTitle52, button.calendar-time, button.last52, button.home-assessment-badge) {
+    background:none; border:0; padding:0; margin:0; color:inherit; font:inherit;
+    cursor:pointer; text-align:left; border-radius:0;
+  }
+  .calendar-today-panel .calendar-auto-sync {
+    white-space:nowrap; line-height:1.35; text-overflow:ellipsis; overflow:hidden;
+  }
+  .calendar-today-panel button:is(.calendar-slot-student-name,.last52,.home-assessment-badge,.agendaTitle52, .calendar-time):hover {
+    text-decoration:underline; text-underline-offset:3px;
+  }
+  .calendar-today-panel button:focus-visible, .assessment-card-rich[tabindex="-1"]:focus,
+  .history-item[id^=history-record-]>summary:focus {
+    outline:2px solid #147755!important; outline-offset:-2px;
+  }
+  .history-item[id^=history-record-], .assessment-card-rich[id] {scroll-margin-top:75px}
+  @media screen and (min-width:1000px){
+    main[data-desk=today] .calendar-today-panel .calendar-slot-students>.calendar-slot-student {
+      padding-block:0!important;
+    }
+    main[data-desk=today] .calendar-today-panel .calendar-slot-student>.calendar-student-contact {
+      align-self:stretch!important;
+    }
+    main[data-desk=today] .calendar-today-panel .calendar-student-contact :is(.calendar-slot-student-name,.last52) {
+      align-self:stretch!important; border-radius:0!important; padding-block:2px!important;
+    }
+    main[data-desk=today] .calendar-today-panel .calendar-slot-student .home-assessment-badge {
+      border:0!important; border-radius:0!important; cursor:pointer; min-height:34px;
+    }
+    main[data-desk=today] .calendar-today-panel .calendar-slot-student button.last52 {
+      color:#44655c!important; font-weight:500!important; line-height:1.2!important;
+    }
+    main[data-desk=today] .calendar-today-panel .updating82 {font-weight:500!important;color:#48665d!important}
+  }
+  @media screen and (max-width:999.98px) {
+    main[data-m53=today] .calendar-today-panel .panel-head>div {min-width:0!important;max-width:100%}
+    main[data-m53=today] .calendar-today-panel .agendaTitle52 {font:inherit!important;min-height:24px!important}
+    main[data-m53=today] .calendar-today-panel button.calendar-time {
+      font-weight:700!important; padding:0!important; text-align:left!important
+    }
+  }
+}

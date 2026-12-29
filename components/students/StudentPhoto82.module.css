@@ -1,0 +1,56 @@
+.avatar[data-student-photo] {
+  --size:88px;
+  position:relative;
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:var(--size);
+  min-width:var(--size);
+  height:var(--size);
+  min-height:var(--size);
+  padding:0;
+  margin:0;
+  border-radius:50%;
+  border:4px solid #d9fb95;
+  background:#d5f787;
+  color:#113e32;
+  font:750 31px/1 Inter,system-ui,sans-serif;
+  letter-spacing:-1px;
+  box-shadow:0 0 0 5px #ffffff15;
+  overflow:visible;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.avatar[data-compact=true]{--size:42px;border-width:2px;font-size:16px;letter-spacing:-.3px}
+.avatar[data-student-photo] img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:50%}
+.avatar[data-student-photo] .camera{
+  position:absolute;right:-5px;bottom:-3px;display:grid;place-items:center;
+  background:white;color:#064e3e;border:2px solid #064e3e;border-radius:50%;
+  width:29px;height:29px;
+}
+.avatar[data-compact=true] .camera{width:19px;height:19px;border-width:1px}
+.avatar[data-compact=true] .camera svg{width:13px;height:13px}
+.avatar[data-student-photo]:hover .camera{background:#e4ffef}
+.avatar[data-student-photo]:focus-visible,.editor :focus-visible{outline:3px solid #648bdf;outline-offset:4px}
+.editor[data-photo-editor]{
+  position:fixed;inset:0;margin:auto;width:min(410px,94vw);
+  max-height:94vh;max-height:94svh;overflow:auto;overscroll-behavior:contain;
+  border:none;border-radius:21px;background:white;color:#153b32;
+  padding:24px;text-align:center;box-shadow:0 16px 50px #071f1c35;
+  font:500 15px/1.45 Inter,system-ui,sans-serif;
+}
+.editor::backdrop{background:#071f1cbf}
+.editor h2{margin:0 0 6px;font-size:22px;line-height:1.25;color:#153b32}
+.editor p{color:#426359;margin:6px 0 12px;font-size:14px;overflow-wrap:anywhere}
+.editor p[role=alert]{color:#a13339}
+.editor .crop,.preview{display:block;border-radius:50%;width:min(64vw,248px,38svh);aspect-ratio:1;box-shadow:0 0 0 4px #caef87;margin:20px auto}
+.editor .crop{touch-action:none;cursor:grab;user-select:none;background:#e2f0e8}
+.editor .crop:active{cursor:grabbing}
+.editor label{display:flex;align-items:center;gap:15px;margin:16px 0;color:#285b47}
+.editor input[type=range]{flex:1;min-width:0;accent-color:#07624b;cursor:pointer;padding:0;box-shadow:none;height:30px}
+.buttons{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.editor .buttons button{flex:auto;background:white;color:#105445;border:1px solid #c9ded5;border-radius:11px;min-height:44px;font-weight:650;padding:9px 12px;font-size:14px;cursor:pointer}
+.editor .buttons [data-action=main]{background:#075d49;color:white;border-color:#075d49}
+.editor .buttons [data-action=remove]{border-color:#ebd7d7;color:#a13939}
+.editor .buttons button:disabled{opacity:.6;cursor:progress}
+@media print{.avatar[data-student-photo],.editor[data-photo-editor]{display:none}}

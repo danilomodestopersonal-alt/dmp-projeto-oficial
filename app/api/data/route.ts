@@ -1,3 +1,4 @@
+import { studentPhotoKey } from "@/lib/students/photo-key";
 import {lifecyclePreserved} from "@/lib/students/lifecycle";
 import { isAuthorized } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -151,6 +152,17 @@ export async function PUT(request: NextRequest) {
           },
           { status: 409 }
         );
+      }
+    }
+
+    // Only an actual roster deletion discards a portrait. Archiving keeps it.
+    // The roster lock above serializes this with concurrent photo writes.
+    if (Array.isArray(previous)) {
+      const kept = new Set(body.map((s: {id:string}) => s.id));
+      const removed = previous.filter(s => typeof s?.id === "string" && !kept.has(s.id));
+      if (removed.length) {
+        await client.query("DELETE FROM dmp_data WHERE id = ANY($1::text[])",
+          [removed.map(s => studentPhotoKey(s.id))]);
       }
     }
 

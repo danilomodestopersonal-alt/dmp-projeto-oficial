@@ -3,6 +3,7 @@
 import {useEffect, useRef, type ReactNode} from "react";
 import {schedule76, weekdays76} from "./schedule76";
 import styles from "./NotebookHeader76.module.css";
+import profile from "./Profile82.module.css";
 
 const titles = {
   summary: "Visão geral",
@@ -16,6 +17,13 @@ const titles = {
 type Area = keyof typeof titles;
 
 const icons = {
+  clock: <><circle cx="12" cy="12" r="9.2"/><path d="M12 6v6l4 2"/></>,
+  next: <path d="m9 5 7 7-7 7"/>,
+  check: <path d="m5 12 4 4 10-10"/>,
+  cross: <path d="m6 6 12 12M6 18 18 6"/>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h.5M8 17h1m3 0h1"/></>,
+  care: <path d="M12 2.1c3 2.1 6 2.9 8 3.3v6.4c0 5.2-4.6 8.3-8 10.1-3.4-1.8-8-4.9-8-10.1V5.4c2-.4 5-1.2 8-3.3zM8.5 12l2.4 2.5 4.8-5.1"/>,
+  note: <path d="M13 3H5a2 2 0 0 0-2 2v14q0 2 2 2h14a2 2 0 0 0 2-2v-8m-11 0 8-8q1.3-1.3 2.7.2t.2 2.7l-8 8L9 15l1-4Zm6.5-6.5 3 3"/>,
   back: <path d="M21 12H3m8-8-8 8 8 8"/>,
   presence: <><circle cx="12" cy="12" r="9.4"/><path d="m7.7 12 3 3 5.7-6"/></>,
   plus: <path d="M12 4v16M4 12h16"/>,
@@ -32,7 +40,7 @@ const icons = {
   finance: <path d="M17 7V2L5 4a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v1M3 6v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1m1-6h-4a3 3 0 0 0 0 6h4Z"/>,
   files: <path d="M2 9V5a2 2 0 0 1 2-2h5l3 4h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9Zm0 1h20"/>
 };
-function Icon({name}: {name: keyof typeof icons}) {
+export function Icon({name}: {name: keyof typeof icons}) {
   return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{icons[name]}</svg>;
 }
 
@@ -80,18 +88,69 @@ type Props = {
   onRegisterWorkout: () => void;
   onEdit: () => void;
   reports: ReactNode;
+  avatar?: ReactNode;
+  side?: ReactNode;
+  children?: ReactNode;
 };
 
 export default function NotebookHeader76(props: Props) {
   const {time, frequency, details, days, raw} = schedule76(props.schedule, props.frequency);
   const age = props.age !== null && Number.isFinite(props.age) && props.age >= 0
     ? props.age + (props.age === 1 ? " ano" : " anos") : "Idade não informada";
+  const tabs = <nav id={styles.tabs} className="student-profile-primary-tabs" aria-label="Áreas do aluno">
+      {(Object.keys(titles) as Area[]).map(item => <button key={item} type="button"
+        className={props.area === item ? "active" : ""}
+        aria-current={props.area === item ? "page" : undefined} onClick={() => props.onArea(item)}>
+        <Icon name={item}/><strong>{titles[item]}</strong>
+      </button>)}
+    </nav>;
+  if(props.side) return <section id={profile.layout} data-profile82="" data-notebook-head="" aria-label="Caderno do aluno">
+    <div className={profile.rail}>
+      <div className={profile.identity}>
+        <div className={profile.tools}>
+          <button type="button" onClick={props.onBack} title="Voltar"><Icon name="back"/>Alunos</button>
+          <OtherActions>
+            <button type="button" onClick={props.onEdit}>Editar cadastro</button>
+            {props.reports}
+          </OtherActions>
+        </div>
+        <div className={profile.portrait}>{props.avatar}</div>
+        <h1>{props.name}</h1>
+        <span className={profile.status} data-active={props.active}>{props.status}</span>
+        <div className={profile.bio} title={props.duration || undefined}>
+          {age} · {props.date ? "Desde " + props.date : "Início não informado"}
+        </div>
+        <div className={profile.schedule} title={raw || undefined}>
+          <Icon name="clock"/>
+          <span>{[time || details || (!raw && "Horário não informado"),frequency].filter(Boolean).join(" · ")}</span>
+        </div>
+        {!!days.length && <div className={profile.week} role="group" aria-label="Dias de treino">
+          {weekdays76.map(day => <span key={day} data-notebook-day={day} data-active={days.includes(day)}>
+            {day}{days.includes(day) && <span className={styles.sr}> com treino</span>}
+          </span>)}
+        </div>}
+        <div className={profile.actions}>
+          {props.whatsapp && <a href={props.whatsapp} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp"/>WhatsApp</a>}
+          <button type="button" onClick={props.onRegisterAttendance} aria-label="Registrar presença">
+            <Icon name="presence"/>Presença
+          </button>
+          <button type="button" onClick={props.onRegisterWorkout}>
+            <Icon name="plus"/>Registrar treino
+          </button>
+        </div>
+      </div>
+      {props.side}
+    </div>
+    {tabs}
+    {props.children}
+  </section>;
   return <section id={styles.frame} className="student-profile-command" data-notebook-head="" aria-label="Caderno do aluno">
     <div className={styles.row}>
       <div className={styles.identity}>
         {props.onBack && <button className={styles.back} type="button" onClick={props.onBack} title="Voltar">
           <Icon name="back"/><span className={styles.sr}>Voltar</span>
         </button>}
+        {props.avatar}
         <div>
           <div className={styles.name}>
             <h1>{props.name}</h1>
@@ -131,12 +190,6 @@ export default function NotebookHeader76(props: Props) {
         </OtherActions>
       </div>
     </div>
-    <nav id={styles.tabs} className="student-profile-primary-tabs" aria-label="Áreas do aluno">
-      {(Object.keys(titles) as Area[]).map(item => <button key={item} type="button"
-        className={props.area === item ? "active" : ""}
-        aria-current={props.area === item ? "page" : undefined} onClick={() => props.onArea(item)}>
-        <Icon name={item}/><strong>{titles[item]}</strong>
-      </button>)}
-    </nav>
+    {tabs}
   </section>;
 }
