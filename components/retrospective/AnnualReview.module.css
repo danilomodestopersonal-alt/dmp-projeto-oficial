@@ -46,3 +46,45 @@
   .controls {padding:16px;gap:12px}
   .sheet {width:min(94%,450px);margin:12px auto}
 }
+
+.dialog .controls {gap:13px;padding:18px 22px}
+.controls [role=status]:empty {display:none}
+.fold {padding:0}
+.fold:first-child {border-bottom:1px solid #deebe5;padding-bottom:8px}
+.fold summary {display:flex;align-items:center;justify-content:space-between;gap:8px;
+  color:#245344;font:inherit;font-size:15px;font-weight:600;cursor:pointer;min-height:36px;list-style:none}
+.fold summary::-webkit-details-marker {display:none}
+.fold summary::after {content:"";width:8px;height:8px;margin-right:5px;border:solid currentColor;border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin-bottom:4px}
+.fold[open] summary::after {transform:rotate(225deg);margin-bottom:0}
+.fold p {margin:0 0 6px}
+.fold textarea,.compose textarea {display:block}
+.controls .compose label {display:block;color:#143b32;font-size:19px;font-weight:750;margin-bottom:10px;line-height:1.25}
+.controls .compose textarea {line-height:1.38;font-size:15px;padding:12px;min-height:230px;height:17.2em}
+.controls .compose textarea:focus,.fold textarea:focus {outline:2px solid #148a68;outline-offset:1px}
+.share {display:flex;flex-direction:column;gap:8px}
+.share .recipient {line-height:1.35;color:#35554a;font-size:14px;overflow-wrap:anywhere}
+.recipient strong {color:#153b32}
+.recipient span {display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.share .send {display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:16px;font-weight:700;
+  border:0;border-radius:11px;min-height:50px;width:100%;padding:12px 8px;color:white;background:#08734b;cursor:pointer}
+.send svg {width:23px;height:23px;flex:0 0 23px}
+.share .send:hover:enabled {background:#075c3e}
+.share .send:disabled {cursor:default;background:#647b72}
+.share .tip,.share .error {font-size:13px;line-height:1.4}
+.share .tip {color:#4d625c}
+.controls .fold:last-child summary {font-size:14px;min-height:32px}
+.fold .downloads {margin-top:8px}
+@media(min-width:701px) {
+  .dialog {width:min(1040px,96vw)}
+  .dialog .body {grid-template-columns:minmax(0,1fr) minmax(340px,41%)}
+  .dialog .sheet {position:sticky;top:92px}
+}
+@media(max-width:700px) {
+  .dialog .controls {padding:14px 16px;gap:10px}
+  .controls .compose textarea {font-size:16px;height:18.3em}
+}
+@media(max-width:370px){
+  .share .send {font-size:15px}
+  .dialog .controls {padding:14px 12px}
+}

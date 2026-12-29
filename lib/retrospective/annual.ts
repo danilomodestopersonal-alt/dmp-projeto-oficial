@@ -122,8 +122,7 @@ export function annualReview(student: Input, today = civilToday()) {
     recent ? "Todo começo tem seu ritmo. Vamos seguir juntos, um treino de cada vez." :
     "Cada mês tem seu ritmo. O que importa é encontrar um jeito de seguir cuidando de você.";
   const name = student.name.trim().replace(/\s+/g," ").normalize("NFC");
-  const greeting = name ? name.split(" ")[0] + ", " : "";
-  const message = greeting + (name ? "obrigado" : "Obrigado") + " pela confiança no meu trabalho em 2026. " +
+  const message = "Obrigado pela confiança no meu trabalho em 2026. " +
     (!best ? "Quero estar ao seu lado nessa caminhada." :
      total === 1 ? "Foi muito bom treinar com você." :
      recent && hasStart ? "Adorei começar essa caminhada com você." :

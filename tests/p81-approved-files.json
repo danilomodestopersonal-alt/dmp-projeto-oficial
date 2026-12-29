@@ -1,0 +1,22 @@
+{
+  "base": "5ec3fac100653fde8d5d6e87a25d416f83419c14",
+  "baseTree": "64480f8d367d23e3632266a678911e4036ab63c9",
+  "files": {
+    "components/retrospective/AnnualReview.module.css": {
+      "before": "3260526c3218829f2ea6e19b2e5f2d73f8569d401716d66ee61cfeb89402536b",
+      "after": "c26f8188d04d9d30f67a78f93f52246fd1397683fd56aab7392d4029dbb490d3"
+    },
+    "components/retrospective/AnnualReview.tsx": {
+      "before": "eb7a178a9fc1fec8f3ebb5fc281169875aa1e598589e2a380846517dc043a8ba",
+      "after": "00a752d70b80aa632c30eaf1e5825203096fccee400337bcd876dc179d6c3030"
+    },
+    "lib/retrospective/annual.ts": {
+      "before": "42f725a6b59793651c04113116ca1a000d257dd2140c4669d519dbd9641bb4f4",
+      "after": "ed1fc0ed0d8435ac107665e1e810dcbb7538f3d9a301402cb5cdaef6b5b3b469"
+    },
+    "lib/retrospective/whatsapp.ts": {
+      "before": null,
+      "after": "1b411bd3d35f499780ee4628cc6b9a2535e9bd7d94749f8e1ebcc89829bc5354"
+    }
+  }
+}
