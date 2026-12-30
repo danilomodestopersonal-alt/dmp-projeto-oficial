@@ -17,7 +17,12 @@ type Props = {
   onSaved: (next: Student[]) => void;
 };
 type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string};
-type Pending = Review & {needsReview?: boolean};
+type Pending = Review & {needsReview?: boolean; check862?: boolean};
+type SeriesCheck = {state:"open"|"closed"; from:string; label:string; digest:string};
+type Action = "inspect"|"finish"|"preview"|"execute";
+const waiting:Record<Action,string> = {
+  inspect:"Conferindo no Google…", finish:"Encerrando a série…", preview:"Preparando prévia…", execute:"Sincronizando…"
+};
 type EditorSlot = Slot86 & {special?: boolean};
 const starts = ["05:30","06:30","07:30","08:30","09:30","10:30","11:30"];
 const endpoint = "/api/students/schedule";
@@ -100,10 +105,12 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const earliest = ["2027-01-04", saoPauloDate(), student?.schedule86?.from || ""].sort().at(-1)!;
   const [slots,setSlots] = useState<EditorSlot[]>(() => old || []);
   const [previous,setPrevious] = useState<Pending | null>(null);
+  const [check,setCheck] = useState<SeriesCheck | null>(null);
+  const [armed,setArmed] = useState(false);
   const [from,setFrom] = useState(earliest);
   const [review,setReview] = useState<Review | null>(null);
   const [loaded,setLoaded] = useState(false);
-  const [busy,setBusy] = useState<""|"preview"|"execute">("");
+  const [busy,setBusy] = useState<""|Action>("");
   const [error,setError] = useState("");
   const [done,setDone] = useState(false);
   const [attempt,setAttempt] = useState(0);
@@ -111,6 +118,19 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const resuming = review?.completed!==undefined;
   const target = review?.command.kind==="student" ? review.command.studentId : undefined;
   const name = target ? students.find(s=>s.id===target)?.name : student?.name;
+  const separate = previous?.check862===true;
+  const action:Action = review ? "execute" : !separate || check?.state==="closed" ? "preview" : check ? "finish" : "inspect";
+  const protect = separate && (action==="finish" || action==="execute");
+  const actionLabel = action==="inspect" ? "Conferir aula das 9h" : action==="finish" ? "Encerrar só a série das 9h" :
+    resuming ? "Retomar sincronização" : review ? "Confirmar e sincronizar" : previous ? "Revisar nova grade" : "Revisar alterações";
+
+  // Um segundo toque na conferência nunca deve virar uma confirmação.
+  useEffect(()=>{
+    setArmed(false);
+    if(!protect)return;
+    const timer = window.setTimeout(()=>setArmed(true),550);
+    return ()=>window.clearTimeout(timer);
+  },[protect,action,check,review]);
 
   useEffect(()=>{
     const el = dialog.current!;
@@ -146,7 +166,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     setError("");
   }
   async function run() {
-    if (flight.current) return;
+    if (flight.current || (protect && !armed)) return;
     if (!canSave()) return setError("Aguarde a confirmação das alterações no cadastro e tente novamente.");
     if (!review && !previous) {
       if (!from || from<earliest || !dialog.current?.querySelector<HTMLInputElement>("input[type=date]")?.reportValidity())
@@ -156,9 +176,20 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     }
     flight.current = true;
     setError("");
-    setBusy(review?"execute":"preview");
+    setBusy(action);
     try {
-      if (!review) {
+      if (previous && (action==="inspect" || action==="finish")) {
+        const replaceId = previous.operationId;
+        const data = await request(action==="inspect" ? {action,replaceId} :
+          {action,replaceId,digest:check!.digest,confirmed:true});
+        const next = data.check;
+        if (!next || next.from!==previous.command.from || typeof next.label!=="string" ||
+            (next.state!=="closed" && (action!=="inspect" || next.state!=="open" ||
+              !next.label.trim() || typeof next.digest!=="string" || !/^[a-f0-9]{64}$/.test(next.digest)))) {
+          throw Error("O Google ainda não confirmou a situação da série das 9h.");
+        }
+        setCheck(next);
+      } else if (!review) {
         const command:Command86 = previous ? previous.command : student
           ? {kind:"student",studentId:student.id,from,slots:slots.map(({day,start,end})=>({day,start,end})).sort((a,b)=>a.day-b.day)}
           : {kind:"all",from};
@@ -175,6 +206,13 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
       }
       dialog.current?.scrollTo(0,0);
     } catch (e) {
+      if (!review && separate) {
+        // Mesmo após perda da resposta, a próxima ação só consulta a série.
+        setCheck(null);
+        setError(message(e)+" Envie uma captura desta tela para conferência.");
+        dialog.current?.scrollTo(0,0);
+        return;
+      }
       if (review) {
         // Resposta perdida ou execução parcial. Reusar a operação, sem recriar séries.
         try {
@@ -182,6 +220,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
           if (pending?.needsReview) {
             // O novo lote não foi reservado. Nunca reenviar a fila antiga.
             setPrevious(pending);
+            setCheck(null);
             setReview(null);
           } else if (pending?.operationId===review.operationId) {
             setPrevious(null);
@@ -211,7 +250,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         : <p role="status">Conferindo sincronizações pendentes…</p>}
     </div> : <>
       <div className={css.body}>
-        {review ? <Preview review={review}/> : previous ? <div data-replan86="">
+        {review ? <Preview review={review}/> : previous && separate ? <SeriesPanel pending={previous} check={check}/> : previous ? <div data-replan86="">
           <div className={css.resume}>
             <Symbol86 icon="clock"/>
             <div><b>Sincronização interrompida</b>
@@ -263,13 +302,37 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         {error && <p role="alert">{error}</p>}
         <div>
           {review && !resuming && <button type="button" disabled={!!busy} onClick={()=>{setReview(null);setError("");dialog.current?.scrollTo(0,0);}}>Voltar</button>}
-          <button type="button" className={css.primary} data-action86={review?"execute":"preview"} disabled={!!busy} onClick={run}>
-            {busy==="execute"?"Sincronizando…":busy==="preview"?"Preparando prévia…":resuming?"Retomar sincronização":review?"Confirmar e sincronizar":previous?"Revisar nova grade":"Revisar alterações"}
+          <button type="button" key={action} className={css.primary} data-action86={action} disabled={!!busy || (protect && !armed)} onClick={run}>
+            {busy ? waiting[busy] : actionLabel}
           </button>
         </div>
       </footer>
     </>}
   </dialog>;
+}
+
+function SeriesPanel({pending,check}:{pending:Pending;check:SeriesCheck|null}) {
+  const date = dayBR(pending.command.from);
+  const closed = check?.state==="closed";
+  return <div data-replan86="" data-series862={check?.state || "inspect"} aria-live="polite">
+    <div className={css.resume}>
+      <Symbol86 icon="clock"/>
+      <div><b>{closed ? "Série das 9h conferida" : "Segunda-feira · 9h às 10h"}</b>
+        <p>{pending.completed} etapas salvas · Grade a partir de {date}</p>
+      </div>
+    </div>
+    {!check ? <>
+      <p>Primeiro vamos conferir a série antiga das segundas às 9h no Google Agenda.</p>
+      <p>Esta consulta não altera aulas nem cadastros.</p>
+    </> : closed ? <>
+      <p>O Google confirmou o encerramento da série de segunda às 9h a partir de <b>{date}</b>.</p>
+      <p>Agora revise a nova grade. As demais mudanças aguardam sua confirmação.</p>
+    </> : <>
+      <p>Você vai encerrar apenas a série <b><bdi>{check.label}</bdi></b> das segundas às 9h a partir de <b>{date}</b>.</p>
+      <p>As aulas anteriores e os 10 cancelamentos serão preservados.</p>
+      <p className={css.warn}>Esta etapa ainda não cria a aula das 9h30. Você poderá revisar a nova grade em seguida.</p>
+    </>}
+  </div>;
 }
 
 function Preview({review}:{review:Review}) {

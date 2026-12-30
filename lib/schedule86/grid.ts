@@ -1,3 +1,4 @@
+import {checkSeries862,needsCheck862} from './check862';
 import type {Student} from '@/types/models';
 import {MaintenanceError,maintenanceHash,type MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 import {currentPause} from '@/lib/students/lifecycle';
@@ -78,9 +79,16 @@ export function validateGrid86(plan:Plan86,students:Student[]){
   for(const row of extra)plan.view.warnings.push(label(row)+' já tem pelo menos 3 alunos. Confira a previsão de '+row.after.length+' participantes.');
   return rows;
 }
-export async function gridPlan86(command:Command86,students:Student[],api:MaintenanceApi,prior?:Journal86,now=new Date().toISOString()){
+export async function gridPlan86(command:Command86,students:Student[],api:MaintenanceApi,prior?:Journal86,now=new Date().toISOString(),inspectOnly=false){
   const replacement=prior?migration(prior,command,students):undefined;
-  if(prior)await verifyProgress86(prior,api);
+  const isolated=prior&&needsCheck862(prior);
+  // Validate the four saved writes independently. The attempted fifth is
+  // covered by a stricter, read-only check, never waived or auto-replayed.
+  if(prior)await verifyProgress86(isolated?{...prior,attempted:undefined}:prior,api);
+  const series=isolated?await checkSeries862(prior,api):undefined;
+  if(series?.state==='open'&&!inspectOnly)
+    throw new MaintenanceError('A série de segunda às 9h ainda está ativa. Atualize a página e use Conferir aula das 9h.');
+  if(inspectOnly&&!series)changed();
   const plan=await buildPlan86(command,students,api,now,{initial:replacement?.initial});
   plan.gridVersion=1;
   const rows=validateGrid86(plan,students);
@@ -94,6 +102,17 @@ export async function gridPlan86(command:Command86,students:Student[],api:Mainte
       if(maintenanceHash(expected)!==maintenanceHash([...row.after].sort()))changed();
     }
     plan.replaced=binding86(prior);
+    if(series){
+      const id=prior.plan.steps[4].id;
+      const row=rows.find(r=>r.day===1&&r.start==='09:30');
+      if(!row||row.end!=='10:30'||rows.some(r=>r.day===1&&r.start==='09:00'))changed();
+      plan.series862=series;
+      if(series.state==='closed'){
+        if(plan.steps.some(s=>s.id===id)||plan.view.rows.some(r=>r.day===1&&r.start==='09:00'))changed();
+        plan.view.warnings.unshift('4 etapas anteriores e encerramento das 9h conferidos. A nova grade tem 30 blocos sem sobreposição.',...replacement.moves);
+        return plan;
+      }
+    }
     // Resolve the rejected closure before any other writes. All source versions
     // and the four confirmed results were checked before deriving the new steps.
     const blocked=prior.plan.steps[prior.attempted!];

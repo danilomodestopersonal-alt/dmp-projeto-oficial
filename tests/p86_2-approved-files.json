@@ -1,0 +1,34 @@
+{
+  "base": "e80a6541de56866c3344aa41891231e02b010417",
+  "baseTree": "e0ec40272ec73aeb4ba60e3be5ed8800c4014671",
+  "files": {
+    "app/api/students/schedule/route.ts": {
+      "before": "3c2fead37a35ebe8ac71f0b7c030290d064aa303a213d527a75fb7cb977105af",
+      "after": "6020864822e60356893eba97b80d142868301b5ec1546e716519293410bd7c36"
+    },
+    "components/students/Schedule86.tsx": {
+      "before": "caa0f6aafa30be591e91a1e9bd4a3a93c8b81a19f486ba078aa19e8837697f10",
+      "after": "6e0f8ca73d38bf84aae96139f448ba7a4150a4907fb58606181e1982e47a348f"
+    },
+    "lib/schedule86/check862.ts": {
+      "before": null,
+      "after": "2f779a455112ca6b946d325a60fe9b6fa3dfea0d2157e3b8925861685da54a00"
+    },
+    "lib/schedule86/google862.ts": {
+      "before": null,
+      "after": "57a9085de90a94006a4471eb66de75cef902e64b13f005f133f131db52c701e9"
+    },
+    "lib/schedule86/grid.ts": {
+      "before": "d687b213db8003af8be57622ea4af53b80f37ea5c9389b5cd076474898720b9e",
+      "after": "8ebee72fa6fa03f5d2de01b47261a03a328e070f8b7acbf2725016bb6f6bedc5"
+    },
+    "lib/schedule86/plan.ts": {
+      "before": "3c9f0be50e30c7dea8945d7ccffac00d66be72604018d01180a9ee4d1ece497f",
+      "after": "90ebddac911613cad0fa4242ed95512953fe1ae2f6c1a7ab1fea40f577906397"
+    },
+    "lib/schedule86/service.ts": {
+      "before": "e1ad61bd6da23f3259b47b79e4b3dca5a7fd1698912af6e9e7366fc44fc73888",
+      "after": "912aff608a4a016e768de1ac171758fc34b857b33e8a4d4a5a91b93bf6e76c38"
+    }
+  }
+}

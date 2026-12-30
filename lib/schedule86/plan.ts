@@ -8,6 +8,7 @@ type Event86=Record<string,any>;
 export type Step86={kind:'patch'|'insert';id:string;before?:Event86;body:Event86;exceptions?:{id:string;etag:string;status?:string;original?:number}[]};
 export type Plan86={
   command:Command86;revision:string;
+  series862?:import('./check862').Check862;
   gridVersion?:1; replaced?:{id:string;digest:string;progress:string};
   updates:{id:string;weeklyFrequency:string;trainingSchedule:string;schedule86:{from:string;slots:Slot86[]}}[];
   steps:Step86[];view:Omit<Preview86,'digest'>;

@@ -16,6 +16,8 @@ function fixture() {
     pending={operationId:former,command:{kind:'all',from:'2027-01-04'},needsReview:true,completed:4,
       preview:{...preview,digest:'0'.repeat(64)}};
   };
+  let closed862=false,first862=true,conflict862=true;
+  window.recover862=()=>{window.restoreOld86();pending.check862=true;};
   window.fetch=async(url,options={})=>{
     const path=new URL(url.url||url,location.href).pathname;
     if(path==='/api/data'&&options.method==='PUT'){
@@ -25,6 +27,27 @@ function fixture() {
     if(options.method!=='POST')return Response.json({ok:true,pending});
     const body=JSON.parse(options.body),{command,operationId,digest}=body;
     window.calls86.push(body);
+    if(pending?.check862){
+      const rejected=message=>Response.json({ok:false,message},{status:409});
+      if(body.replaceId!==former)return rejected('Fila incorreta');
+      const checked=()=>Response.json({ok:true,check:{state:closed862?'closed':'open',
+        label:'Teste <img src=x> 86',digest:'c'.repeat(64),from:pending.command.from}});
+      if(body.action==='inspect')return checked();
+      if(body.action==='finish'){
+        if(closed862||!body.confirmed||digest!=='c'.repeat(64))return rejected('Conferência inválida');
+        if(first862){
+          first862=false;
+          return new Promise(resolve=>{window.reject862=()=>resolve(rejected('Google Agenda · HTTP 400 de teste'));});
+        }
+        closed862=true;
+        return checked();
+      }
+      if(!closed862)return rejected('Falta conferir a série das 9h.');
+      if(body.action==='preview'&&conflict862){
+        conflict862=false;
+        return rejected('A versão da série mudou.');
+      }
+    }
     if(pending?.needsReview&&(body.replaceId!==former||body.command.from!==pending.command.from||operationId===former))
       return Response.json({ok:false,message:'Não reenviar fila antiga'},{status:409});
     if(body.action==='preview'){
@@ -118,6 +141,41 @@ async function check({start,resize,visible,click,wait,inspect,runJS,shot,delay,m
     const sent=await runJS('window.calls86.at(-1)');
     A.equal(sent.action,'execute');A.equal(sent.replaceId,'earlier-operation-86');A.equal(sent.digest,'a'.repeat(64));
     A.ok(sent.operationId && sent.operationId!==sent.replaceId);
+    const check862='[data-action86="inspect"]',finish862='[data-action86="finish"]',alert='[data-editor86] [role=alert]';
+    const start862=await runJS('window.recover862();window.calls86.length');
+    await hit(batch);await visible(check862);await fits();
+    A.equal(await runJS('document.querySelector("[data-action86]").innerText'),'Conferir aula das 9h');
+    A.match(await runJS('document.querySelector("[data-replan86]").innerText'),/4 etapas salvas.*04\/01\/2027/);
+    A.equal(await runJS('window.calls86.length'),start862);
+    await hit(check862);await visible(finish862);await fits();
+    A.deepEqual(await runJS('window.calls86.at(-1)'),{action:'inspect',replaceId:'earlier-operation-86'});
+    const note862=await runJS('document.querySelector("[data-series862=open]").innerText');
+    for(const word of ['Teste <img src=x> 86','10 cancelamentos','04/01/2027','não cria a aula das 9h30'])A.ok(note862.includes(word),word);
+    A.equal(await runJS('document.querySelector("[data-series862] img")'),null);
+    A.equal(await runJS('document.querySelector("[data-action86]").innerText'),'Encerrar só a série das 9h');
+    if(width===390){await resize(320,710);await fits();await shot('p862-conferir-320');await resize(width,900);}
+    await shot('p862-encerrar-'+width);
+    await hit(finish862+':enabled');await visible(finish862+':disabled');
+    await click(finish862);
+    A.equal(await runJS('window.calls86.length'),start862+2);
+    A.deepEqual(await runJS('window.calls86.at(-1)'),{action:'finish',replaceId:'earlier-operation-86',digest:'c'.repeat(64),confirmed:true});
+    A.equal(await runJS('document.querySelector("[data-dismiss86]").disabled'),true);
+    await runJS('window.reject862()');await visible(alert);await visible(check862);
+    A.match(await runJS('document.querySelector("[data-editor86] [role=alert]").innerText'),/400.*captura/);
+    A.equal(await runJS('document.querySelectorAll("[data-editor86] footer button").length'),1);
+    await hit(check862);await hit(finish862+':enabled');await visible(startReview);
+    A.match(await runJS('document.querySelector("[data-series862=closed]").innerText'),/Série das 9h conferida/);
+    A.equal(await runJS('document.querySelector("[data-action86]").innerText'),'Revisar nova grade');
+    await hit(startReview);await visible(alert);await visible(check862);
+    await hit(check862);await visible(startReview);
+    A.equal(await runJS('document.querySelector("[data-action86=finish]")'),null);
+    await hit(startReview);await visible(execute);await fits();
+    await hit(execute+':enabled');await visible(success);await click(success);
+    const flow862=await inspect(i=>window.calls86.slice(i),start862);
+    A.deepEqual(flow862.map(x=>x.action),['inspect','finish','inspect','finish','preview','inspect','preview','execute']);
+    A.ok(flow862.every(x=>x.replaceId==='earlier-operation-86'));
+    A.ok(flow862.at(-1).operationId!==flow862.at(-1).replaceId && flow862.at(-1).digest==='a'.repeat(64));
+    console.log('PASS P86.2 '+width+'px • conferência isolada, falha, toque duplo, série encerrada e nova prévia.');
     const baseline=await runJS('window.calls86.length');
     await click('.student-card-open');await visible(edit);await visible('[data-slot86]');await fits();
     await hit(edit);await visible(row);await hit('[data-add86]');

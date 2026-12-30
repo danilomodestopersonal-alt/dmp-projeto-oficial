@@ -149,4 +149,6 @@ async function test(){
  console.log('PASS P86.1 • nova prévia obrigatória, 25 alunos, 53 atendimentos, 30 blocos, histórico e 3 cancelamentos preservados');
  console.log('PASS P86.1 • reserva atômica, retomada após interrupção, sem duplicar, sem sobreposição, alerta de lotação e horário especial');
 }
-test().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{global.Date=clock;});
+if(require.main===module)test().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{global.Date=clock;});
+// Reuse the same anonymous 25-student fixture in the separate recovery test.
+else module.exports={events,people,now,from,all,date};

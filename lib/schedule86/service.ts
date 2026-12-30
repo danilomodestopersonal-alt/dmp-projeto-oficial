@@ -2,6 +2,9 @@ import type {PoolClient} from 'pg';
 import type {Student} from '@/types/models';
 import {validRoster} from '@/lib/students/validate.cjs';
 import {MaintenanceError, maintenanceHash} from '@/lib/calendar/personal-maintenance';
+import {checkSeries862,google862,needsCheck862,protected862,type Check862} from './check862';
+import {BeforeWrite862} from './google862';
+import {InvalidCalendarChange86} from './recovery';
 import {binding86,gridPlan86,needsReview86} from './grid';
 import {publicPlan86, revision86, command86, type Plan86} from './plan';
 import {execute86, Refused86, type Journal86} from './execute';
@@ -55,7 +58,7 @@ export async function pending86(db:Reader) {
   if(!j || j.operationId !== id || maintenanceHash(j.plan) !== j.digest)
     throw new MaintenanceError('A operação pendente precisa de revisão. Os horários continuam protegidos.',503);
   if(j.done) return null;
-  return {needsReview:needsReview86(j),operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
+  return {needsReview:needsReview86(j),check862:needsCheck862(j),operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
 }
 
 async function replaceable(db:Reader,id?:string,lock=false):Promise<Journal86|undefined>{
@@ -71,7 +74,9 @@ export async function preview86(db:Reader, input:unknown, api:MaintenanceApi,rep
   const prior=await replaceable(db,replaceId);
   const students = await roster(db);
   verify(students);
-  return publicPlan86(await gridPlan86(command,students,api,prior));
+  const plan=await gridPlan86(command,students,api,prior);
+  if(plan.series862&&prior)await verifyReceipt(db,prior,plan.series862);
+  return publicPlan86(plan);
 }
 
 // Caller holds the same session advisory lock as the other Google writers.
@@ -99,6 +104,15 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
   const api = await getApi();
   const plan = previous?.plan || await gridPlan86(command,students,api,prior);
   if(maintenanceHash(plan) !== digest) throw conflict();
+  if(plan.series862){
+    const archived:Journal86|undefined=prior||await read(db,key(plan.replaced!.id));
+    if(!archived||maintenanceHash(binding86(archived))!==maintenanceHash(plan.replaced)||
+      plan.series862.state!=='closed')throw conflict();
+    // On a resumed new batch, other verified slots may already have moved.
+    // The special closure is independent and must still hold.
+    if(previous&&(await checkSeries862(archived,api)).digest!==plan.series862.digest)throw conflict();
+    await verifyReceipt(db,archived,plan.series862);
+  }
 
   const updates = new Map(plan.updates.map(u => [u.id,u]));
   const before = students.filter(s=>updates.has(s.id)).map(({id,trainingSchedule,weeklyFrequency,schedule86}) =>
@@ -157,4 +171,78 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
     if(reserved) await store(db,activeKey,{});
     return result;
   });
+}
+
+// The original P86 journal remains immutable, including its before-image.
+// Reserve at most one separate Google write. Never put OAuth responses, raw
+// request bodies or personal details in this receipt.
+const checkKey=(j:Journal86)=>'dmp_schedule862_check:'+j.operationId;
+async function verifyReceipt(db:Reader,j:Journal86,check:Check862){
+  const receipt=await read(db,checkKey(j));
+  if(receipt&&(receipt.prior!==j.digest||receipt.protectedHash!==check.protectedHash||
+      receipt.closed&&receipt.closed!==check.digest))throw conflict();
+  if(receipt&&receipt.outcome!=='unsent'&&check.state==='open'){
+    const reason=receipt.outcome==='refused'?'O Google recusou o encerramento da série das 9h.':
+      'A tentativa anterior de encerrar a série das 9h continua sem confirmação.';
+    const detail=receipt.code===400&&typeof receipt.reason==='string'&&/^[a-zA-Z0-9Á-ž .•[\]-]{1,200}$/u.test(receipt.reason)?
+      ' HTTP 400 • '+receipt.reason+'.':'';
+    throw new MaintenanceError(reason+detail+' A gravação não foi repetida.');
+  }
+}
+const visibleCheck=({digest,label,state,from}:Check862)=>({digest,label,state,from});
+export async function inspectOrFinish862(db:PoolClient,id:string,api:MaintenanceApi,digest?:string){
+  const prior=await replaceable(db,id);
+  if(!prior||!needsCheck862(prior))throw conflict();
+  const students=await roster(db);
+  verify(students,prior.plan);
+  const preview=await gridPlan86(prior.plan.command,students,api,prior,new Date().toISOString(),true);
+  const check=preview.series862;
+  if(!check)throw conflict();
+  await verifyReceipt(db,prior,check);
+  if(digest===undefined||check.state==='closed')return visibleCheck(check);
+  if(digest!==check.digest)throw conflict();
+  const step=prior.plan.steps[4],source=google862(api);
+  const current=await api.read(step.id);
+  if(!current||current.etag!==step.before?.etag||protected862(current)!==check.protectedHash)throw conflict();
+  const pointer=checkKey(prior);
+  const intent={prior:prior.digest,digest,protectedHash:check.protectedHash,attemptedAt:new Date().toISOString()};
+  await transaction(db,async()=>{
+    verify(await roster(db,true),prior.plan);
+    const locked=await replaceable(db,id,true);
+    const past=await read(db,pointer,true);
+    if(!locked||maintenanceHash(binding86(locked))!==maintenanceHash(binding86(prior))||
+        (past&&(past.outcome!=='unsent'||past.digest!==digest)))throw conflict();
+    await store(db,pointer,{...intent,outcome:'reserved'});
+  });
+
+  let error:unknown;
+  try{await source.finish862(current,step);}catch(e){error=e;}
+  if(error instanceof BeforeWrite862){
+    await store(db,pointer,{...intent,outcome:'unsent'});
+    throw error;
+  }
+  const failure=error instanceof InvalidCalendarChange86?
+    {outcome:'refused',code:400,reason:error.category}:{outcome:'unconfirmed'};
+  // A lost response can follow a committed write. The receipt alone never
+  // proves that the calendar changed. Re-read history and upcoming instances.
+  let after:Check862;
+  try{
+    after=await checkSeries862(prior,api);
+    if(after.protectedHash!==check.protectedHash)throw conflict();
+  }catch(e){
+    await store(db,pointer,{...intent,...failure});
+    throw e;
+  }
+  if(after.state!=='closed'){
+    await store(db,pointer,{...intent,...failure});
+    if(error instanceof MaintenanceError)throw error;
+    throw new MaintenanceError('O Google ainda mostra a série às 9h. A grade restante não foi enviada. Confira sem repetir a gravação.',502);
+  }
+  await transaction(db,async()=>{
+    verify(await roster(db,true),prior.plan);
+    const locked=await replaceable(db,id,true);
+    if(!locked||maintenanceHash(binding86(locked))!==maintenanceHash(binding86(prior)))throw conflict();
+    await store(db,pointer,{...intent,outcome:'verified',closed:after.digest,verifiedAt:new Date().toISOString()});
+  });
+  return visibleCheck(after);
 }

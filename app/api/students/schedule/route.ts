@@ -4,10 +4,10 @@ import {isAuthorized} from '@/lib/auth';
 import {sameOrigin} from '@/lib/widget/devices';
 import {pool} from '@/lib/db';
 import {GoogleRefreshError,getGoogleAccessToken,setGoogleCookies} from '@/lib/google-calendar';
-import {MaintenanceError,personalCalendarApi} from '@/lib/calendar/personal-maintenance';
+import {MaintenanceError} from '@/lib/calendar/personal-maintenance';
 import {TimeChangeError} from '@/lib/calendar/time-change';
-import {pending86,preview86,synchronize86} from '@/lib/schedule86/service';
-import {scheduleRequest86} from "@/lib/schedule86/recovery";
+import {inspectOrFinish862,pending86,preview86,synchronize86} from '@/lib/schedule86/service';
+import {googleApi862} from '@/lib/schedule86/google862';
 
 export const runtime = 'nodejs';
 const lock = 'dmp_calendar_time_change';
@@ -31,7 +31,7 @@ export async function POST(request:NextRequest) {
   if(!await isAuthorized(request)) return unauthorized();
   if(!sameOrigin(request)) return fail('Origem não autorizada.',403);
   const input = await request.json().catch(()=>null);
-  if(!input || !['preview','execute'].includes(input.action)) return fail('Pedido inválido.',400);
+  if(!input || !['preview','execute','inspect','finish'].includes(input.action)) return fail('Pedido inválido.',400);
   if(input.replaceId!==undefined&&(typeof input.replaceId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(input.replaceId)))
     return fail('Identificação da prévia inválida.',400);
   if(input.action === 'execute' && (input.confirmed !== true ||
@@ -39,13 +39,17 @@ export async function POST(request:NextRequest) {
     typeof input.digest !== 'string' || !/^[a-f0-9]{64}$/.test(input.digest)))
     return fail('Confira e confirme a prévia dos horários.',400);
 
+  const special=input.action==='inspect'||input.action==='finish';
+  if(special&&(!input.replaceId||input.action==='inspect'&&input.confirmed!==undefined||
+    input.action==='finish'&&(input.confirmed!==true||typeof input.digest!=='string'||!/^[a-f0-9]{64}$/.test(input.digest))))
+    return fail('Confira a série das 9h antes de confirmar.',400);
   let client:PoolClient|undefined, locked = false;
   let refreshed:Awaited<ReturnType<typeof getGoogleAccessToken>>['refreshed'] = null;
   const getApi = async () => {
     const auth = await getGoogleAccessToken(request);
     if(!auth.accessToken) throw new MaintenanceError('Conecte o Google Agenda nesta sessão.',401);
     refreshed = auth.refreshed;
-    return personalCalendarApi(auth.accessToken,scheduleRequest86);
+    return googleApi862(auth.accessToken);
   };
   const finish = (response:NextResponse) => {
     if(refreshed) setGoogleCookies(response,refreshed);
@@ -56,6 +60,10 @@ export async function POST(request:NextRequest) {
     client = await pool.connect();
     locked = (await client.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked',[lock])).rows[0]?.locked === true;
     if(!locked) return fail('Outra alteração da agenda está em andamento. Aguarde.',409);
+    if(special){
+      const check=await inspectOrFinish862(client,input.replaceId,await getApi(),input.action==='finish'?input.digest:undefined);
+      return finish(json({ok:true,check}));
+    }
     const data = await synchronize86(client,input,getApi);
     return finish(json({ok:true,done:true,data}));
   } catch(error) {return finish(errorResponse(error));}
