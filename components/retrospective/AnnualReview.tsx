@@ -13,7 +13,7 @@ export default function AnnualReview({student}:{student:Student}) {
   return <>
     <button type="button" className="secondary" style={{gridColumn:"auto",whiteSpace:"normal"}} aria-haspopup="dialog"
       onClick={()=>setOpen(true)}>Retrospectiva 2026</button>
-    {open && createPortal(<Editor student={student} close={()=>setOpen(false)}/>,document.body)}
+    {open && createPortal(<Editor key={student.id} student={student} close={()=>setOpen(false)}/>,document.body)}
   </>;
 }
 
@@ -22,7 +22,7 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
   const data=useMemo(()=>annualReview(student),[student]);
   const caption=useAnnualCaption();
   const [message,setMessage]=useState(data.message);
-  const [health,setHealth]=useState(!!data.comparison);
+  const [health,setHealth]=useState(!!(data.comparison || data.singleAssessment));
   const [retry,setRetry]=useState(0);
   const [error,setError]=useState("");
   const [preview,setPreview]=useState<{
@@ -80,9 +80,11 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
             <small>{message.length} / {MESSAGE_LIMIT}</small>
           </div>
         </details>
-        {data.comparison && <label className={styles.choice}>
+        {(data.comparison || data.singleAssessment) && <label className={styles.choice}>
           <input type="checkbox" checked={health} onChange={e=>setHealth(e.target.checked)}/>
-          <span>Incluir avaliações<small>{data.comparison.from} a {data.comparison.to}</small></span>
+          {data.comparison
+            ? <span>Incluir avaliações<small>{data.comparison.from} a {data.comparison.to}</small></span>
+            : <span>Incluir avaliação<small>{data.singleAssessment?.date}</small></span>}
         </label>}
         {!data.hasStart && <p>Início sem data válida. O gráfico considera o período a partir do primeiro treino registrado no ano.</p>}
         <div role="status" aria-live="polite">{error ? <div className={styles.error}>{error}

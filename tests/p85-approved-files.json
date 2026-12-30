@@ -1,0 +1,18 @@
+{
+  "base": "78a380fe9b6c19b6f74bb7b0935257df985e3a17",
+  "baseTree": "52a31b2bfbfeedf5e390998e6db2dc162fde2d9d",
+  "files": {
+    "components/retrospective/AnnualReview.tsx": {
+      "before": "12e29a025d7242f3d695023b42b83a45c20a00e2ce6d6661695670076bac501a",
+      "after": "fec2ba68ccaa220f74d5f1657e59250f8ad5b0b0eeab823b27d4155a24a27eeb"
+    },
+    "lib/retrospective/annual.ts": {
+      "before": "ed1fc0ed0d8435ac107665e1e810dcbb7538f3d9a301402cb5cdaef6b5b3b469",
+      "after": "87617408ad7c12507c5c85f3677c4eb9c46bef2b64caa73d3b1e8214faf3ad7f"
+    },
+    "lib/retrospective/pdf.ts": {
+      "before": "385e3ad378cd3414fbe69e349d0507d7e4c9b5e396b922f49c17edf706babb40",
+      "after": "888dcaa9e4a5b75963e9b21fab8b0314b5b1ccaa9d2e66ea2751ceefa0970c67"
+    }
+  }
+}

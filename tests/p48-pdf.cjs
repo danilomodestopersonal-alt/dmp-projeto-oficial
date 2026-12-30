@@ -16,9 +16,13 @@ async function test(name,data,health=true,message=data.message){
   for(const token of [data.name,'Seu Ano em Treinos','Mês a mês',data.peakTitle,data.quietTitle,'Danilo Modesto','PERSONAL TRAINER','Boas Festas e Feliz 2027!',message,...data.months.map(x=>x.label.slice(0,3))])
    A.ok(raw.includes(token.replace(/\s+/g,' ').trim()),token+' missing: '+raw);
   A.doesNotMatch(raw,/PRIVATE|falta|ausênci|cancelad|fracasso|pior|undefined|\bNaN\b|ranking|�/i);
-  A.equal(raw.includes('SUAS AVALIAÇÕES'),!!(health&&data.comparison));
+  A.equal(raw.includes('Suas avaliações'),!!(health&&data.comparison));
+  A.equal(raw.includes('Sua avaliação'),!!(health&&data.singleAssessment));
   if(health&&data.comparison)for(const x of data.comparison.items)for(const s of [x.label,x.before,x.after])A.ok(raw.includes(s),s);
-  else A.doesNotMatch(raw,/ kg|Gordura corporal/);
+  else if(health&&data.singleAssessment){
+    A.ok(raw.includes(data.singleAssessment.date));
+    for(const {label,value} of data.singleAssessment.items)A.ok(raw.includes(label)&&raw.includes(value));
+  }else A.doesNotMatch(raw,/ kg|Gordura corporal/);
  }finally{await parser.destroy()}
  console.log('PASS PDF '+name+' · A4 · 1 page · '+data.total);
 }

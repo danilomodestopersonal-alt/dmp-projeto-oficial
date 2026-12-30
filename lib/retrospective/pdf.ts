@@ -97,15 +97,21 @@ export async function annualPdf(data:AnnualData, message:string, includeComparis
     text("0 treinos registrados em 2026",33,253,11.5,white);
   }
   const comparison = includeComparison ? data.comparison : null;
-  const extra = comparison ? 0 : 30;
+  const single = includeComparison ? data.singleAssessment : null;
+  const hasAssessment = !!(comparison || single);
+  const letter = fit(body,W-64,hasAssessment?11.5:12.5,10,hasAssessment?5:6);
+  // Reserve the extra lines of a custom dedication before placing either chart.
+  const shift = comparison ? Math.max(0,letter.lines.length-3)*15 : 0;
+  const extra = hasAssessment ? 0 : 30;
+  const chartSpace = comparison ? 8+shift : 0;
   text("Mês a mês",32,308,22,green,italic);
   text("Até " + data.until,W-32,305,10,muted,regular,"right");
-  const axis = 411+extra, step=(W-64)/12, peak=data.best?.count || 1;
+  const axis = 411+extra-chartSpace, step=(W-64)/12, peak=data.best?.count || 1;
   if (!data.total) text("Um convite para se movimentar no seu ritmo.",W/2,axis-52,16,muted,italic,"center");
   line(32,axis,W-32,axis);
   for (const {index,label,count} of data.months) {
     const x=32+(index+.5)*step, high=count===peak;
-    const h=count ? Math.max(3,count/peak*(70+extra)) : 0;
+    const h=count ? Math.max(3,count/peak*(70+extra-shift)) : 0;
     if(h){
       rect(x-11,axis-h,22,h,high?green:color("80B49F"));
       if(high)rect(x-11,axis-h,22,3,lime);
@@ -113,43 +119,73 @@ export async function annualPdf(data:AnnualData, message:string, includeComparis
     text(count===null?"–":String(count),x,axis-h-7,11.5,count===null?muted:green,bold,"center");
     text(label.slice(0,3),x,axis+17,10,high?green:muted,high?bold:regular,"center");
   }
-  if (data.months.some(m=>m.count===null)) text("–   Fora do período considerado",32,axis+36,9.2,muted);
-  const top = 462 + extra;
+  if (data.months.some(m=>m.count===null)) {
+    if (comparison) text("–   Fora do período considerado",W/2,305,9.2,muted,regular,"center");
+    else text("–   Fora do período considerado",32,axis+36,9.2,muted);
+  }
+  const top = comparison ? 441-shift : 462+extra;
   line(32,top-4,W-32,top-4);
-  line(W/2,top+13,W/2,top+96);
+  line(W/2,top+13,W/2,top+88);
   for (const [x,label,title,copy] of [
     [32,data.peakLabel,data.peakTitle,data.peakText],[W/2+16,data.quietLabel,data.quietTitle,data.quietText]
   ] as const) {
-    text(label.toLocaleUpperCase("pt-BR"),x,top+24,9.3,bronze,bold);
+    text(label.toLocaleUpperCase("pt-BR"),x,top+21,9.3,bronze,bold);
     const heading=fit(title,250,15.5,11,1,bold);
-    text(title,x,top+47,heading.size,green,bold);
+    text(title,x,top+42,heading.size,green,bold);
     const note=fit(copy,246,11.1,10,3);
-    note.lines.forEach((s,i)=>text(s,x,top+66+i*14,note.size,ink));
+    note.lines.forEach((s,i)=>text(s,x,top+59+i*14,note.size,ink));
   }
   if (comparison) {
-    rect(31,575,W-62,76,pale);
-    text("SUAS AVALIAÇÕES",44,596,9.7,ink,bold);
-    text(comparison.from + "   a   " + comparison.to, W-44,596,9.5,muted,regular,"right");
-    const col=(W-88)/comparison.items.length;
-    comparison.items.forEach(({before,after,label},i)=>{
-      const x=44+col*i;
-      text(label,x,616,10,muted);
-      const size = Math.min(12.7,(col-28)/regular.widthOfTextAtSize(before+after,1));
-      const arrow = x+regular.widthOfTextAtSize(before,size)+6;
-      text(before,x,638,size,ink);
-      line(arrow,634,arrow+10,634,muted,1);
-      line(arrow+7,631,arrow+10,634,muted,1);
-      line(arrow+7,637,arrow+10,634,muted,1);
-      text(after,arrow+16,638,size,ink);
+    const {items,from,to} = comparison;
+    const y = 539-shift, width = (W-64)/items.length;
+    const barColor = color("115545"), shade = color("EDF5F1");
+    text("Suas avaliações",32,y+17,21,green,italic);
+    // Start at zero and share the same scale across measurements of the same unit.
+    function upperBound(unit:"kg"|"%") {
+      const max = Math.max(...items.filter(m=>m.unit===unit).flatMap(m=>m.values));
+      const step = unit==="kg" ? 5 : 10;
+      return Math.ceil(max/step)*step;
+    }
+    const shortBars = items.some(m=>m.values.some(v=>63*v/upperBound(m.unit)<20));
+    const baseline = y + (shortBars ? 108 : 125), height = shortBars ? 46 : 63;
+    const halfBar = items.length===3 ? 26 : 36, offset = halfBar+9;
+    items.forEach((m,i)=>{
+      const left = 32+i*width, center = left+width/2;
+      const span = Math.min(width-22,224);
+      if (i) line(left,y+28,left,y+153);
+      text(m.label,center,y+40,14,green,bold,"center");
+      line(center-span/2,baseline,center+span/2,baseline);
+      m.values.forEach((value,j)=>{
+        const cx = center+(j?offset:-offset);
+        const h = height*value/upperBound(m.unit);
+        const label = j ? m.after : m.before;
+        const size = fit(label,2*offset-4,13.5,10,1,bold).size;
+        rect(cx-halfBar,baseline-h,2*halfBar,h,barColor);
+        if (h>6) rect(cx-halfBar,baseline-h,2*halfBar,2.25,lime);
+        text(label,cx,baseline-h-4,size,green,bold,"center");
+        text((j?to:from).slice(0,5),cx,baseline+(shortBars?14:-7.5),12.4,shortBars?green:white,bold,"center");
+      });
+      rect(center-span/2,y+131,span,23,shade);
+      const diff = fit(m.difference,span-9,m.unit==="%"?12.15:13.1,9,1);
+      text(m.difference,center,y+146.8,diff.size,barColor,regular,"center");
+    });
+  } else if (single) {
+    const width = (W-64)/single.items.length;
+    text("Sua avaliação",32,582,21,green,italic);
+    text(single.date,W-32,580,12,muted,bold,"right");
+    single.items.forEach(({label,value},i)=>{
+      const x=32+i*width, center=x+width/2;
+      rect(x+2,593,width-4,65,pale);
+      text(label,center,614,13,ink,bold,"center");
+      text(value,center,643,21,green,bold,"center");
     });
   }
-  const footer = comparison ? 669 : 626;
+  const footer = comparison ? 708-shift : single ? 675 : 626;
   rect(0,footer,W,H-footer,green);
   rect(32,footer,56,3,lime);
-  text("Boas Festas e Feliz 2027!",32,footer+36,24,gold,italic);
+  text("Boas Festas e Feliz 2027!",32,footer+32,24,gold,italic);
   sparkle(W-53,footer+28,7);sparkle(W-36,footer+37,3);
-  const letter=fit(body,W-64,comparison?11.5:12.5,10,comparison?5:6);
-  letter.lines.forEach((s,i)=>text(s,32,footer+59+i*(letter.size+3),letter.size,white));
+  letter.lines.forEach((s,i)=>text(s,32,footer+53+i*(letter.size+3),letter.size,white));
   line(32,H-42,W-32,H-42,gold,.5,.45);
   text("Danilo Modesto",32,H-19,14.5,white,bold);
   text("PERSONAL TRAINER",W-32,H-20,9.5,gold,bold,"right");

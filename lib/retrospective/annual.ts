@@ -61,28 +61,52 @@ function attendances(sessions: Session[], from: string, until: string) {
   return {dates:dates.sort(), conflicts};
 }
 
-function comparison(records: Assessment[], from: string, until: string) {
-  const list = records.filter(a => validDate(a.date) && a.date >= from && a.date <= until)
-    .sort((a,b) => a.date.localeCompare(b.date));
-  const a = list[0], b = list[list.length - 1];
-  if (!a || a.date === b.date || (a.id && a.id === b.id)) return null;
-  const fields = [
-    ["leanMass","Massa magra","kg"], ["bodyFatPercent","Gordura corporal","%"],
-    ["weight","Peso","kg"], ["muscleMass","Massa muscular","kg"], ["waterPercent","Água corporal","%"]
-  ] as const;
-  const number = new Intl.NumberFormat("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:3});
-  const items = fields.flatMap(([key,label,unit]) => {
-    const start = a[key], end = b[key];
-    const valid = (v:unknown):v is number => typeof v === "number" && Number.isFinite(v) &&
-      v > 0 && v <= (unit === "%" ? 100 : 999);
-    if (!valid(start) || !valid(end)) return [];
-    // Do not choose between inconsistent measurements made on the same endpoint date.
-    if (list.some(x => (x.date === a.date && x[key] !== start) ||
-                       (x.date === b.date && x[key] !== end))) return [];
-    const format = (n:number) => number.format(n) + (unit === "%" ? "%" : " kg");
-    return [{label, before:format(start), after:format(end)}];
+const fields = [
+  ["leanMass","Massa magra","kg"], ["bodyFatPercent","Gordura corporal","%"],
+  ["weight","Peso","kg"], ["muscleMass","Massa muscular","kg"], ["waterPercent","Água corporal","%"]
+] as const;
+const number = new Intl.NumberFormat("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:3});
+const change = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:3});
+
+function assessmentSummary(records: Assessment[], from: string, until: string) {
+  // Only use the existing allowlist of measures. Never send the original record to the PDF.
+  const byDay = new Map<string, Assessment[]>();
+  for (const record of records) {
+    if (!validDate(record.date) || record.date < from || record.date > until) continue;
+    const list = byDay.get(record.date) ?? [];
+    list.push(record);
+    byDay.set(record.date,list);
+  }
+  const days = [...byDay.keys()].sort().map(date => {
+    const sameDay = byDay.get(date)!;
+    const measures = fields.flatMap(([key,label,unit]) => {
+      const value = sameDay[0][key];
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 ||
+          value > (unit === "%" ? 100 : 999) || sameDay.some(a => a[key] !== value)) return [];
+      // Integer thousandths keep the difference consistent with the two printed readings.
+      const amount = Math.round(value * 1000);
+      if (!amount) return [];
+      return [{key,label,unit,amount,display:number.format(amount/1000)+(unit === "%" ? "%" : " kg")}];
+    });
+    return {date:displayDate(date),measures,ids:new Set(sameDay.map(a=>a.id).filter(Boolean))};
+  }).filter(d => d.measures.length);
+  const first = days[0], last = days[days.length-1];
+  if (!last || (first !== last && [...first.ids].some(id => last.ids.has(id))))
+    return {comparison:null,singleAssessment:null};
+  const items = first === last ? [] : first.measures.flatMap(start => {
+    const end = last.measures.find(m => m.key === start.key);
+    if (!end) return [];
+    const diff = end.amount - start.amount;
+    const magnitude = Math.abs(diff)/1000;
+    const suffix = start.unit === "kg" ? " kg" : magnitude === 1 ? " ponto percentual" : " pontos percentuais";
+    const difference = diff === 0 ? "Sem alteração" : (diff < 0 ? "−" : "+") + change.format(magnitude) + suffix;
+    return [{label:start.label,unit:start.unit,before:start.display,after:end.display,
+      values:[start.amount/1000,end.amount/1000] as const,difference}];
   }).slice(0,3);
-  return items.length ? {from:displayDate(a.date), to:displayDate(b.date), items} : null;
+  if (items.length) return {comparison:{from:first.date,to:last.date,items},singleAssessment:null};
+  // With no comparable pair, show the latest valid date without fabricating a baseline.
+  const measured = last.measures.slice(0,3).map(m => ({label:m.label,value:m.display}));
+  return {comparison:null,singleAssessment:{date:last.date,items:measured}};
 }
 
 export const countLabel = (n:number) => n + (n === 1 ? " treino" : " treinos");
@@ -133,6 +157,6 @@ export function annualReview(student: Input, today = civilToday()) {
   return {name,until:displayDate(until),total,months,best,quiet,peakTitle,peakText,quietTitle,quietText,
     peakLabel:best ? (available.filter(m => m.count === best.count).length > 1 ? "Um dos seus destaques" : "Seu mês de destaque") : "Seu momento",
     quietLabel:quiet ? "Um mês mais tranquilo" : "No seu ritmo",
-    message, conflicts, hasStart, comparison:comparison(student.assessments || [],from,until)};
+    message, conflicts, hasStart, ...assessmentSummary(student.assessments || [],from,until)};
 }
 export type AnnualData = ReturnType<typeof annualReview>;
