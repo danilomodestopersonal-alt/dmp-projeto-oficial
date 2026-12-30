@@ -16,7 +16,10 @@ type Props = {
   canSave: () => boolean;
   onSaved: (next: Student[]) => void;
 };
-type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number};
+type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string};
+type Pending = Review & {needsReview?: boolean};
+type EditorSlot = Slot86 & {special?: boolean};
+const starts = ["05:30","06:30","07:30","08:30","09:30","10:30","11:30"];
 const endpoint = "/api/students/schedule";
 const labels = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const actions = {create:"Criar",update:"Alterar",close:"Encerrar",keep:"Manter"};
@@ -95,7 +98,8 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const flight = useRef(false);
   const old = student ? readSlots86(student) : [];
   const earliest = ["2027-01-04", saoPauloDate(), student?.schedule86?.from || ""].sort().at(-1)!;
-  const [slots,setSlots] = useState<Slot86[]>(() => old || []);
+  const [slots,setSlots] = useState<EditorSlot[]>(() => old || []);
+  const [previous,setPrevious] = useState<Pending | null>(null);
   const [from,setFrom] = useState(earliest);
   const [review,setReview] = useState<Review | null>(null);
   const [loaded,setLoaded] = useState(false);
@@ -118,17 +122,19 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     setError("");
     request(undefined,controller.signal).then(data=>{
       if (controller.signal.aborted) return;
-      const pending:Review|null = data.pending;
-      if (pending && student && (pending.command.kind!=="student" || pending.command.studentId!==student.id)) {
-        throw Error("Há outra sincronização em andamento. Abra Alunos e toque em Sincronizar horários para retomá-la.");
+      const pending:Pending|null = data.pending;
+      if (pending && student && (pending.needsReview || pending.command.kind!=="student" || pending.command.studentId!==student.id)) {
+        throw Error("Há outra sincronização em andamento. Abra Alunos e toque em Sincronizar horários para conferir a grade.");
       }
-      if (pending) setReview(pending);
+      // Uma sincronização antiga precisa de outra prévia e de uma nova confirmação.
+      if (pending?.needsReview) setPrevious(pending);
+      else if (pending) setReview(pending);
       setLoaded(true);
     }).catch(e=>{if (!controller.signal.aborted) setError(message(e));});
     return ()=>controller.abort();
   },[attempt,student?.id]);
 
-  function change(index:number,patch:Partial<Slot86>) {
+  function change(index:number,patch:Partial<EditorSlot>) {
     setError("");
     setSlots(slots.map((slot,i)=>i===index ? {...slot,...patch} : slot));
   }
@@ -142,7 +148,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   async function run() {
     if (flight.current) return;
     if (!canSave()) return setError("Aguarde a confirmação das alterações no cadastro e tente novamente.");
-    if (!review) {
+    if (!review && !previous) {
       if (!from || from<earliest || !dialog.current?.querySelector<HTMLInputElement>("input[type=date]")?.reportValidity())
         return setError("Informe uma data a partir de "+dayBR(earliest)+".");
       if (!validSlots86(slots)) return setError("Preencha os horários. O término deve ser depois do início, no mesmo dia.");
@@ -153,15 +159,16 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     setBusy(review?"execute":"preview");
     try {
       if (!review) {
-        const command:Command86 = student
-          ? {kind:"student",studentId:student.id,from,slots:[...slots].sort((a,b)=>a.day-b.day)}
+        const command:Command86 = previous ? previous.command : student
+          ? {kind:"student",studentId:student.id,from,slots:slots.map(({day,start,end})=>({day,start,end})).sort((a,b)=>a.day-b.day)}
           : {kind:"all",from};
-        const data = await request({action:"preview",command});
+        const replaceId=previous?.operationId;
+        const data = await request({action:"preview",command,replaceId});
         if (!data.preview?.digest) throw Error("Prévia indisponível. Tente novamente.");
-        setReview({command,preview:data.preview,operationId:crypto.randomUUID()});
+        setReview({command,preview:data.preview,operationId:crypto.randomUUID(),replaceId});
       } else {
-        const {command,preview,operationId} = review;
-        const data = await request({action:"execute",command,digest:preview.digest,confirmed:true,operationId});
+        const {command,preview,operationId,replaceId} = review;
+        const data = await request({action:"execute",command,digest:preview.digest,confirmed:true,operationId,replaceId});
         if (!data.done || !Array.isArray(data.data)) throw Error("Sincronização ainda não confirmada.");
         onSaved(data.data);
         setDone(true);
@@ -172,7 +179,14 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         // Resposta perdida ou execução parcial. Reusar a operação, sem recriar séries.
         try {
           const {pending} = await request();
-          if (pending?.operationId===review.operationId) setReview(pending);
+          if (pending?.needsReview) {
+            // O novo lote não foi reservado. Nunca reenviar a fila antiga.
+            setPrevious(pending);
+            setReview(null);
+          } else if (pending?.operationId===review.operationId) {
+            setPrevious(null);
+            setReview(pending);
+          }
         } catch { /* Manter a prévia e a mesma chave para repetir a confirmação. */ }
       }
       setError(message(e));
@@ -185,7 +199,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     onCancel={event=>{event.preventDefault();if(!busy)close();}}>
     <header>
       <div><small>{student || target ? name || "Cadastro do aluno" : "Alunos ativos"}</small>
-        <h2 id="title86">{done?"Horários sincronizados":review?"Conferir alterações":student?"Horários fixos":"Sincronizar horários"}</h2>
+        <h2 id="title86">{done?"Horários sincronizados":review?"Conferir alterações":previous?"Nova grade de horários":student?"Horários fixos":"Sincronizar horários"}</h2>
       </div>
       <button type="button" data-dismiss86="" disabled={!!busy} aria-label="Fechar" onClick={close}>×</button>
     </header>
@@ -197,29 +211,52 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         : <p role="status">Conferindo sincronizações pendentes…</p>}
     </div> : <>
       <div className={css.body}>
-        {review ? <Preview review={review}/> : <fieldset disabled={!!busy}>
+        {review ? <Preview review={review}/> : previous ? <div data-replan86="">
+          <div className={css.resume}>
+            <Symbol86 icon="clock"/>
+            <div><b>Sincronização interrompida</b>
+              <p>{previous.completed===1 ? "1 etapa concluída" : (previous.completed??0)+" etapas concluídas"} · Grade a partir de {dayBR(previous.command.from)}</p>
+            </div>
+          </div>
+          <p>Vamos conferir o que já foi salvo no Google Agenda e reorganizar as aulas em blocos de uma hora, mantendo o histórico e os cancelamentos.</p>
+          <p>A revisão não altera a agenda. Você poderá conferir os horários antes de confirmar a nova grade.</p>
+        </div> : <fieldset disabled={!!busy}>
           {student ? <>
             <div className={css.heading}><b>Dias de treino</b><strong data-frequency86="">{describe86(slots).weeklyFrequency || "Sem horário"}</strong></div>
             {!old && <p className={css.warn}>Confira o cadastro anterior. Não foi possível identificar todos os horários. <b>{[student.trainingSchedule,student.weeklyFrequency].filter(Boolean).join(" · ")}</b></p>}
-            {slots.length>0 && <div className={css.row} aria-hidden="true"><span>Dia da semana</span><span>Início</span><span>Término</span></div>}
-            {slots.map((slot,index)=><div className={css.row} data-row86="" key={index}>
-              <select value={slot.day} aria-label={"Dia da semana "+(index+1)} onChange={e=>change(index,{day:Number(e.target.value)})}>
-                {labels.slice(1).map((day,i)=><option key={day} value={i+1} disabled={slots.some((s,j)=>j!==index&&s.day===i+1)}>{day}</option>)}
-              </select>
-              <input type="time" required aria-label={"Início de "+labels[slot.day]} value={slot.start}
-                onChange={e=>change(index,{start:e.target.value,end:hourLater(e.target.value)})}/>
-              <input type="time" required aria-label={"Término de "+labels[slot.day]} value={slot.end}
-                onChange={e=>change(index,{end:e.target.value})}/>
-              <button type="button" aria-label={"Remover "+labels[slot.day]} onClick={()=>{setSlots(slots.filter((_,i)=>i!==index));setError("");}}>
-                <Symbol86 icon="delete"/>
-              </button>
-            </div>)}
+            <p>Escolha um bloco de uma hora ou use <b>Horário especial</b> para definir outro início ou término.</p>
+            {slots.length>0 && <div className={css.row} aria-hidden="true"><span>Dia da semana</span><span>Horário</span></div>}
+            {slots.map((slot,index)=>{
+              const custom = slot.special || (!!slot.start && (!starts.includes(slot.start) || hourLater(slot.start)!==slot.end));
+              return <div className={css.row} data-row86="" key={index}>
+                <select value={slot.day} aria-label={"Dia da semana "+(index+1)} onChange={e=>change(index,{day:Number(e.target.value)})}>
+                  {labels.slice(1).map((day,i)=><option key={day} value={i+1} disabled={slots.some((s,j)=>j!==index&&s.day===i+1)}>{day}</option>)}
+                </select>
+                <select data-block86="" aria-label={"Horário de "+labels[slot.day]} value={custom?"special":slot.start} onChange={e=>{
+                  const start=e.target.value;
+                  change(index,start==="special"?{special:true}:{start,end:hourLater(start),special:false});
+                }}>
+                  <option value="" disabled>Escolher horário</option>
+                  {starts.map(t=><option key={t} value={t}>{t} – {hourLater(t)}</option>)}
+                  <option value="special">Horário especial</option>
+                </select>
+                <button type="button" aria-label={"Remover "+labels[slot.day]} onClick={()=>{setSlots(slots.filter((_,i)=>i!==index));setError("");}}>
+                  <Symbol86 icon="delete"/>
+                </button>
+                {custom && <div className={css.custom}>
+                  <label>Início<input type="time" required aria-label={"Início de "+labels[slot.day]} value={slot.start}
+                    onChange={e=>change(index,{start:e.target.value,end:hourLater(e.target.value),special:true})}/></label>
+                  <label>Término<input type="time" required aria-label={"Término de "+labels[slot.day]} value={slot.end}
+                    onChange={e=>change(index,{end:e.target.value,special:true})}/></label>
+                </div>}
+              </div>;
+            })}
             {slots.length<7 && <button type="button" className={css.add} data-add86="" onClick={add}>＋ Adicionar horário</button>}
             {!slots.length && <p>O aluno ficará sem horário fixo a partir da data escolhida.</p>}
             {!old && !slots.length && <label className={css.check}><input type="checkbox" checked={clearUnreadable} onChange={e=>setClearUnreadable(e.target.checked)}/>Retirar os horários anteriores</label>}
           </> : <p>Use os horários fixos de <b>todos os alunos ativos</b>, mesmo com filtros na lista. Antes de confirmar, confira as aulas que vão mudar e as exceções mantidas.</p>}
           <label className={css.date}>Válido a partir de<input type="date" required min={earliest} value={from} onChange={e=>{setFrom(e.target.value);setError("");}}/></label>
-          <p>{from && <b>{new Date(from+"T12:00:00Z").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"})}. </b>}As aulas são agrupadas pelo horário de início. A prévia não altera a agenda.</p>
+          <p>{from && <b>{new Date(from+"T12:00:00Z").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"})}. </b>}Alunos do mesmo horário ficam juntos. A revisão verifica sobreposições e avisa quando há três ou mais alunos na aula.</p>
         </fieldset>}
       </div>
       <footer>
@@ -227,7 +264,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         <div>
           {review && !resuming && <button type="button" disabled={!!busy} onClick={()=>{setReview(null);setError("");dialog.current?.scrollTo(0,0);}}>Voltar</button>}
           <button type="button" className={css.primary} data-action86={review?"execute":"preview"} disabled={!!busy} onClick={run}>
-            {busy==="execute"?"Sincronizando…":busy==="preview"?"Preparando prévia…":resuming?"Retomar sincronização":review?"Confirmar e sincronizar":"Revisar alterações"}
+            {busy==="execute"?"Sincronizando…":busy==="preview"?"Preparando prévia…":resuming?"Retomar sincronização":review?"Confirmar e sincronizar":previous?"Revisar nova grade":"Revisar alterações"}
           </button>
         </div>
       </footer>
@@ -252,6 +289,7 @@ function Preview({review}:{review:Review}) {
   }
   return <div data-preview86="">
     {completed!==undefined && <p className={css.warn}>Sincronização pendente. Etapas concluídas até agora <b>{completed}</b>. Retome para concluir o restante.</p>}
+    {review.replaceId && completed===undefined && <p className={css.notice}>Ao confirmar, a nova grade substitui a fila anterior. As etapas já salvas serão conferidas antes de continuar.</p>}
     <b>A partir de {dayBR(command.from)}</b>
     {command.kind==="student" && <p>{fixed.length ? fixed.join(" · ") : "Sem horário fixo"}</p>}
     <p>{command.kind==="all" && <>{preview.students} {preview.students===1?"aluno":"alunos"} · </>}{preview.visits} {preview.visits===1?"treino por semana":"treinos por semana"} · {preview.changes} {preview.changes===1?"alteração":"alterações"}</p>

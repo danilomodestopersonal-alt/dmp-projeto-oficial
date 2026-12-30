@@ -57,7 +57,12 @@
 #dialog .heading,#dialog .date {display:flex;gap:8px;justify-content:space-between;align-items:center;margin:0 0 13px}
 #dialog .heading b {font-size:17px}
 #dialog .heading strong,#dialog .item strong {color:#075b42;background:#e3f6e9;border-radius:20px;font-size:13px;line-height:1.35;padding:6px 10px}
-#dialog .row {display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr)) 34px;align-items:center;gap:9px;margin-top:8px}
+#dialog .row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 38px;align-items:center;gap:9px;margin-top:8px}
+#dialog .custom {display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;background:#f1f7f4;border-radius:12px;padding:10px}
+#dialog .custom label {display:grid;gap:4px;color:#486a5c;font-size:13px;font-weight:600;min-width:0}
+#dialog .resume {display:flex;gap:10px;padding:13px;margin-bottom:14px;border-radius:12px;background:#eef8f1;color:#064737}
+#dialog .resume svg {flex:none;margin-top:2px;width:20px;height:20px}
+#dialog .resume p {margin-top:2px}
 #dialog .row span {font-size:13px;color:#3f6056;font-weight:650;align-self:end}
 #dialog .row button,#dialog button.add {border:0;color:#046047;padding:4px}
 #dialog .row button {color:#a53822}
@@ -80,7 +85,7 @@
 #dialog [role=alert] {color:#913018;background:#fff2ed;max-height:18svh;overflow:auto;margin:0 0 10px}
 @media(max-width:500px) {
   #dialog {width:calc(100% - 14px);max-height:94svh}
-  #dialog .row {grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)) 30px;gap:5px}
+  #dialog .row {grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) 34px;gap:5px}
   #dialog .row :is(input,select) {padding:4px;font-size:14px}
   #dialog .row span {font-size:12px}
   #dialog .row button {padding:2px}

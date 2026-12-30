@@ -1,6 +1,7 @@
 import {maintenanceHash, MaintenanceError, type MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 import {TimeChangeError} from '@/lib/calendar/time-change';
 import type {Student} from '@/types/models';
+import {closing86, InvalidCalendarChange86} from './recovery';
 import type {Plan86, Step86} from './plan';
 
 export type Journal86 = {
@@ -12,6 +13,8 @@ export type Journal86 = {
   // Steps are immutable and sequential. Persist intent *before* sending a request.
   attempted?: number;
   completed: string[];
+  // Read-only fingerprints stored beside the plan, never in its approval digest.
+  childHashes?: Record<string,Record<string,string>>;
   done?: boolean;
 };
 
@@ -51,7 +54,22 @@ function writable(event:Event86|null, step:Step86):event is Event86 {
     !(event.attendees || []).some((a:any) => !a.self));
 }
 
-async function checkExceptions(step:Step86, api:MaintenanceApi, after=false) {
+// Recurrences can be normalized to UNTIL or COUNT. Besides the series length,
+// check both original timestamps and every other approved field independently.
+function applied(event:Event86|null,step:Step86):event is Event86 {
+  if(!writable(event,step))return false;
+  const closing=closing86(step);
+  if(!closing)return contains(event,step.body);
+  const {recurrence,...other}=step.body;
+  return closing.equivalent(event)&&contains(event,other);
+}
+
+function fingerprint(child:Event86){
+  const {etag,updated,sequence,...contents}=child;
+  return maintenanceHash(contents);
+}
+type Hashes=Record<string,string>;
+async function checkExceptions(step:Step86,api:MaintenanceApi,after:boolean,hashes?:Hashes):Promise<Hashes|undefined> {
   if(step.kind !== 'patch' || !step.exceptions && !step.body.recurrence) return;
   const children = (await api.list({singleEvents:'false',showDeleted:'true'}))
     .filter(e => e.recurringEventId === step.id);
@@ -61,71 +79,117 @@ async function checkExceptions(step:Step86, api:MaintenanceApi, after=false) {
     ?.match(/;UNTIL=(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z(?:;|$)/);
   const until = end ? Date.parse(end[1]+'-'+end[2]+'-'+end[3]+'T'+end[4]+':'+end[5]+':'+end[6]+'Z') : Infinity;
   // Google may prune cancellation tombstones beyond a newly shortened rule.
-  // A missing live occurrence or any exception inside the rule is a conflict.
-  if([...expected.values()].some(e => !active.has(e.id) &&
+  // All other children must remain present. Prior to the write, also require
+  // original etags. Afterwards tolerate only provider metadata refreshes.
+  const snapshots:Hashes=Object.create(null);
+  if(expected.size!==(step.exceptions||[]).length||active.size!==children.length||
+    [...expected.values()].some(e => !active.has(e.id) &&
     !(e.status === 'cancelled' && typeof e.original === 'number' && e.original > until)) ||
     children.some(e => {
-      const prior = expected.get(e.id);
-      return !prior || (!e.etag && e.status !== 'cancelled') ||
-        prior.etag !== (e.etag || '') || (prior.status === 'cancelled') !== (e.status === 'cancelled');
+      const prior=expected.get(e.id);
+      if(!prior||(!e.etag&&e.status!=='cancelled')||(prior.status==='cancelled')!==(e.status==='cancelled'))return true;
+      const hash=snapshots[e.id]=fingerprint(e);
+      if(hashes&&hashes[e.id]!==hash)return true;
+      return (!after||!hashes)&&prior.etag!==(e.etag||'');
     }))
     throw new MaintenanceError('Uma exceção da série mudou. Confira os horários antes de continuar.');
+  return snapshots;
 }
 
-export async function execute86(j:Journal86, api:MaintenanceApi, save:(value:Journal86)=>Promise<void>) {
-  if(j.done) return;
-  const {steps} = j.plan;
-  if(maintenanceHash(j.plan) !== j.digest || j.completed.length > steps.length ||
+function validate(j:Journal86){
+  const {steps}=j.plan;
+  if(maintenanceHash(j.plan)!==j.digest||!Array.isArray(j.completed)||j.completed.length>steps.length||
+    j.completed.some(etag=>typeof etag!=='string'||!etag)||
+    (j.attempted!==undefined&&(j.attempted!==j.completed.length||j.attempted>=steps.length))||
     new Set(steps.map(s => s.id)).size !== steps.length ||
     steps.some(s => !s.id || (s.kind === 'insert' ? s.body.id !== s.id :
       s.kind !== 'patch' || s.before?.id !== s.id || !s.before?.etag)))
     throw new MaintenanceError('A operação salva precisa de revisão. A agenda foi preservada.');
+}
 
+async function unchanged(step:Step86,event:Event86|null,api:MaintenanceApi,hashes?:Hashes){
+  if(step.kind==='insert'){
+    if(event)throw new MaintenanceError('Já existe outro compromisso com esse identificador. Confira a agenda.');
+    return;
+  }
+  const closing=closing86(step);
+  if(!writable(event,step)||event.etag!==step.before!.etag||
+    closing&&(!closing.stillOriginal(event)||!contains(event,{recurrence:step.before!.recurrence})))
+    throw new MaintenanceError('A aula mudou depois da prévia. Confira a agenda antes de continuar.');
+  return checkExceptions(step,api,false,hashes);
+}
+
+// Previewing a replacement queue must never adopt, discard or replay an earlier
+// request, even if an interrupted write now appears to have succeeded.
+export async function verifyProgress86(j:Journal86,api:MaintenanceApi):Promise<void>{
+  validate(j);
+  for(const [i,etag] of j.completed.entries()){
+    const step=j.plan.steps[i],event=await api.read(step.id);
+    if(!applied(event,step)||event.etag!==etag)
+      throw new MaintenanceError('Uma aula já confirmada mudou no Google. Confira a agenda antes de continuar.');
+    await checkExceptions(step,api,true,j.childHashes?.[i]);
+  }
+  if(j.attempted!==undefined){
+    const step=j.plan.steps[j.attempted],event=await api.read(step.id);
+    if(applied(event,step))throw new MaintenanceError('O Google já registrou outra alteração. Confira a aula antes de substituir a operação.');
+    await unchanged(step,event,api,j.childHashes?.[j.attempted]);
+  }
+}
+
+export async function execute86(j:Journal86, api:MaintenanceApi, save:(value:Journal86)=>Promise<void>) {
+  if(j.done) return;
+  validate(j);
+  const {steps}=j.plan;
   for(const [i,step] of steps.entries()) {
     const current = await api.read(step.id);
-    const matches = writable(current,step) && contains(current,step.body);
+    const matches = applied(current,step);
     if(i < j.completed.length) {
       if(!matches || current?.etag !== j.completed[i])
         throw new MaintenanceError('Uma aula já confirmada mudou no Google. Confira a agenda antes de continuar.');
-      await checkExceptions(step,api,true);
+      await checkExceptions(step,api,true,j.childHashes?.[i]);
       continue;
     }
-    // A response or database checkpoint may have been lost after a successful
-    // write. Adopt only the exact mutation that this journal attempted.
     if(j.attempted === i && matches) {
-      await checkExceptions(step,api,true);
+      await checkExceptions(step,api,true,j.childHashes?.[i]);
       j.completed.push(current!.etag);
       delete j.attempted;
       await save(j);
       continue;
     }
-    if(step.kind === 'insert') {
-      if(current) throw new MaintenanceError('Já existe outro compromisso com esse identificador. Confira a agenda.');
-    } else {
-      if(!writable(current,step) || current.etag !== step.before!.etag)
-        throw new MaintenanceError('A aula mudou depois da prévia. Confira a agenda antes de continuar.');
-      await checkExceptions(step,api);
-    }
-
+    const hashes=await unchanged(step,current,api,j.childHashes?.[i]);
+    if(hashes)(j.childHashes??={})[i]=hashes;
     const first = i === 0 && j.attempted === undefined;
     j.attempted = i;
     await save(j);
+    const closing=closing86(step);
     let error:unknown;
     try {
       if(step.kind === 'insert') await api.insert(step.body);
-      else await api.patch(step.id,step.body,step.before!.etag);
+      else await api.patch(step.id,closing?.body||step.body,step.before!.etag);
     } catch(e) {
       // A timeout can occur after Google committed. Verify independently.
       error = e;
     }
-    const confirmed = await api.read(step.id);
-    if(!writable(confirmed,step) || !contains(confirmed,step.body)) {
-      if(first && refused(error) && (!confirmed || !contains(confirmed,step.body)))
-        throw new Refused86('O Google recusou a alteração inicial. Confira a agenda e gere outra prévia.');
-      if(error) throw error;
+    let confirmed=await api.read(step.id);
+    // Retry exactly once, only for an explicit provider refusal of the rule.
+    // Never try another format on timeout, ETag conflict or unknown response.
+    if(!applied(confirmed,step)&&closing&&error instanceof InvalidCalendarChange86&&error.canReformat){
+      await unchanged(step,confirmed,api,hashes);
+      error=undefined;
+      try{await api.patch(step.id,closing.alternative,step.before!.etag);}
+      catch(e){error=e;}
+      confirmed=await api.read(step.id);
+    }
+    if(!applied(confirmed,step)){
+      if(first && refused(error) && (!confirmed||!contains(confirmed,step.body)))
+        throw new Refused86((error instanceof InvalidCalendarChange86 ? error.message :
+          'O Google recusou a alteração inicial')+'. Confira a agenda e gere outra prévia.');
+      if(error instanceof InvalidCalendarChange86)
+        throw new MaintenanceError('Etapa '+(i+1)+' de '+steps.length+' • '+error.message+'. A operação está guardada.',502);
+      if(error)throw error;
       throw new MaintenanceError('O Google ainda não confirmou a aula. Retome a sincronização.',502);
     }
-    await checkExceptions(step,api,true);
+    await checkExceptions(step,api,true,hashes);
     j.completed.push(confirmed.etag);
     delete j.attempted;
     await save(j);

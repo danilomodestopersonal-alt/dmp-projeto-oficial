@@ -2,12 +2,13 @@ import type {PoolClient} from 'pg';
 import type {Student} from '@/types/models';
 import {validRoster} from '@/lib/students/validate.cjs';
 import {MaintenanceError, maintenanceHash} from '@/lib/calendar/personal-maintenance';
-import {buildPlan86, publicPlan86, revision86, command86, type Plan86} from './plan';
+import {binding86,gridPlan86,needsReview86} from './grid';
+import {publicPlan86, revision86, command86, type Plan86} from './plan';
 import {execute86, Refused86, type Journal86} from './execute';
 import type {MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 
 type Reader = Pick<PoolClient,'query'>;
-type Approval = {operationId:string;digest:string;command:unknown};
+type Approval = {operationId:string;digest:string;command:unknown;replaceId?:string};
 const activeKey = 'dmp_schedule86_pending';
 const key = (id:string) => 'dmp_schedule86:' + id;
 const conflict = () => new MaintenanceError('O cadastro ou a agenda mudou. Gere uma nova prévia.');
@@ -54,15 +55,23 @@ export async function pending86(db:Reader) {
   if(!j || j.operationId !== id || maintenanceHash(j.plan) !== j.digest)
     throw new MaintenanceError('A operação pendente precisa de revisão. Os horários continuam protegidos.',503);
   if(j.done) return null;
-  return {operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
+  return {needsReview:needsReview86(j),operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
 }
 
-export async function preview86(db:Reader, input:unknown, api:MaintenanceApi) {
+async function replaceable(db:Reader,id?:string,lock=false):Promise<Journal86|undefined>{
+  if((await active(db))!==id)throw busy();
+  if(!id)return;
+  const prior:Journal86=await read(db,key(id),lock);
+  if(!prior?.plan||prior.operationId!==id||!needsReview86(prior)||maintenanceHash(prior.plan)!==prior.digest)throw conflict();
+  return prior;
+}
+
+export async function preview86(db:Reader, input:unknown, api:MaintenanceApi,replaceId?:string) {
   const command = command86(input);
-  if(await active(db)) throw busy();
+  const prior=await replaceable(db,replaceId);
   const students = await roster(db);
   verify(students);
-  return publicPlan86(await buildPlan86(command,students,api));
+  return publicPlan86(await gridPlan86(command,students,api,prior));
 }
 
 // Caller holds the same session advisory lock as the other Google writers.
@@ -77,15 +86,18 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
       maintenanceHash(previous.plan) !== digest || maintenanceHash(previous.plan.command) !== maintenanceHash(requested))
       throw new MaintenanceError('Esta confirmação pertence a outra operação. Confira a prévia.');
     if(previous.done) return roster(db);
+    if(needsReview86(previous))throw new MaintenanceError('A grade mudou. Atualize o DMP e use Revisar nova grade antes de continuar.');
   }
   const pending = await active(db);
-  if(pending !== (previous ? operationId : undefined)) throw busy();
+  if(pending !== (previous ? operationId : approval.replaceId)) throw busy();
+  if(approval.replaceId&&(approval.replaceId===operationId||previous&&previous.plan.replaced?.id!==approval.replaceId))throw conflict();
+  const prior=previous?undefined:await replaceable(db,approval.replaceId);
 
   const command = previous?.plan.command || command86(approval.command);
   const students = await roster(db);
   verify(students,previous?.plan);
   const api = await getApi();
-  const plan = previous?.plan || await buildPlan86(command,students,api);
+  const plan = previous?.plan || await gridPlan86(command,students,api,prior);
   if(maintenanceHash(plan) !== digest) throw conflict();
 
   const updates = new Map(plan.updates.map(u => [u.id,u]));
@@ -101,7 +113,11 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
     if(reserved) return store(db,journalKey,j);
     await transaction(db,async()=>{
       verify(await roster(db,true),plan);
-      if(await active(db)) throw busy();
+      const archived=await replaceable(db,approval.replaceId,true);
+      if(archived&&maintenanceHash(binding86(archived))!==maintenanceHash(plan.replaced))throw conflict();
+      // Archive the complete original journal in place. Switch the sole active
+      // pointer only in the transaction that reserves the reviewed replacement.
+      if(await read(db,journalKey,true))throw conflict();
       await store(db,journalKey,j);
       await store(db,activeKey,{operationId});
     });
@@ -114,7 +130,7 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
       await transaction(db,async()=>{
         if(await active(db) !== operationId) throw busy();
         await store(db,journalKey,{refused:true});
-        await store(db,activeKey,{});
+        await store(db,activeKey,prior?{operationId:prior.operationId}:{});
       });
     }
     throw error;
@@ -122,7 +138,7 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
   return transaction(db,async()=>{
     const fresh = await roster(db,true);
     verify(fresh,plan);
-    if(await active(db) !== (reserved ? operationId : undefined)) throw busy();
+    if(await active(db) !== (reserved ? operationId : approval.replaceId)) throw busy();
     if(!reserved && !updates.size) return fresh;
     // An update with no Google steps still gets a backup in this transaction.
     if(!reserved) await store(db,journalKey,journal);
