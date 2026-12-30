@@ -11,6 +11,8 @@ const student={id:'fixture',name:'Marina Almeida',phone:'(19) 98765-4321',startD
  assessments:[{id:'a',date:'2026-05-01',weight:70},{id:'b',date:'2026-10-01',weight:72}]};
 const network=[],fetchFile=window.fetch.bind(window);
 window.fetch=async (url,...args)=>{
+ if(url==='/api/settings/annual-caption'&&args[0]?.method==='GET')
+  return Response.json({ok:true,caption:null,revision:'none'});
  if(typeof url==='string'&&url.startsWith('blob:'))return fetchFile(url,...args);
  if(!Object.hasOwn(window.brandAssets,url))throw Error('Unexpected request '+url);
  network.push(url);

@@ -1911,7 +1911,9 @@ fetch("/api/google/status")
               </section>
               </TaskGroup>
               <SpecialDatesHome students={students} onStudent={openStudent} />
-            </section><aside className="home-right-rail">{!wideWorkspace?spotifyPlayer:null}{wideWorkspace?<MiniMonthCalendar wide onSelect={(date)=>{setCalendarAnchor(date);setView("agenda");}} notes={notes}/>:null}<DesktopAgendaRail events={calendarEvents} students={students} onOpenAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onOpenStudent={openStudent} onRefresh={()=>void refreshCalendarAutomatic(true)}/></aside></div>
+            </section><aside className="home-right-rail">{!wideWorkspace?spotifyPlayer:null}{wideWorkspace?<MiniMonthCalendar wide onSelect={(date)=>{setCalendarAnchor(date);setView("agenda");}} notes={notes}/>:null}<DesktopAgendaRail events={calendarEvents} students={students}
+              emptyNotice={calendarLoaded?"":calendarLoading?"Atualizando agenda…":calendarFailure?"Agenda indisponível.":"Aguardando o Google Agenda."}
+              onOpenAgenda={(date,dayOnly)=>{setCalendarAnchor(date);if(dayOnly)setCalendarRange("day");setView("agenda");}} onOpenStudent={openStudent} onRefresh={()=>void refreshCalendarAutomatic(true)}/></aside></div>
             <div className="mobile-home-logout"><button type="button" onClick={logout}>Sair</button></div>
             {showMobileActions?<MobileQuickActions onClose={()=>setShowMobileActions(false)} onNavigate={target=>{if(target==="extra")sessionStorage.setItem("dmp_finance_quick_action","extra");setShowMobileActions(false);navigateMain(target==="extra"||target==="receive"?"finance":target);}}/>:null}
           </> : null}
@@ -3417,7 +3419,7 @@ function MiniMonthCalendar({onSelect,notes,wide=false}:{wide?:boolean;onSelect:(
     :null}
   </article>;
 }
-function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh}:{events:CalendarEvent[];students:Student[];onOpenAgenda:(date:string)=>void;onOpenStudent:(id:string)=>void;onRefresh:()=>void}){
+function DesktopAgendaRail({events,students,emptyNotice,onOpenAgenda,onOpenStudent,onRefresh}:{events:CalendarEvent[];students:Student[];emptyNotice:string;onOpenAgenda:(date:string,dayOnly?:boolean)=>void;onOpenStudent:(id:string)=>void;onRefresh:()=>void}){
   const [addingEvent,setAddingEvent]=useState<CalendarEvent|null>(null);
   const [appointment,setAppointment]=useState<CalendarEvent|null>(null);
   const [selectedFixed,setSelectedFixed]=useState<FixedOccurrence|null>(null);
@@ -3430,17 +3432,27 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
   const tomorrowDate=new Date(`${todayKey}T12:00:00Z`);
   tomorrowDate.setUTCDate(tomorrowDate.getUTCDate()+1);
   const tomorrowKey=tomorrowDate.toISOString().slice(0,10);
-  const dateOf=(event:CalendarEvent)=>event.allDay?event.start.slice(0,10):localDay(new Date(event.start));
+  // A single São Paulo conversion per start, including all comparisons during sorting.
+  const dates=new Map<string,string>();
+  function dateOf(event:CalendarEvent){
+    if(event.allDay)return event.start.slice(0,10);
+    const cached=dates.get(event.start);
+    if(cached)return cached;
+    const date=localDay(new Date(event.start));
+    dates.set(event.start,date);
+    return date;
+  }
   const lastDate=events.reduce((last,event)=>dateOf(event)>last?dateOf(event):last,tomorrowKey);
   const own=desktop?fixedOccurrences(fixedState.data,todayKey,lastDate):[];
   const ownById=new Map(own.map(o=>[o.id,o]));
   const combined:CalendarEvent[]=[...events,...own.map(o=>({id:o.id,summary:o.title,start:o.start,end:o.end,description:o.notes}))];
   const upcoming=combined.filter(event=>{
+    if(event.cancelled)return false;
     const date=dateOf(event);
     if(date<todayKey)return false;
     if(date>todayKey||event.allDay)return true;
     return new Date(event.end||event.start).getTime()>now;
-  }).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
+  }).sort((a,b)=>dateOf(a).localeCompare(dateOf(b))||Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
   // Keep the original occurrence for editing. Only project visible participants in this rail.
   const peopleByEvent=new Map<CalendarEvent,Student[]>();
   const visibleUpcoming=upcoming.filter(event=>{
@@ -3455,6 +3467,28 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
     return visible.length>0;
   });
   const hasToday=visibleUpcoming.some(event=>dateOf(event)===todayKey);
+  const hasTomorrow=visibleUpcoming.some(event=>dateOf(event)===tomorrowKey);
+  // Wake at the next event end or São Paulo midnight without waiting for a remote sync.
+  const deadline=visibleUpcoming.reduce((next,event)=>event.allDay||dateOf(event)!==todayKey
+    ? next : Math.min(next,Date.parse(event.end||event.start)),Date.parse(tomorrowKey+"T00:00:00-03:00"));
+  const [,tick]=useState(0);
+  useEffect(()=>{
+    if(!desktop)return;
+    const wake=()=>tick(value=>value+1);
+    const timer=window.setTimeout(wake,Math.max(0,deadline-Date.now())+50);
+    window.addEventListener("focus",wake);
+    document.addEventListener("visibilitychange",wake);
+    return ()=>{
+      window.clearTimeout(timer);
+      window.removeEventListener("focus",wake);
+      document.removeEventListener("visibilitychange",wake);
+    };
+  },[desktop,deadline]);
+  const tomorrowFocus=desktop&&!hasToday;
+  const todayActions=tomorrowFocus?<div className={agendaRail.todayActions} data-rail84-actions="">
+    <button type="button" onClick={()=>onOpenAgenda(localDay(),true)}>Ver hoje</button>
+    <button type="button" onClick={()=>setShowEncaixe(true)}>+ Encaixe hoje</button>
+  </div>:null;
   const timeOf=(value:string)=>new Date(value).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
   let previousDate="";
 
@@ -3462,7 +3496,12 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
     <aside className={`desktop-agenda-rail ${agendaRail.rail}`} aria-label="Próximos horários">
       <span className="rail-resize-handle" onPointerDown={event=>beginPanelResize(event,"rail")}/>
       <div className={`agenda-rail-scroll ${agendaRail.scroll}`}>
-        {!hasToday?<div className="agenda-rail-day agenda-rail-day-empty"><span><HomeIcon58 name="today"/>Hoje</span><strong>{railDate(todayKey)}</strong><button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button></div>:null}
+        {tomorrowFocus?<div className={agendaRail.tomorrow} data-rail84-date={tomorrowKey}>
+          <span><HomeIcon58 name="today"/>Amanhã</span><time dateTime={tomorrowKey}>{railDate(tomorrowKey)}</time>
+        </div>:null}
+        {tomorrowFocus&&!hasTomorrow?<><p role="status" className={agendaRail.noTime}>
+          {emptyNotice||(fixedState.loading?"Atualizando agenda…":fixedState.error?"Confira os compromissos fixos.":"Sem horários amanhã.")}
+        </p>{todayActions}</>:null}
         {visibleUpcoming.length?visibleUpcoming.map(event=>{
           const fixed=ownById.get(event.id);
           const kids=fixed?null:kidsCalendarRequest(event);
@@ -3470,13 +3509,15 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
           const date=dateOf(event);
           const changed=date!==previousDate;
           previousDate=date;
-          const dayLabel=date===todayKey?"Hoje":date===tomorrowKey?"Amanhã":"Dia seguinte";
+          const later=changed&&tomorrowFocus&&date>tomorrowKey;
+          const dayLabel=later?new Date(date+"T12:00:00Z").toLocaleDateString("pt-BR",{weekday:"long",timeZone:"UTC"}):
+            date===todayKey?"Hoje":date===tomorrowKey?"Amanhã":"Dia seguinte";
           const kind=kids?"kids":people.length?"personal":"appointment";
           const time=event.allDay?"Dia todo":timeOf(event.start);
           const duration=event.allDay?"Dia inteiro":`${time}–${timeOf(event.end||event.start)}`;
           const open=()=>{if(fixed){setSelectedFixed(fixed);return;}if(kids){onOpenAgenda(date);return;}if(people.length){event.allDay?onOpenAgenda(date):setAddingEvent(event);return;}setAppointment(event);};
           return <section className={`agenda-rail-group ${agendaRail.group}`} key={event.id}>
-            {changed?<div className="agenda-rail-day">{date===todayKey?<span><HomeIcon58 name="today"/>{dayLabel}</span>:<span>{dayLabel}</span>}<strong>{railDate(date)}</strong>{date===todayKey?<button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button>:null}</div>:null}
+            {changed&&!(tomorrowFocus&&date===tomorrowKey)?<div className="agenda-rail-day">{date===todayKey?<span><HomeIcon58 name="today"/>{dayLabel}</span>:<span>{dayLabel}</span>}<strong>{later?railDate(date).split(", ")[1]:railDate(date)}</strong>{date===todayKey?<button className="agenda-rail-encaixe" onClick={()=>setShowEncaixe(true)}>+ Encaixe</button>:null}</div>:null}
             <article className={agendaRail.card} data-kind={kind} data-category={kids?.category.toLowerCase()} data-event-id={event.id} onClick={open}>
               <button type="button" className={agendaRail.open} aria-label={`Abrir ${people.length?"aula de "+people.map(s=>s.name).join(", "):event.summary}, ${duration}`} onClick={e=>{e.stopPropagation();open();}}/>
               <time className={agendaRail.time} dateTime={event.start}>{time}</time>
@@ -3484,8 +3525,9 @@ function DesktopAgendaRail({events,students,onOpenAgenda,onOpenStudent,onRefresh
                 {people.length?people.map(student=><button type="button" className={agendaRail.student} key={student.id} onClick={e=>{e.stopPropagation();onOpenStudent(student.id);}} title={`Abrir Dashboard de ${student.name}`}>{student.name}</button>):<><strong className={agendaRail.title}>{event.summary}</strong><small className={agendaRail.meta}>{kind==="appointment"?<HomeIcon name="agenda"/>:null}{fixed?"Compromisso fixo":kids?"Aula Kids":"Compromisso"} · {duration}</small></>}
               </div>
             </article>
+            {changed&&date===tomorrowKey?todayActions:null}
           </section>;
-        }):<p>Nenhum próximo compromisso.</p>}
+        }):null}
         {fixedState.error?<small role="status" className={agendaRail.error}>Compromissos fixos: {fixedState.error}</small>:null}
       </div>
     </aside>

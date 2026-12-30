@@ -23,3 +23,26 @@
  .rail .error{font-size:12px;line-height:1.4;color:#89512c}
 }
 .fixedManager>button{display:none}
+
+/* End of the day: keep the heading and shortcuts intact in a scrolling, narrow rail. */
+@media (min-width:901px){
+ .rail .scroll > .group{flex:none}
+ .rail .tomorrow{
+   flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;
+   padding:9px 10px;border-radius:9px;background:#154b3e;color:#fff;line-height:1.2
+ }
+ .tomorrow span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;text-transform:uppercase}
+ .tomorrow svg{display:block;width:17px;height:17px;color:#d9f685}
+ .tomorrow time{color:#fff;font-size:12px;font-weight:650}
+ .rail .noTime{flex:none;margin:0;padding:11px 8px;color:#4b655b;background:#fff;border-radius:8px;font-size:13px}
+ .rail .todayActions{
+   flex:none;display:flex;align-items:center;justify-content:space-between;gap:4px;
+   border-bottom:1px solid #ceded5;padding:0 2px 4px
+ }
+ .todayActions button{
+   min-height:32px;padding:4px 6px;border:0;border-radius:7px;background:transparent;
+   font-size:12px;font-weight:700;color:#145345;line-height:1.2;cursor:pointer
+ }
+ .todayActions button:hover,.todayActions button:focus-visible{background:#dceee3;color:#0c4132}
+ .todayActions button:focus-visible{outline:2px solid #33785a;outline-offset:1px}
+}

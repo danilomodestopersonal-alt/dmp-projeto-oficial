@@ -1,0 +1,30 @@
+{
+  "base": "30949e5e58d0dba84cf75f359467bb947de0147a",
+  "baseTree": "73215581f5ff77b78187bc2026ce3e3573dacdad",
+  "files": {
+    "app/api/settings/annual-caption/route.ts": {
+      "before": null,
+      "after": "42b4e07e954f44c52834d7862cb4cad366b920ca4bbdcb3e2426bc8870a91f0d"
+    },
+    "components/DmpApp.tsx": {
+      "before": "23a430403d32709cbdbb694cf7a13a25a92eb7328270555bbb8439c883260be6",
+      "after": "4e34cb1a5a904fe320d726277e598232c55c8da264b9a2a5bfb54c179548f4b9"
+    },
+    "components/home/DesktopAgendaRail.module.css": {
+      "before": "b990c29b82d0c1fd68cf224b9fc02c6d6d6d6d0f0886b6e8bf93857ca07e72e1",
+      "after": "a92e2f366fd0eaa45ae12ccb41253214be2725ae1101af61ddeb8edebad7e8ed"
+    },
+    "components/retrospective/AnnualReview.module.css": {
+      "before": "c26f8188d04d9d30f67a78f93f52246fd1397683fd56aab7392d4029dbb490d3",
+      "after": "ba7098925d0eb6663798547b6ed7854ceab2516680c19a5ec05c8e0b02aa3363"
+    },
+    "components/retrospective/AnnualReview.tsx": {
+      "before": "00a752d70b80aa632c30eaf1e5825203096fccee400337bcd876dc179d6c3030",
+      "after": "12e29a025d7242f3d695023b42b83a45c20a00e2ce6d6661695670076bac501a"
+    },
+    "components/retrospective/useAnnualCaption.ts": {
+      "before": null,
+      "after": "0897eb9793f57b4b87c8745d4d1287b99063a7e143ef6c2afe42cb73a83d82b3"
+    }
+  }
+}

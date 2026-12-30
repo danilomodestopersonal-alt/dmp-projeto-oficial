@@ -4,7 +4,8 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import type {Student} from "@/types/models";
 import {annualReview, MESSAGE_LIMIT} from "@/lib/retrospective/annual";
-import {annualCaption,openAnnualChat,recipient} from "@/lib/retrospective/whatsapp";
+import {useAnnualCaption} from "./useAnnualCaption";
+import {openAnnualChat,recipient} from "@/lib/retrospective/whatsapp";
 import styles from "./AnnualReview.module.css";
 
 export default function AnnualReview({student}:{student:Student}) {
@@ -19,7 +20,7 @@ export default function AnnualReview({student}:{student:Student}) {
 function Editor({student,close}:{student:Student;close:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const data=useMemo(()=>annualReview(student),[student]);
-  const [caption,setCaption]=useState(annualCaption);
+  const caption=useAnnualCaption();
   const [message,setMessage]=useState(data.message);
   const [health,setHealth]=useState(!!data.comparison);
   const [retry,setRetry]=useState(0);
@@ -89,14 +90,21 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
           !current ? "Atualizando a prévia…" : null}</div>
         <div className={styles.compose}>
           <label htmlFor="annual-whatsapp">Mensagem do WhatsApp</label>
-          <textarea aria-label="Mensagem do WhatsApp" id="annual-whatsapp" value={caption}
-            rows={10} onChange={e=>setCaption(e.target.value)} maxLength={1000}/>
-          {caption!==annualCaption && <div className={styles.counter}>
-            <button type="button" onClick={()=>setCaption(annualCaption)}>Restaurar mensagem</button>
-          </div>}
+          <textarea aria-label="Mensagem do WhatsApp" id="annual-whatsapp" value={caption.text}
+            rows={10} onChange={e=>caption.edit(e.target.value)} maxLength={1000} disabled={caption.blocked}/>
+          <div className={styles.defaults}>
+            <button type="button" onClick={caption.save} disabled={!caption.canSave}>Salvar como padrão</button>
+            <button type="button" onClick={caption.restore} disabled={!caption.canRestore}>Restaurar original</button>
+          </div>
+          <div role="status" className={styles.feedback}>{caption.hint && <span className={caption.problem?styles.error:undefined}>{caption.hint}</span>}
+            {caption.retry && (caption.problem || caption.individual) && <>
+              <button type="button" onClick={caption.reload}>{caption.blocked?"Tentar novamente":"Recarregar padrão"}</button>
+              {caption.blocked && <button type="button" onClick={caption.useOnce}>Usar original neste envio</button>}
+            </>}
+          </div>
         </div>
         <ShareAnnual key={JSON.stringify([current?.url,student.id,student.phone])}
-          name={data.name} phone={student.phone} caption={caption}
+          name={data.name} phone={student.phone} caption={caption.text} blocked={caption.blocked}
           pdf={current?.pdf} filename={filename+".png"}/>
         <details data-annual-downloads="" className={styles.fold}>
           <summary>Arquivos</summary>
@@ -111,8 +119,8 @@ function Editor({student,close}:{student:Student;close:()=>void}) {
   </dialog>;
 }
 
-function ShareAnnual({name,phone,caption,pdf,filename}:{
-  name:string;phone?:string;caption:string;pdf?:Blob;filename:string;
+function ShareAnnual({name,phone,caption,pdf,filename,blocked}:{
+  name:string;phone?:string;caption:string;pdf?:Blob;filename:string;blocked:boolean;
 }) {
   const contact=recipient(phone);
   const [image,setImage]=useState<File|null>(null);
@@ -149,7 +157,7 @@ function ShareAnnual({name,phone,caption,pdf,filename}:{
   },[caption]);
 
   async function share(){
-    if(pending.current||!contact||!image||!caption.trim())return;
+    if(blocked||pending.current||!contact||!image||!caption.trim())return;
     const job=new AbortController();
     pending.current=job;
     setStatus("");setProblem("");setBusy(true);
@@ -177,7 +185,7 @@ function ShareAnnual({name,phone,caption,pdf,filename}:{
   }
 
   const hint=!contact ? "Confira o telefone com DDD no cadastro do aluno." :
-    !caption.trim() ? "Preencha a mensagem do WhatsApp." :
+    blocked ? "" : !caption.trim() ? "Preencha a mensagem do WhatsApp." :
     !pdf ? "" : preparationFailed ? "Não foi possível preparar a imagem." :
     !image ? "Preparando a imagem…" : busy ? "Abrindo o compartilhamento…" : status ||
     (mobile ? "Escolha o WhatsApp e confira o contato antes de enviar." :
@@ -186,7 +194,7 @@ function ShareAnnual({name,phone,caption,pdf,filename}:{
     <div className={styles.recipient}>Para <strong>{name}</strong>
       {contact && <span>{contact.label}</span>}</div>
     <button data-annual-send="" type="button" className={styles.send}
-      onClick={()=>void share()} aria-busy={busy} disabled={!contact||!image||busy||!caption.trim()}>
+      onClick={()=>void share()} aria-busy={busy} disabled={blocked||!contact||!image||busy||!caption.trim()}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2a9.84 9.84 0 0 0-8.39 14.98L2 22l5.18-1.62A9.96 9.96 0 1 0 12.04 2Zm0 17.93a8.02 8.02 0 0 1-4.09-1.12l-.29-.17-3.07.96 1-2.99-.19-.31a7.91 7.91 0 1 1 6.64 3.63Zm4.4-5.93c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19-.71-.63-1.19-1.42-1.33-1.66-.14-.24-.02-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.51.1.46-.07 1.43-.58 1.63-1.15.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg>
       Enviar pelo WhatsApp
     </button>

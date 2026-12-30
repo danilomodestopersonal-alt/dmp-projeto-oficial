@@ -88,3 +88,19 @@
   .share .send {font-size:15px}
   .dialog .controls {padding:14px 12px}
 }
+
+.compose .defaults {display:grid;grid-template-columns:1.1fr 1fr;gap:7px;margin-top:8px}
+.compose .defaults button,.compose .feedback button {
+  cursor:pointer;font:inherit;font-weight:650;font-size:13px;line-height:1.25;
+  color:#145d49;background:#fff;border:1px solid #ccddd7;border-radius:9px;
+  min-height:40px;padding:7px 4px;white-space:normal;letter-spacing:-.12px
+}
+.compose .defaults button:first-child {background:#e7f5ed;border-color:#c4e2d2}
+.compose .defaults button:disabled {cursor:default;background:#f5f8f6;color:#597067;border-color:#dde7e1}
+.compose .defaults button:enabled:hover,.compose .feedback button:hover {background:#d9f2e5}
+.compose .feedback:not(:empty){display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.compose .feedback span{flex-basis:100%}
+.compose .feedback button {padding:6px}
+@media(max-width:700px) {
+  .compose .defaults button,.compose .feedback button {min-height:44px}
+}
