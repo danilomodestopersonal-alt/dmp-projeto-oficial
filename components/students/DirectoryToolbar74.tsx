@@ -14,6 +14,7 @@ type Props = {
   onFilter: (filter: DirectoryFilter) => void;
   onCreate: () => void;
   createLabel: string;
+  schedule?: React.ReactNode;
 };
 
 function Mark({ selected }: { selected: boolean }) {
@@ -22,7 +23,7 @@ function Mark({ selected }: { selected: boolean }) {
   </svg>;
 }
 
-export default function DirectoryToolbar74({counts, status, filter, search, compact, results, onSearch, onStatus, onFilter, onCreate, createLabel}: Props) {
+export default function DirectoryToolbar74({counts, status, filter, search, compact, results, onSearch, onStatus, onFilter, onCreate, createLabel, schedule}: Props) {
   const active = status === "ACTIVE";
   const maximum = Math.max(1, ...Object.values(counts.ages));
   const toggle = (key: DirectoryFilter) => onFilter(key === filter ? null : key);
@@ -36,6 +37,7 @@ export default function DirectoryToolbar74({counts, status, filter, search, comp
         </svg>
         <input type="search" aria-label="Buscar por nome, telefone ou objetivo" placeholder={compact ? "Buscar aluno" : "Buscar por nome, telefone ou objetivo"} value={search} onChange={event => onSearch(event.target.value)} />
       </label>
+      {schedule}
       <button type="button" className="primary" onClick={onCreate}>{createLabel}</button>
     </div>
     <div className={styles.strip}>

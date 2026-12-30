@@ -7,10 +7,31 @@ import { canonicalRoster } from "@/lib/students/revision";
 import { validRoster } from "@/lib/students/validate.cjs";
 import { pool } from "@/lib/db";
 import {correctedSessionsPreserved} from "@/lib/calendar/corrected-session-guard";
+import type {Student} from "@/types/models";
 
 export const runtime = "nodejs";
 
 const DATA_ID = "students";
+
+function scheduleGuard(previous: Student[], next: Student[]) {
+  const byId = new Map(next.map(s => [s.id,s]));
+  const fields = (s: Student) => canonicalRoster([s.trainingSchedule,s.weeklyFrequency,s.schedule86]);
+  let changed = previous.length !== next.length;
+  for (const old of previous) {
+    const incoming = byId.get(old.id);
+    byId.delete(old.id);
+    if (!incoming) {
+      if (old.status === "ACTIVE" && old.schedule86?.slots?.length) return "linked";
+      changed = true;
+      continue;
+    }
+    const edited = fields(old) !== fields(incoming);
+    if (edited && (old.schedule86 || incoming.schedule86)) return "linked";
+    changed ||= edited || old.name !== incoming.name || old.status !== incoming.status;
+  }
+  if ([...byId.values()].some(s => s.schedule86)) return "linked";
+  return changed ? "check" : "ok";
+}
 
 function getSessionIds(value: unknown): Set<string> {
   const ids = new Set<string>();
@@ -117,6 +138,16 @@ export async function PUT(request: NextRequest) {
       }
       await client.query("ROLLBACK");
       return NextResponse.json({ok:false,error:"Os dados mudaram em outro dispositivo. Gravação bloqueada; confira antes de atualizar."},{status:409});
+    }
+    // The schedule API reserves the roster under the same row lock before
+    // touching Google. Other changes (e.g. attendance) can still be saved.
+    const schedule = scheduleGuard(Array.isArray(previous) ? previous : [], body);
+    if (schedule === "linked" || (schedule === "check" &&
+        (await client.query("SELECT payload FROM dmp_data WHERE id = $1",["dmp_schedule86_pending"])).rows[0]?.payload?.operationId)) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ok:false,error:schedule === "linked"
+        ? "Altere os horários vinculados pelo cadastro do aluno e confirme a prévia da agenda."
+        : "Conclua a sincronização dos horários antes de alterar o cadastro."},{status:409});
     }
     if (current.rows.length > 0) {
       if (!lifecyclePreserved(current.rows[0].payload, body)) {

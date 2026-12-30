@@ -92,6 +92,7 @@ type Props = {
   onEdit: () => void;
   reports: ReactNode;
   avatar?: ReactNode;
+  fixedSchedule?: ReactNode;
   side?: ReactNode;
   children?: ReactNode;
 };
@@ -135,6 +136,7 @@ export default function NotebookHeader76(props: Props) {
         <div className={profile.bio} title={props.duration || undefined}>
           {age} · {props.date ? "Desde " + props.date : "Início não informado"}
         </div>
+        {props.fixedSchedule || <>
         <div className={profile.schedule} data-schedule83={props.mobile?"":undefined} title={raw || undefined}>
           <Icon name="clock"/>
           <span>{schedule.filter(Boolean).join(" · ")}</span>
@@ -144,6 +146,7 @@ export default function NotebookHeader76(props: Props) {
             {day}{days.includes(day) && <span className={styles.sr}> com treino</span>}
           </span>)}
         </div>}
+        </>}
         <div className={profile.actions}>
           {props.whatsapp && <a href={props.whatsapp} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp"/>{!props.mobile&&"WhatsApp"}</a>}
           <button type="button" onClick={props.onRegisterAttendance} aria-label="Registrar presença">

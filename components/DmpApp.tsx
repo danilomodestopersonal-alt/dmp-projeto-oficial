@@ -40,6 +40,7 @@ import {operationalSession,absenceLocalDate} from "@/lib/calendar/absence-policy
 import {PersonalBatchCancellation} from '@/components/calendar/AgendaOperations';
 import {personalTeachingEvents,taughtBySubstitute} from '@/lib/kids/personal-teaching';
 import StudentLifecycle from "./students/StudentLifecycle";
+import Schedule86 from "./students/Schedule86";
 import DirectoryToolbar74 from "./students/DirectoryToolbar74";
 import DirectoryPhoto83 from "./students/DirectoryPhoto83";
 import directoryStyles from "./students/Directory74.module.css";
@@ -1336,9 +1337,30 @@ fetch("/api/google/status")
     setShowStudentForm(false);
   }
 
-  function editStudent(payload: StudentFormPayload) {
+  function scheduleSaved86(next: Student[]) {
+    acceptExternalStudents(next);
+    calendarLoadSequence.current++;
+    void refreshCalendarAutomatic(true);
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel=new BroadcastChannel(STUDENTS_CHANNEL);
+      channel.postMessage({type:"refresh"});
+      channel.close();
+    }
+  }
+
+  function schedule86(place:"directory"|"registration"|"profile", student?: Student) {
+    return <Schedule86 key={student?.id || "directory"} place={place} mobile={!wideWorkspace} student={student} students={students}
+      canSave={()=>cloudWritable && !studentsUnavailable && !rosterPending()}
+      onSaved={scheduleSaved86}/>;
+  }
+
+  function editStudent(payload: StudentFormPayload, original?: StudentFormPayload) {
     if (!selectedStudent) return;
-    updateStudentRecord({...selectedStudent, ...payload});
+    // O editor de horários grava separadamente. Mesclar apenas os campos
+    // alterados neste formulário sobre o cadastro mais recente.
+    const changed = Object.fromEntries(Object.entries(payload).filter(([key,value]) =>
+      key!=="trainingSchedule" && key!=="weeklyFrequency" && (!original || value!==original[key as keyof StudentFormPayload])));
+    if (Object.keys(changed).length) updateStudentRecord({...selectedStudent, ...changed});
     setShowEditStudentForm(false);
   }
 
@@ -1920,7 +1942,7 @@ fetch("/api/google/status")
 
           {view === "students" ? <div className="students-directory">
             <section id={directoryStyles.directory} className="dashboard-content students-directory-content">
-              <DirectoryToolbar74 counts={rosterCounts} status={studentFilter} filter={directoryFilter}
+              <DirectoryToolbar74 schedule={schedule86("directory")} counts={rosterCounts} status={studentFilter} filter={directoryFilter}
                 search={search} results={visibleStudents.length} onSearch={setSearch} onFilter={setDirectoryFilter}
                 onStatus={status=>{setStudentFilter(status);setDirectoryFilter(null);}}
                 compact={!wideWorkspace} createLabel="+ Novo aluno" onCreate={()=>setShowStudentForm(true)} />
@@ -2104,6 +2126,7 @@ fetch("/api/google/status")
           <StudentProfileIdentity
             key={selectedStudent.id}
             mobile={!wideWorkspace}
+            fixedSchedule={schedule86("profile",selectedStudent)}
             backLabel={origin52.current && origin52.current.page!=="students"?"Voltar":"Alunos"}
             side={wideWorkspace && tab==="summary" ? <SideNotes82 student={selectedStudent} onSave={updateStudentRecord}/> : null}
             student={selectedStudent}
@@ -2153,7 +2176,7 @@ fetch("/api/google/status")
           <div className="student-danger-zone"><button className="danger-link" onClick={deleteSelectedStudent}>Excluir cadastro</button><small>Exclusão definitiva do aluno e dos dados vinculados.</small></div>
         </section>
 
-        {showEditStudentForm ? <StudentForm title="Editar aluno" initialStudent={selectedStudent} onLifecycleSaved={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} onClose={() => setShowEditStudentForm(false)} onSave={editStudent} /> : null}
+        {showEditStudentForm ? <StudentForm title="Editar aluno" fixedSchedule={schedule86("registration",selectedStudent)} initialStudent={selectedStudent} onLifecycleSaved={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} onClose={() => setShowEditStudentForm(false)} onSave={editStudent} /> : null}
         {showAssessmentForm ? <AssessmentForm onClose={() => setShowAssessmentForm(false)} onSave={saveAssessment} /> : null}
         {workoutToCopy ? <DuplicateWorkoutModal workout={workoutToCopy} students={students} sourceStudentId={selectedStudent.id} onClose={()=>setWorkoutToCopy(null)} onConfirm={copyWorkoutToStudent} /> : null}
       </main>
@@ -3553,6 +3576,7 @@ function Header({title,back,titleClassName}:{title:string;back?:()=>void;titleCl
 
 function StudentProfileIdentity({student, tab, setTab, reports, side, children, ...actions}:{
   mobile?: boolean;
+  fixedSchedule?: React.ReactNode;
   backLabel?: string;
   side?: React.ReactNode;
   children?: React.ReactNode;
@@ -4644,8 +4668,9 @@ function StudentFilesPanel({student}:{student:Student}) {
 }
 
 type StudentFormPayload = Pick<Student,"name"|"phone"|"email"|"goal"|"profession"|"modality"|"weeklyFrequency"|"trainingSchedule"|"financialActive"|"monthlyAmount"|"financeDueDay"|"notes"|"restrictions"|"injuries"|"medications"|"emergencyContact"|"emergencyPhone"|"startDate"|"birthDate"|"gender"|"tennisCategory"> & {status?: Student["status"]};
-function StudentForm({title,initialStudent,onClose,onSave,onLifecycleSaved}:{title:string;initialStudent?:Student;onClose:()=>void;onSave:(payload:StudentFormPayload)=>void;onLifecycleSaved?:(students:Student[])=>void}) {
+function StudentForm({title,initialStudent,onClose,onSave,onLifecycleSaved,fixedSchedule}:{title:string;initialStudent?:Student;onClose:()=>void;onSave:(payload:StudentFormPayload,original?:StudentFormPayload)=>void;onLifecycleSaved?:(students:Student[])=>void;fixedSchedule?:React.ReactNode}) {
   const [form,setForm]=useState<StudentFormPayload>({name:initialStudent?.name||"",phone:initialStudent?.phone||"",email:initialStudent?.email||"",goal:initialStudent?.goal||"",profession:initialStudent?.profession||"",modality:initialStudent?.modality||"",weeklyFrequency:initialStudent?.weeklyFrequency||"",trainingSchedule:initialStudent?.trainingSchedule||"",financialActive:initialStudent?.financialActive,monthlyAmount:initialStudent?.monthlyAmount,financeDueDay:initialStudent?.financeDueDay,notes:initialStudent?.notes||"",restrictions:initialStudent?.restrictions||"",injuries:initialStudent?.injuries||"",medications:initialStudent?.medications||"",emergencyContact:initialStudent?.emergencyContact||"",emergencyPhone:initialStudent?.emergencyPhone||"",startDate:initialStudent?.startDate||"",birthDate:initialStudent?.birthDate||"",gender:initialStudent?.gender,tennisCategory:initialStudent?.tennisCategory||null,status:initialStudent?.status});
+  const [original]=useState(form);
   const age=calculateAge(form.birthDate);
   useEffect(()=>{
     if(!initialStudent||initialStudent.financialActive!==undefined)return;
@@ -4671,14 +4696,14 @@ function StudentForm({title,initialStudent,onClose,onSave,onLifecycleSaved}:{tit
       .catch(()=>{});
     return()=>{cancelled=true;};
   },[initialStudent]);
-  function submit(event:FormEvent){event.preventDefault();if(!form.name.trim())return;onSave({...form,name:form.name.trim()});}
+  function submit(event:FormEvent){event.preventDefault();if(!form.name.trim())return;onSave({...form,name:form.name.trim()},original);}
   return <div className="modal-backdrop"><section className="modal modal-large"><div className="modal-head"><div><h2>{title}</h2><p className="muted">Cadastro completo para atendimento e segurança.</p></div><button className="text-button" onClick={onClose}>Fechar</button></div><form className="form-grid" onSubmit={submit}>
     <label>Nome<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required /></label><label>Telefone<input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} /></label>
     <label>E-mail<input type="email" value={form.email||""} onChange={e=>setForm({...form,email:e.target.value})} /></label><label>Profissão<input value={form.profession||""} onChange={e=>setForm({...form,profession:e.target.value})} /></label>
     <label>Data de início<input type="date" value={form.startDate} onChange={e=>setForm({...form,startDate:e.target.value})} /></label><label>Data de nascimento<input type="date" value={form.birthDate} onChange={e=>setForm({...form,birthDate:e.target.value})} />{age!==null?<small>Idade atual: {age} anos</small>:null}</label><label>Sexo<select value={form.gender||""} onChange={e=>setForm({...form,gender:(e.target.value||undefined) as Student["gender"]})}><option value="">Não informado</option><option value="MALE">Masculino</option><option value="FEMALE">Feminino</option></select></label>
     {initialStudent?<fieldset className="full student-finance-box"><legend>Situação do cadastro</legend><p>{initialStudent.status==="ARCHIVED"?"Inativo":"Ativo"}</p><StudentLifecycle student={initialStudent} onSaved={next=>{const updated=next.find(x=>x.id===initialStudent.id);if(updated)setForm(f=>({...f,status:updated.status,financialActive:updated.financialActive,monthlyAmount:updated.monthlyAmount,financeDueDay:updated.financeDueDay,trainingSchedule:updated.trainingSchedule}));onLifecycleSaved?.(next);}}/><small>A inativação confere agenda e mensalidades automaticamente. Os demais campos deste formulário são gravados em Salvar aluno.</small></fieldset>:null}
-    <label>Modalidade<input value={form.modality||""} onChange={e=>setForm({...form,modality:e.target.value})} placeholder="Ex.: musculação, tênis, corrida" /></label><label>Frequência semanal<input value={form.weeklyFrequency||""} onChange={e=>setForm({...form,weeklyFrequency:e.target.value})} placeholder="Ex.: 2x por semana" /></label>
-    <label className="full">Dias e horários fixos<input value={form.trainingSchedule||""} onChange={e=>setForm({...form,trainingSchedule:e.target.value})} placeholder="Ex.: segunda 7h · quarta 7h" /><small>Informação exibida no topo do Dashboard do Aluno.</small></label>
+    <label className="full">Modalidade<input value={form.modality||""} onChange={e=>setForm({...form,modality:e.target.value})} placeholder="Ex.: musculação, tênis, corrida" /></label>
+    {fixedSchedule || <small className="full">Salve o aluno e abra o caderno dele para definir os horários fixos pelo botão Editar abaixo da foto.</small>}
     <fieldset className="full student-finance-box"><legend>Financeiro do Personal</legend><label className="student-finance-toggle"><input type="checkbox" checked={form.financialActive===true} onChange={e=>setForm({...form,financialActive:e.target.checked})}/><span><strong>Ativar no Financeiro</strong><small>Alunos antigos entram preenchidos com a mensalidade e o vencimento já existentes quando o vínculo é seguro.</small></span></label>{form.financialActive===true?<div className="student-finance-grid"><label>Mensalidade (R$)<input type="number" min="0" step="0.01" value={form.monthlyAmount??""} onChange={e=>setForm({...form,monthlyAmount:e.target.value===""?undefined:Number(e.target.value)})} required /></label><label>Vencimento (dia)<input type="number" min="1" max="31" value={form.financeDueDay??""} onChange={e=>setForm({...form,financeDueDay:e.target.value===""?undefined:Number(e.target.value)})} required /></label><small className="full">O cadastro passa a comandar as próximas mensalidades. Pagamentos e competências anteriores continuam preservados.</small></div>:<small className="student-finance-off">Desativado: não cria novas cobranças automáticas. O histórico existente não é apagado.</small>}</fieldset>
     <fieldset className="full tennis-category-picker"><legend>Categoria DS Tênis</legend>{([null,"RED","ORANGE","GREEN"] as const).map(category=><button type="button" key={category||"NONE"} className={form.tennisCategory===category?"selected":""} onClick={()=>setForm({...form,tennisCategory:category})}><StudentCategoryDot category={category}/>{category===null?"Sem categoria":category==="RED"?"Vermelha":category==="ORANGE"?"Laranja":"Verde"}</button>)}</fieldset>
     <label className="full">Objetivo<input value={form.goal} onChange={e=>setForm({...form,goal:e.target.value})} /></label>

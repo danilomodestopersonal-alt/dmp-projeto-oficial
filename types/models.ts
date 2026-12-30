@@ -112,6 +112,7 @@ export type Student = {
   goal: string;
   profession?: string;
   modality?: string;
+  schedule86?: { from:string; slots:import("@/lib/schedule86/shared").Slot86[] };
   weeklyFrequency?: string;
   trainingSchedule?: string;
   financialActive?: boolean;
