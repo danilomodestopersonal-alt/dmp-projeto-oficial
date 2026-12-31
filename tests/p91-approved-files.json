@@ -1,0 +1,34 @@
+{
+  "base": "40b4f9d8ee79f709f25b5f2031898dbff0d956a7",
+  "baseTree": "4b7dbf6fd4dd301f845bd4f89d63692f38ef05a2",
+  "files": {
+    "components/financeiro/FinanceiroPage.module.css": {
+      "before": "2c7bc222ee399ffcd970fe771d59d19b0f690155587927e7c0680ab2d341ddbe",
+      "after": "935fc7479817950eac34ad770d8892dd59ec50eec2d774bf29f70e261060678b"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "ecb627030eb302dd9e0ba6af9576b8f2ddfc1b4392df981f16753e42b915ef1e",
+      "after": "51574078887bc34d6027563dd4bfce0324c4ea092a742854d7db68dd1dca68b1"
+    },
+    "components/financeiro/Manage78.tsx": {
+      "before": "4168677d21822c00c900f206accfceff53b13233c40ce805d53e96f549677422",
+      "after": "6166e7fc90c7a65a42387cacca4a99112e66de35413c1b47f23bd85fc0a721ec"
+    },
+    "lib/financeiro/expense-series.ts": {
+      "before": "373dd74ac7114a090352b9b3a4e3076d00b433d10d8e6c8b57f8235daaaed23d",
+      "after": "c8cfbb45d35104e8c552561d23ce805943eb66628115d2ee4c3502e9ec26450e"
+    },
+    "lib/financeiro/operacoes.ts": {
+      "before": "10b0539484486d52eb8261ed4b2efad00950e1f425ef017db35ddbb6e3e884f1",
+      "after": "29e37f89cc458753a75ac9ca42635d83e1cf6b5327ce89ba8e453e3064fd2f90"
+    },
+    "lib/financeiro/plan91.ts": {
+      "before": null,
+      "after": "a7e517b668207e601e2d39c2421b04943252e059c4dac304085aaf60bc11f4b4"
+    },
+    "lib/financeiro/storage.ts": {
+      "before": "171c00b4f48ca0a0c8a897d687d5921ebedaf8cabd1ebb03c5c51cd9f785e312",
+      "after": "17f52b1abba83b476c1617a96536eab5ef532cf76c7737c94f501bb08634871b"
+    }
+  }
+}

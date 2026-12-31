@@ -21,7 +21,7 @@ export function editExpenseSeries(data:FinanceData,id:string,next:ExpenseEditVal
  const recurring=current.kind!=='VARIABLE',seriesId=current.seriesId||current.id,skipped:string[]=[],changed:unknown[]=[];
  const expenses=data.expenses.map(e=>{
   if(e.id!==id&&!(scope==='CURRENT_AND_FUTURE'&&recurring&&(e.seriesId||e.id)===seriesId&&e.competence>current.competence))return e;
-  if(e.id!==id&&(!data.competences[e.competence]||data.competences[e.competence]?.status==='CLOSED'||e.payments.length)){skipped.push(`${e.name} · ${e.competence} (paga/parcial ou fechada)`);return e;}
+  if(e.id!==id&&((!data.competences[e.competence]&&e.competence<=data.currentCompetence)||data.competences[e.competence]?.status==='CLOSED'||e.payments.length||data.priorPlanning?.some(x=>x.active&&x.kind==='EXPENSE'&&x.sourceId===e.id)||data.extraExpenses?.some(x=>x.expenseCharge?.expenseId===e.id))){skipped.push(`${e.name} · ${e.competence} (paga/parcial ou fechada)`);return e;}
   const futureIndex=next.kind==='INSTALLMENT'&&e.id!==id?Number(next.installmentCurrent)+(Number(e.competence.slice(0,4))-Number(current.competence.slice(0,4)))*12+Number(e.competence.slice(5))-Number(current.competence.slice(5)):next.installmentCurrent;
   if(next.kind==='INSTALLMENT'&&Number(futureIndex)>Number(next.installmentTotal)){skipped.push(`${e.name} · ${e.competence} (fora do parcelamento)`);return e;}
   const update={...next,name:next.name.trim(),note:next.note?.trim()||undefined,paymentLink:next.paymentLink?.trim()||undefined,...(e.id!==id?{installmentCurrent:next.kind==='INSTALLMENT'?futureIndex:e.installmentCurrent}:{} )};

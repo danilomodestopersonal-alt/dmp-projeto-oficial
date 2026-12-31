@@ -141,8 +141,8 @@ export async function fetchFinanceCloud(fallback: FinanceData): Promise<FinanceD
   return data;
 }
 
-export async function saveFinanceCloud(data: FinanceData) {
-  const expected = readFinanceCloudVersion();
+export async function saveFinanceCloud(data: FinanceData, reviewedVersion?:string) {
+  const expected = reviewedVersion ?? readFinanceCloudVersion();
 
   const headers: Record<string,string> = {
     "Content-Type": "application/json",
@@ -170,6 +170,8 @@ export async function saveFinanceCloud(data: FinanceData) {
     );
   }
 
+  if(reviewedVersion !== undefined && (!result?.ok || typeof result.updatedAt !== "string" || !result.updatedAt))
+    throw new Error("Não foi possível confirmar a alteração na nuvem.");
   rememberFinanceCloudVersion(result?.updatedAt);
 
   return result;

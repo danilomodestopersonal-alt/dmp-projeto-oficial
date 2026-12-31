@@ -148,7 +148,11 @@ function generateNextCompetence(data: FinanceData, fromCompetence: string) {
         : item.installmentCurrent ?? null,
     }));
 
+  // A one-month omission also supplies the seed for the following month.
+  // It must not be regenerated when the planned month actually opens.
+  const skipped = new Set((data.expenseContinuations||[]).filter(e=>e.competence===target).map(e=>e.seriesId||e.id));
   const expenses: FinanceExpense[] = sourceExpenses.flatMap(item => {
+    if(skipped.has(item.seriesId||item.id))return [];
     const pattern=expenseSeriesValues(data,item,target),futureKind=pattern?.kind||item.kind;
     if (futureKind === "VARIABLE" || (data.expenseSeriesStops?.[item.seriesId||item.id] && target >= data.expenseSeriesStops[item.seriesId||item.id])) return [];
     if(futureKind==="INSTALLMENT"&&(pattern?Number(pattern.installmentCurrent)>Number(pattern.installmentTotal):item.installmentCurrent&&item.installmentTotal&&item.installmentCurrent>=item.installmentTotal))return [];
@@ -358,7 +362,10 @@ export function applyFinanceCommand(data: FinanceData, command: FinanceCommand):
       const removable=candidates.filter(item=>!item.payments.length && isCompetenceEditable(data,item.competence));
       const ids=new Set(removable.map(item=>item.id));
       let continuations=(data.expenseContinuations||[]).filter(item=>scope==="CURRENT"?item.id!==current.id:(item.seriesId||item.id)!==series || item.competence<current.competence);
-      if(scope==="CURRENT" && current.kind!=="VARIABLE") continuations=[...continuations,{...current,seriesId:series,payments:[]}];
+      // A recurring bill can have a one-off variable amount/type in this month.
+      // Retain its omission too, so the previous month cannot recreate it.
+      const editedSeries=data.expenseSeriesChanges?.some(change=>change.seriesId===series);
+      if(scope==="CURRENT" && (current.kind!=="VARIABLE"||editedSeries)) continuations=[...continuations,{...current,seriesId:series,payments:[]}];
       const stops=scope==="CURRENT_AND_FUTURE"?{...data.expenseSeriesStops,[series]:data.expenseSeriesStops?.[series] && data.expenseSeriesStops[series]<current.competence?data.expenseSeriesStops[series]:current.competence}:data.expenseSeriesStops;
       return withHistory({...data,expenses:data.expenses.filter(item=>!ids.has(item.id)),expenseContinuations:continuations,expenseSeriesStops:stops},historyEntry(current.competence,"EXPENSE_DELETED",`Despesa ${current.name}: ${removable.length} lançamento(s) excluído(s)${scope==="CURRENT_AND_FUTURE"?"; próximas cobranças interrompidas":" nesta competência"}. Pagamentos e competências fechadas preservados.`,current.expectedAmount,current.id));
     }

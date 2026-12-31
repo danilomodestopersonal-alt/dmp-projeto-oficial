@@ -3,6 +3,7 @@ import { rosterWriteHeaders } from "@/lib/students/revision";
 import {filterPausedGeneration} from "@/lib/students/lifecycle";
 import {PriorPlanning} from "./PriorPlanning";
 import {DsReturnReconciliation} from "../mercado-pago/DsReturnReconciliation";
+import {planExpense91,canPlan91} from "@/lib/financeiro/plan91";
 import {futureFinanceView} from "@/lib/financeiro/future-preview";
 import {editExpenseSeries,type ExpenseEditScope} from "@/lib/financeiro/expense-series";
 import {PixPayerProvider,PixPayerEditButton} from "./PixPayerEditor";
@@ -181,6 +182,34 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   const [personalAudit, setPersonalAudit] = useState<PersonalFinanceAudit | null>(null);
   const [kidsStudentOptions, setKidsStudentOptions] = useState<Array<{id:string;name:string}>>([]);
   const [mercadoPagoBalance, setMercadoPagoBalance] = useState<number | null>(null);
+  type Save91={next:FinanceData;month:string;version:string};
+  const [planStatus,setPlanStatus]=useState<"idle"|"saving"|"saved"|"failed"|"conflict">("idle");
+  const pendingPlan=useRef<Save91|null>(null);
+  const writingPlan=useRef(false);
+  const planMonth=futureReadOnly&&!futureView.unavailable&&!!data.competences[competence]&&
+    isCompetenceEditable(data,competence)&&isValidExpenseCompetence(competence);
+  const canPlan=planMonth&&loaded&&cloudWritable&&!syncing&&!payerSaving&&payerMetadataReady&&
+    planStatus!=="saving"&&planStatus!=="conflict"&&planStatus!=="failed";
+  async function savePlan91(job:Save91){
+    if(writingPlan.current)return;
+    writingPlan.current=true;
+    pendingPlan.current=job;
+    setPlanStatus("saving");setSyncing(true);
+    try{
+      await saveFinanceCloud(job.next,job.version);
+      invoiceResponseDocument.current=job.next;
+      setData(job.next);
+      setFinanceCloudRevision(value=>value+1);
+      setUndoDeletion(null);
+      pendingPlan.current=null;
+      setPlanStatus("saved");
+    }catch(error){
+      if(error instanceof Error&&error.message==="FINANCE_CONFLICT"){
+        setCloudWritable(false);
+        setPlanStatus("conflict");
+      }else setPlanStatus("failed");
+    }finally{writingPlan.current=false;setSyncing(false);}
+  }
   useEffect(()=>{
     if(!loaded||financeNavRestored.current)return;
     financeNavRestored.current=true;
@@ -444,13 +473,24 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   }
 
   function dispatch(command: FinanceCommand) {
+    if(writingPlan.current||pendingPlan.current)return;
     if (command.type === "SWITCH_COMPETENCE") {
+      setPlanStatus("idle");
       setSelectedCompetence(command.competence);
       setAction(null);
       setUndoDeletion(null);
       return;
     }
-    if (futureReadOnly) return;
+    if(futureReadOnly){
+      if(tab!=="expenses"||!canPlan)return;
+      try{
+        const version=window.sessionStorage.getItem("dmp_finance_cloud_updated_at");
+        if(!version)throw Error("Atualize a página para conferir a versão do Financeiro.");
+        const next=planExpense91(storedData,data,command,competence,today().slice(0,7));
+        if(next!==storedData)void savePlan91({next,version,month:competence});
+      }catch(error){window.alert(error instanceof Error?error.message:"Confira os dados da conta.");}
+      return;
+    }
     try { applyFinanceCommand({...storedData,currentCompetence:competence},command); } catch(error) { window.alert(error instanceof Error?error.message:"Confira a competência antes de continuar."); return; }
     if (command.type === "CREATE_NEXT_COMPETENCE") setSelectedCompetence(nextCompetence(command.fromCompetence));
     if (command.type === "CLOSE_COMPETENCE" && command.createNext) setSelectedCompetence(nextCompetence(command.competence));
@@ -468,13 +508,17 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
   }
 
   function openAction(next: Exclude<Action, null>) {
+    if(futureReadOnly&&canPlan&&tab==="expenses"&&(next.type==="expense-create"||
+        ((next.type==="expense-edit"||next.type==="expense-icon")&&canPlan91(storedData,next.expense)))){
+      setPlanStatus("idle");setAction(next);return;
+    }
     if (next.type !== "personal-receipts" && !requireEditable()) return;
     setAction(next);
   }
 
   useEffect(() => {
     const quickAction=window.sessionStorage.getItem("dmp_finance_quick_action");
-    if(quickAction!=="extra")return;
+    if(quickAction!=="extra"||futureReadOnly)return;
     window.sessionStorage.removeItem("dmp_finance_quick_action");
     setTab("extras");
     setAction({type:"extra-create"});
@@ -648,15 +692,35 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
     <PixPayerProvider revision={financeCloudRevision} disabled={futureReadOnly||!loaded||!cloudWritable||syncing||!payerMetadataReady} onSavingChange={setPayerSaving} onSaved={async()=>{const cloud=await fetchFinanceCloud(emptyFinanceView);if(!cloud)throw new Error("Não foi possível recarregar o Financeiro.");const next={...cloud,currentCompetence:data.currentCompetence};setData(next);saveFinanceData(next);setFinanceCloudRevision(value=>value+1);}}>
     <>
       <Header78 month={competence} options={competences} label={competenceLabel}
-        status={futureReadOnly ? "Consulta futura" : !loaded ? "Carregando" : competenceStatusLabel(data.competences[competence]?.status)}
-        cloud={syncing ? "Sincronizando…" : cloudWritable ? "Nuvem ativa" : !loaded ? "Carregando" : storedData === emptyFinanceView ? "Dados indisponíveis" : "Backup local"}
+        status={planMonth&&tab==="expenses" ? "Planejamento" : futureReadOnly ? "Consulta futura" : !loaded ? "Carregando" : competenceStatusLabel(data.competences[competence]?.status)}
+        cloud={planStatus==="failed"||planStatus==="conflict" ? "Gravação pendente" : syncing ? "Sincronizando…" : cloudWritable ? "Nuvem ativa" : !loaded ? "Carregando" : storedData === emptyFinanceView ? "Dados indisponíveis" : "Backup local"}
         onMonth={value=>dispatch({type:"SWITCH_COMPETENCE",competence:value})}/>
 
       <section data-finance-tab={tab} className={`dashboard-content ${styles.content}`}>
         {undoDeletion ? <div className={styles.undoStrip}><span>Exclusão realizada.</span><button onClick={undoLastDeletion}>Desfazer</button></div> : null}
         <Navigation78 tab={tab} onTab={open78}/>
 
-        {futureReadOnly ? <section className={styles.closedBanner}><strong>Consulta futura · somente leitura</strong><span>{futureView.projected ? "Prévia das recorrências e parcelas pelas regras atuais. Nenhum lançamento foi gravado. Ranking, eventos e valores variáveis ainda não informados não são previstos." : "Valores já registrados, separados entre previstos e recebidos. Nenhum lançamento é criado ao consultar."}</span>{!storedData.competences[competence] ? <span>{futureView.unavailable ? "Ainda não gerado: não há base suficiente para calcular esta competência." : "Esta competência ainda não foi aberta. Os valores previstos são estimativas, não recebimentos confirmados."}</span> : null}</section> : null}
+        {futureReadOnly&&<section className={styles.planning91} data-planning91="">
+          <div>
+            <strong>{planMonth ? "Planejar despesas de "+competenceLabel(competence) : "Consulta futura"}</strong>
+            <span>{futureView.unavailable?"Não há dados suficientes para calcular este mês.":
+              !planMonth?"Este mês está fechado para edição.":
+              !cloudWritable&&loaded&&planStatus!=="conflict"?"Conecte-se à nuvem e atualize a página para editar as contas.":
+              tab==="expenses"?"Edite as contas previstas sem registrar pagamentos. Os outros painéis continuam em modo de consulta.":
+              "Você pode ajustar as contas na aba Despesas. Os demais valores são para consulta."}</span>
+          </div>
+          {planMonth&&tab!=="expenses"&&<button className="secondary" onClick={()=>open78("expenses")}>Planejar contas</button>}
+          {planStatus!=="idle"&&<div data-status91="" data-state={planStatus} role="status" aria-live="polite">
+            {planStatus==="saving"?"Salvando na nuvem…":planStatus==="saved"?"Alterações salvas na nuvem.":
+             planStatus==="conflict"?"A versão do Financeiro mudou. Recarregue e confira a conta antes de editar novamente.":
+             "Não foi possível confirmar a gravação. A alteração está pendente nesta tela."}
+            {planStatus==="failed"&&<>
+              <button type="button" className="secondary" onClick={()=>{if(pendingPlan.current)void savePlan91(pendingPlan.current);}}>Tentar novamente</button>
+              <button type="button" className="text-button" onClick={()=>{if(window.confirm("Descartar a tentativa e consultar os dados da nuvem?"))window.location.reload();}}>Recarregar</button>
+            </>}
+            {planStatus==="conflict"&&<button type="button" className="secondary" onClick={()=>window.location.reload()}>Recarregar</button>}
+          </div>}
+        </section>}
         {!editable && !futureReadOnly ? <section className={styles.closedBanner}><strong>🔒 {competenceLabel(competence)} está fechada.</strong><span>Os dados estão em modo somente leitura. Para corrigir algo, use Reabrir na aba Conferência.</span></section> : null}
 
         {voiceText ? (
@@ -709,7 +773,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
             </>}
           /> : null}
 
-        {tab === "expenses" && !futureView.unavailable ? <Expenses78 key={competence} icons={data.expenseIcons90} summary={summary} editable={editable} openAction={openAction} filter={listFilter} onFilter={setListFilter} onExtras={()=>setTab("extras")} /> : null}
+        {tab === "expenses" && !futureView.unavailable ? <Expenses78 key={competence} icons={data.expenseIcons90} summary={summary} plan91={futureReadOnly?storedData:undefined} editable={editable||canPlan} openAction={openAction} filter={listFilter} onFilter={setListFilter} onExtras={()=>setTab("extras")} /> : null}
 
         {tab === "extras" && !futureView.unavailable ? (
           <div className={styles.twoColWide}>
@@ -804,13 +868,13 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
       </section>
 
       {cancellation?<InvoiceCancellation key={cancellation.invoice.id+":"+cancellation.action} data={storedData} invoice={cancellation.invoice} action={cancellation.action} disabled={cancellationDisabled} onSaving={invoiceSaving} onSaved={acceptInvoiceCancellation} onClose={()=>setCancellation(null)}/>:null}
-      {action ? <FinanceActionModal action={action} data={data} competence={competence} kidsStudentOptions={kidsStudentOptions} onClose={() => setAction(null)} dispatch={dispatch} onCancelInvoice={openInvoiceCancellation} cancellationDisabled={cancellationDisabled} /> : null}
+      {action ? <FinanceActionModal planning91={futureReadOnly} action={action} data={data} competence={competence} kidsStudentOptions={kidsStudentOptions} onClose={() => setAction(null)} dispatch={dispatch} onCancelInvoice={openInvoiceCancellation} cancellationDisabled={cancellationDisabled} /> : null}
     </>
     </PixPayerProvider>
   );
 }
 
-function FinanceActionModal({ action, data, competence, kidsStudentOptions, onClose, dispatch, onCancelInvoice, cancellationDisabled = false }: { action: Exclude<Action, null>; data: FinanceData; competence: string; kidsStudentOptions:Array<{id:string;name:string}>; onClose: () => void; dispatch: (command: FinanceCommand) => void; onCancelInvoice?:(invoice:PersonalInvoice)=>void; cancellationDisabled?:boolean }) {
+function FinanceActionModal({ planning91=false, action, data, competence, kidsStudentOptions, onClose, dispatch, onCancelInvoice, cancellationDisabled = false }: { planning91?:boolean; action: Exclude<Action, null>; data: FinanceData; competence: string; kidsStudentOptions:Array<{id:string;name:string}>; onClose: () => void; dispatch: (command: FinanceCommand) => void; onCancelInvoice?:(invoice:PersonalInvoice)=>void; cancellationDisabled?:boolean }) {
   const invoiceId = action.type === "personal-edit" || action.type === "personal-payment" || action.type === "personal-receipts" ? action.invoice.id : null;
   const invoice = data.personalInvoices.find(item => item.id === invoiceId) || null;
   const expense = action.type === "expense-edit" || action.type === "expense-detail" || action.type === "expense-payment" || action.type === "card-value" ? action.expense : null;
@@ -1030,7 +1094,7 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
 
     {action.type === "personal-payment" ? <><div className={styles.formGrid}><label>Valor recebido<input value={amount} onChange={event => setAmount(event.target.value)} autoFocus /></label><label>Data<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label></div><label>Observação<input value={note} onChange={event => setNote(event.target.value)} placeholder="Opcional" /></label><p className={styles.formHint}>Previsto {money.format(action.invoice.expectedAmount)} · já recebido {money.format(paid(action.invoice.payments))} · falta {money.format(remaining(action.invoice.expectedAmount, action.invoice.payments))}</p></> : null}
 
-    {action.type === "expense-create" || action.type === "expense-edit" ? <><label>Conta / despesa<input value={name} onChange={event => setName(event.target.value)} autoFocus /></label><div className={styles.formGrid}><label>Valor previsto<input value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" /></label><label>Vencimento (dia)<input type="number" min="1" max="31" value={dueDay} onChange={event => setDueDay(event.target.value)} /></label></div>{action.type==="expense-create"?<label>Mês/Ano de início<input type="month" value={expenseStart} min="2000-01" max="2199-12" required onChange={event=>setExpenseStart(event.target.value)}/><small>A primeira cobrança será nesta competência.</small></label>:null}<label>Tipo<select value={kind} onChange={event => setKind(event.target.value as FinanceExpenseKind)}><option value="RECURRING">Recorrente</option><option value="INSTALLMENT">Parcelamento</option><option value="CARD">Cartão</option><option value="VARIABLE">Variável / só este mês</option></select></label>{isInstallment ? <div className={styles.formGrid}><label>Parcela atual<input type="number" min="1" value={installmentCurrent} onChange={event => setInstallmentCurrent(event.target.value)} /></label><label>Total de parcelas<input type="number" min="1" value={installmentTotal} onChange={event => setInstallmentTotal(event.target.value)} /></label></div> : null}<label>Link para pagamento<input value={paymentLink} onChange={event=>setPaymentLink(event.target.value)} placeholder="https://... (opcional)" /></label><label>Observação da conta<textarea rows={2} value={expenseNote} onChange={event=>setExpenseNote(event.target.value)} placeholder="Opcional" /></label>{action.type === "expense-edit" ? <PaymentHistory title="Pagamentos registrados" className={styles.paymentHistory} payments={action.expense.payments} onDelete={payment => { if (window.confirm(`Excluir pagamento de ${money.format(payment.amount)} em ${formatDate(payment.date)}?`)) dispatch({ type: "EXPENSE_PAYMENT_DELETE", expenseId: action.expense.id, paymentId: payment.id }); }} /> : null}</> : null}
+    {action.type === "expense-create" || action.type === "expense-edit" ? <><label>Conta / despesa<input value={name} onChange={event => setName(event.target.value)} autoFocus /></label><div className={styles.formGrid}><label>Valor previsto<input value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" /></label><label>Vencimento (dia)<input type="number" min="1" max="31" value={dueDay} onChange={event => setDueDay(event.target.value)} /></label></div>{action.type==="expense-create"?<label>Mês/Ano de início<input type="month" disabled={planning91} value={expenseStart} min="2000-01" max="2199-12" required onChange={event=>setExpenseStart(event.target.value)}/><small>A primeira cobrança será nesta competência.</small></label>:null}<label>Tipo<select value={kind} onChange={event => setKind(event.target.value as FinanceExpenseKind)}><option value="RECURRING">Recorrente</option><option value="INSTALLMENT">Parcelamento</option><option value="CARD">Cartão</option><option value="VARIABLE">Variável / só este mês</option></select></label>{isInstallment ? <div className={styles.formGrid}><label>Parcela atual<input type="number" min="1" value={installmentCurrent} onChange={event => setInstallmentCurrent(event.target.value)} /></label><label>Total de parcelas<input type="number" min="1" value={installmentTotal} onChange={event => setInstallmentTotal(event.target.value)} /></label></div> : null}<label>Link para pagamento<input value={paymentLink} onChange={event=>setPaymentLink(event.target.value)} placeholder="https://... (opcional)" /></label><label>Observação da conta<textarea rows={2} value={expenseNote} onChange={event=>setExpenseNote(event.target.value)} placeholder="Opcional" /></label>{action.type === "expense-edit" && !planning91 ? <PaymentHistory title="Pagamentos registrados" className={styles.paymentHistory} payments={action.expense.payments} onDelete={payment => { if (window.confirm(`Excluir pagamento de ${money.format(payment.amount)} em ${formatDate(payment.date)}?`)) dispatch({ type: "EXPENSE_PAYMENT_DELETE", expenseId: action.expense.id, paymentId: payment.id }); }} /> : null}</> : null}
 
     {action.type==="expense-create" ? <ExpensePicker90 item={{name,kind}} choice={icon90} onChange={setIcon90} creating/> : null}
     {action.type==="expense-icon" ? <ExpensePicker90 item={action.expense} choice={icon90} onChange={setIcon90}/> : null}
