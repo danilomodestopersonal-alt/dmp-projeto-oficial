@@ -6,7 +6,7 @@ import {pool} from '@/lib/db';
 import {GoogleRefreshError,getGoogleAccessToken,setGoogleCookies} from '@/lib/google-calendar';
 import {MaintenanceError} from '@/lib/calendar/personal-maintenance';
 import {TimeChangeError} from '@/lib/calendar/time-change';
-import {apply88,inspectOrFinish862,pending86,pull87,preview86,synchronize86} from '@/lib/schedule86/service';
+import {fix881,apply88,inspectOrFinish862,pending86,pull87,preview86,synchronize86} from '@/lib/schedule86/service';
 import {googleApi862} from '@/lib/schedule86/google862';
 
 export const runtime = 'nodejs';
@@ -31,10 +31,10 @@ export async function POST(request:NextRequest) {
   if(!await isAuthorized(request)) return unauthorized();
   if(!sameOrigin(request)) return fail('Origem não autorizada.',403);
   const input = await request.json().catch(()=>null);
-  if(!input || !['preview','execute','inspect','finish','pull','apply88'].includes(input.action)) return fail('Pedido inválido.',400);
+  if(!input || !['preview','execute','inspect','finish','pull','apply88','fix881'].includes(input.action)) return fail('Pedido inválido.',400);
   if(input.replaceId!==undefined&&(typeof input.replaceId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(input.replaceId)))
     return fail('Identificação da prévia inválida.',400);
-  if((input.action === 'execute' || input.action==='apply88') && (input.confirmed !== true ||
+  if((input.action === 'execute' || input.action==='apply88' || input.action==='fix881') && (input.confirmed !== true ||
     typeof input.operationId !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(input.operationId) ||
     typeof input.digest !== 'string' || !/^[a-f0-9]{64}$/.test(input.digest)))
     return fail('Confira e confirme a prévia dos horários.',400);
@@ -65,6 +65,7 @@ export async function POST(request:NextRequest) {
       const check=await inspectOrFinish862(client,input.replaceId,await getApi(),input.action==='finish'?input.digest:undefined);
       return finish(json({ok:true,check}));
     }
+    if(input.action==='fix881')return finish(json({ok:true,...await fix881(client,input,getApi)}));
     if(input.action==='apply88')return finish(json({ok:true,...await apply88(client,input,getApi)}));
     const data = await synchronize86(client,input,getApi);
     return finish(json({ok:true,done:true,data}));

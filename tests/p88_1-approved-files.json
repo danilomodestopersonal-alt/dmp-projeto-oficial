@@ -1,0 +1,22 @@
+{
+  "base": "9f964377a6499e5f2c04cb3d44bff3ba8b637369",
+  "baseTree": "b0c33209dd7dfbc5fb08c9fa05554dd8ed251ac8",
+  "files": {
+    "app/api/students/schedule/route.ts": {
+      "before": "41de9d867f0c463dfe46a8bbcefb5dadb16d0d7f98a7ef86b2cdef04595baa45",
+      "after": "b5752fc192faaff88aa178df2f196ffb33946d7baf770487109b3690bb143ea8"
+    },
+    "components/students/Schedule86.tsx": {
+      "before": "509792f86e388a3145dd3d8df6a4aa0e488d4cdb15f9ab983de547351817b5be",
+      "after": "bec80991dfd2483757bfcf83f453cd24391976803bd6a720aef17a12f6b36896"
+    },
+    "lib/schedule86/quinta881.ts": {
+      "before": null,
+      "after": "3f99a0f0dc5cbeccc1406caf6640fd5f6e656ae402b69b4baaaed074cd97906b"
+    },
+    "lib/schedule86/service.ts": {
+      "before": "a1fb799b2a803df451574c5b963349a752b24a876bc9ce118c2dd89e18efc895",
+      "after": "186efd4841c1d48527d88e4bc2b8891c6adabaf9de4e773d791d901de5cc3618"
+    }
+  }
+}

@@ -14,6 +14,7 @@ import type {MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 type Reader = Pick<PoolClient,'query'>;
 type Approval = {operationId:string;digest:string;command:unknown;replaceId?:string};
 import {current88,key88,eligible88,display88,derive88,guard88,reserved88,registrations88,preflight88,run88,released88,type State88} from './cadastros88';
+import {scope881,target881,repairCalendar881,links881,display881,type Receipt881} from './quinta881';
 import {incoming87,mergeLinks87} from './fromGoogle87';
 const linksKey='dmp_schedule87_links';
 const manualKey = 'dmp_schedule863_manual';
@@ -60,6 +61,7 @@ export async function pending86(db:Reader) {
   const id = await active(db);
   if(!id){
     const pending=await open88(db);
+    if(pending&&target881(pending.j,pending.state))return display881(pending.j,pending.state);
     return pending?display88(pending.j,pending.state):null;
   }
   const j:Journal86 = await read(db,key(id));
@@ -366,6 +368,7 @@ export async function apply88(db:PoolClient,request:Pick<Approval,'operationId'|
   let state:State88=await read(db,key88(id));
   if(state&&(state.digest!==digest||state.operationId!==id))throw conflict();
   if(state?.done)return {done:true,data:await roster(db)};
+  if(state&&target881(j,state))throw new MaintenanceError('Reabra Sincronizar horários e use Corrigir quinta-feira.');
   if(state?await active(db)||(await open88(db))?.j.operationId!==id:
       (await active(db))!==id||await open88(db))throw busy();
   const api=await getApi();
@@ -430,6 +433,51 @@ export async function apply88(db:PoolClient,request:Pick<Approval,'operationId'|
     }
     await store(db,key88(id),{...state,done:true});
     await store(db,current88,{});
+    return {done:true,data:fresh};
+  });
+}
+
+// Only a confirmed P88.1 request can reopen these two groups. The original
+// journal, timetable backup, registrations and already released links survive.
+export async function fix881(db:PoolClient,request:Pick<Approval,'operationId'|'digest'>,getApi:()=>Promise<MaintenanceApi>){
+  const id=request.operationId,backupKey='dmp_schedule881:'+id;
+  const receipt:Receipt881|undefined=await read(db,backupKey);
+  if(receipt?.done&&receipt.digest===request.digest)return {done:true,data:await roster(db)};
+  const pending=await open88(db);
+  if(!pending||pending.j.operationId!==id||await active(db))throw conflict();
+  const {j,state}=pending;
+  const a=scope881(j,state);
+  if(a.digest!==request.digest)throw conflict();
+  const students=await roster(db);
+  verify(students);
+  const links=await read(db,linksKey)||[];
+  links881(a,students,links);
+  const api=await getApi();
+  const save=async (r:Receipt881)=>{
+    if(r.digest!==a.digest||r.checksum!==maintenanceHash(r.backup))throw conflict();
+    const earlier=await read(db,backupKey);
+    if(earlier&&(earlier.done||earlier.checksum!==r.checksum||earlier.digest!==r.digest))throw conflict();
+    await store(db,backupKey,r);
+    if(maintenanceHash(await read(db,backupKey))!==maintenanceHash(r))throw conflict();
+  };
+  const check=await repairCalendar881(a,state,api,receipt,save);
+  if(maintenanceHash(check.verified)!==maintenanceHash([6,8]))throw conflict();
+  return transaction(db,async()=>{
+    const fresh=await roster(db,true);
+    verify(fresh);
+    const still=await open88(db);
+    const existing=await read(db,linksKey,true)||[];
+    const proof:Receipt881=await read(db,backupKey,true);
+    if(!still||still.j.operationId!==id||await active(db)||maintenanceHash(still.state)!==maintenanceHash(state)||
+      !proof||proof.done||proof.digest!==a.digest||proof.checksum!==maintenanceHash(proof.backup)||
+      maintenanceHash(proof.verified)!==maintenanceHash([6,8])||maintenanceHash(existing)!==maintenanceHash(links))throw conflict();
+    const result=links881(a,fresh,existing);
+    await store(db,linksKey,result);
+    await store(db,key88(id),{...state,pending:[],issues:[],done:true,
+      published:[...state.published,a.new7.id,a.new10.id],repair881:{verified:check.verified,backupKey}});
+    await store(db,backupKey,{...proof,done:true});
+    await store(db,current88,{});
+    if(maintenanceHash(await read(db,linksKey))!==maintenanceHash(result)||await open88(db))throw conflict();
     return {done:true,data:fresh};
   });
 }

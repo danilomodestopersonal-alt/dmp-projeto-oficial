@@ -17,19 +17,27 @@ type Props = {
   onSaved: (next: Student[]) => void;
 };
 type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string;
-  cadastros88?:true; partial88?:boolean; issues88?:string[]};
+  cadastros88?:true; partial88?:boolean; issues88?:string[]; repair881?:true; cancelled881?:string[]};
 type Pending = Review & {needsReview?: boolean; check862?: boolean; manualName?: string};
+type ThursdayReview = Pending & {repair881:true; cancelled881:string[]};
 type SeriesCheck = {state:"open"|"closed"; from:string; label:string; digest:string};
-type Action = "inspect"|"finish"|"preview"|"execute"|"apply88";
+type Action = "inspect"|"finish"|"preview"|"execute"|"apply88"|"fix881";
 const waiting:Record<Action,string> = {
   inspect:"Conferindo no Google…", finish:"Encerrando a série…", preview:"Preparando prévia…", execute:"Sincronizando…",
-  apply88:"Atualizando os horários…"
+  apply88:"Atualizando os horários…", fix881:"Corrigindo quinta-feira…"
 };
 const endpoint = "/api/students/schedule";
 const labels = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const actions = {create:"Criar",update:"Alterar",close:"Encerrar",keep:"Manter"};
 const dayBR = (value:string) => value.split("-").reverse().join("/");
 const message = (e:unknown) => e instanceof Error ? e.message : "Não foi possível consultar os horários.";
+
+function thursdayReview(p:Review|null, id?:string):p is ThursdayReview {
+  return !!p?.repair881 && !!p.cadastros88 && !!p.partial88 && !!p.operationId && (!id || id===p.operationId) &&
+    p.command?.kind==="all" && p.command.from==="2027-01-04" && /^[a-f0-9]{64}$/.test(p.preview?.digest) &&
+    Array.isArray(p.cancelled881) && p.cancelled881.length===14 && new Set(p.cancelled881).size===14 &&
+    p.cancelled881.every(d=>typeof d==="string" && /^2026-\d\d-\d\d$/.test(d));
+}
 
 async function request(body?:object, signal?:AbortSignal) {
   const result = await fetch(endpoint, {
@@ -97,6 +105,7 @@ export default function Schedule86(props:Props) {
 function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const flight = useRef(false);
+  const repairId = useRef<string|undefined>(undefined);
   const old = student ? readSlots86(student) : [];
   const earliest = ["2027-01-04", saoPauloDate(), student?.schedule86?.from || ""].sort().at(-1)!;
   const [slots,setSlots] = useState<Slot86[]>(() => old || []);
@@ -116,9 +125,9 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const target = review?.command.kind==="student" ? review.command.studentId : undefined;
   const name = target ? students.find(s=>s.id===target)?.name : student?.name;
   const separate = previous?.check862===true && !previous.manualName;
-  const action:Action = review?.cadastros88 ? "apply88" : review ? "execute" : !separate || check?.state==="closed" ? "preview" : check ? "finish" : "inspect";
-  const protect = action==="apply88" || action==="finish" || (action==="execute" && (separate || !!review?.preview.manualName));
-  const actionLabel = action==="apply88" ? review?.partial88 ? "Concluir horários pendentes" : "Aplicar grade dos cadastros" :
+  const action:Action = review?.repair881 ? "fix881" : review?.cadastros88 ? "apply88" : review ? "execute" : !separate || check?.state==="closed" ? "preview" : check ? "finish" : "inspect";
+  const protect = action==="fix881" || action==="apply88" || action==="finish" || (action==="execute" && (separate || !!review?.preview.manualName));
+  const actionLabel = action==="fix881" ? "Corrigir quinta-feira" : action==="apply88" ? review?.partial88 ? "Concluir horários pendentes" : "Aplicar grade dos cadastros" :
     action==="inspect" ? "Conferir aula das 9h" : action==="finish" ? "Encerrar só a série das 9h" :
     resuming ? "Retomar sincronização" : review ? "Confirmar e sincronizar" : previous ? "Revisar nova grade" : "Revisar alterações";
 
@@ -141,6 +150,10 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     request(undefined,controller.signal).then(data=>{
       if (controller.signal.aborted) return;
       const pending:Pending|null = data.pending;
+      if (!student && (pending?.repair881 || repairId.current)) {
+        if (!thursdayReview(pending,repairId.current)) throw Error("A correção de quinta mudou. Feche esta janela e confira a agenda.");
+        repairId.current=pending.operationId;
+      }
       if (pending?.cadastros88) {
         // A grade geral só pode ser aplicada na lista. Pendências isoladas
         // não bloqueiam a edição dos demais alunos.
@@ -192,9 +205,10 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     setBusy(action);
     try {
       if (review?.cadastros88) {
-        const data = await request({action:"apply88", operationId:review.operationId, digest:review.preview.digest, confirmed:true});
+        const data = await request({action, operationId:review.operationId, digest:review.preview.digest, confirmed:true});
         if (!Array.isArray(data.data) || (data.done!==true &&
-          (data.done!==false || !data.pending?.cadastros88 || !data.pending.partial88 || !data.pending.preview?.digest)))
+          (data.done!==false || !data.pending?.cadastros88 || !data.pending.partial88 || !data.pending.preview?.digest ||
+           (review.repair881 && !thursdayReview(data.pending,review.operationId)))))
           throw Error("O DMP ainda não confirmou a atualização dos horários.");
         onSaved(data.data);
         if (data.done) setDone(true);
@@ -234,13 +248,15 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         // apenas a prévia atual, sem reenviar a anterior.
         try {
           const {pending} = await request();
-          if (pending?.cadastros88 && pending.preview?.digest) {
+          if (pending?.cadastros88 && pending.preview?.digest &&
+            (!review.repair881 || thursdayReview(pending,review.operationId))) {
             setReview(pending);
             setError(message(e));
           } else {
             setReview(null);
             setLoaded(false);
-            setError("A prévia mudou. Confira os horários antes de fazer outra alteração.");
+            setError(review.repair881 ? "Não foi possível confirmar o resultado. Feche esta janela e confira a quinta-feira na agenda." :
+              "A prévia mudou. Confira os horários antes de fazer outra alteração.");
           }
         } catch {
           setReview(null);
@@ -282,13 +298,14 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     onCancel={event=>{event.preventDefault();if(!busy)close();}}>
     <header>
       <div><small>{student || target ? name || "Cadastro do aluno" : "Alunos ativos"}</small>
-        <h2 id="title86">{done?"Horários sincronizados":review?.cadastros88 ? review.partial88?"Horários pendentes":"Grade dos cadastros" :review?"Conferir alterações":previous?"Nova grade de horários":student?"Horários fixos":"Sincronizar horários"}</h2>
+        <h2 id="title86">{done?"Horários sincronizados":review?.repair881?"Aulas de quinta-feira":review?.cadastros88 ? review.partial88?"Horários pendentes":"Grade dos cadastros" :review?"Conferir alterações":previous?"Nova grade de horários":student?"Horários fixos":"Sincronizar horários"}</h2>
       </div>
       <button type="button" data-dismiss86="" disabled={!!busy} aria-label="Fechar" onClick={close}>×</button>
     </header>
     {done ? <div className={css.body} role="status" data-success86="">
-      <p>Horários confirmados a partir de {dayBR(review!.command.from)}.</p>
-      {review?.preview.manualName && <ManualNotice name={review.preview.manualName} done/>}
+      {review?.repair881 ? <p>Quinta-feira confirmada às 7h e às 10h. O DMP conferiu os cancelamentos de 2026.</p> :
+        <p>Horários confirmados a partir de {dayBR(review!.command.from)}.</p>}
+      {!review?.repair881 && review?.preview.manualName && <ManualNotice name={review.preview.manualName} done/>}
       <button type="button" className={css.primary} onClick={close}>Concluir</button>
     </div> : needsDirectory ? <div className={css.body} role="status">
       <p>Antes de editar um aluno, abra <b>Alunos → Sincronizar horários</b> e aplique a grade dos cadastros.</p>
@@ -297,7 +314,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         : <p role="status">Conferindo sincronizações pendentes…</p>}
     </div> : <>
       <div className={css.body}>
-        {review ? <Preview review={review}/> : previous && separate ? <SeriesPanel pending={previous} check={check}/> : previous ? <div data-replan86="">
+        {thursdayReview(review) ? <ThursdayPanel review={review}/> : review ? <Preview review={review}/> : previous && separate ? <SeriesPanel pending={previous} check={check}/> : previous ? <div data-replan86="">
           <div className={css.resume}>
             <Symbol86 icon="clock"/>
             <div><b>{previous.manualName ? "Continuar com os demais alunos" : "Sincronização interrompida"}</b>
@@ -340,6 +357,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
       </div>
       <footer>
         {error && <p role="alert">{error}</p>}
+        {busy==="fix881" && <p role="status">Aguarde a confirmação do Google Agenda. Isso pode levar alguns minutos.</p>}
         <div>
           {review && !review.cadastros88 && !resuming && <button type="button" disabled={!!busy} onClick={()=>{setReview(null);setError("");dialog.current?.scrollTo(0,0);}}>Voltar</button>}
           <button type="button" key={action} className={css.primary} data-action86={action} disabled={!!busy || (protect && !armed)} onClick={run}>
@@ -349,6 +367,35 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
       </footer>
     </>}
   </dialog>;
+}
+
+function ThursdayPanel({review}:{review:ThursdayReview}) {
+  const {command,preview,cancelled881,issues88} = review;
+  const participant=(start:string)=>preview.rows.find(r=>r.day===4 && r.start===start)?.before.join(", ");
+  return <div data-repair881="">
+    <div className={css.resume}>
+      <Symbol86 icon="clock"/>
+      <div><b>{preview.students} cadastros salvos</b>
+        <p>As aulas das 7h e das 10h já estão no Google Agenda.</p>
+      </div>
+    </div>
+    {issues88?.map((issue,i)=><p key={i} role="alert">{issue}</p>)}
+    <div className={css.item} data-operation86="close">
+      <b>07:30 · <bdi>{participant("07:30")}</bdi></b><strong>Encerrar</strong>
+      <span>Retirar a aula duplicada a partir de {dayBR(command.from)} e manter a das <b>07:00</b>.</span>
+    </div>
+    <div className={css.item} data-operation86="keep">
+      <b>11:30 · <bdi>{participant("11:30")}</bdi></b><strong>Conferir</strong>
+      <span>Esse horário já saiu de janeiro. Confirmar o encerramento e manter a aula das <b>10:00</b>.</span>
+    </div>
+    <p style={{marginTop:14}}>Antes de alterar a agenda, o DMP fará uma cópia de segurança. Das 14 datas abaixo, só vai restaurar os cancelamentos das 11h30 que conseguir confirmar.</p>
+    <details className={css.notice}>
+      <summary>Ver os 14 cancelamentos de 2026</summary>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(100px,1fr))",gap:6,marginTop:8}}>
+        {[...cancelled881].sort().map(d=><time key={d} dateTime={d}>{dayBR(d)}</time>)}
+      </div>
+    </details>
+  </div>;
 }
 
 function ManualNotice({name,done=false}:{name:string;done?:boolean}) {

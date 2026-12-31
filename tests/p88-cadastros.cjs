@@ -179,4 +179,5 @@ async function main(){
  A.deepEqual(y.db.get('students'),y.prior);
  console.log('PASS P88 • 37 cadastros preservados, 24 horários fixos, 51 treinos, 33 inícios, 23 mantidos, 12 mudanças, três cancelamentos, erro isolado, backup, retomada e retorno do Google.');
 }
-main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.Date=Real});
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.Date=Real});
+else module.exports=fixture;
