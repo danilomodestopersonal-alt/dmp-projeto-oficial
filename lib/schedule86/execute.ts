@@ -1,3 +1,4 @@
+import {confirmedEmpty891} from './empty891';
 import {maintenanceHash, MaintenanceError, type MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 import {TimeChangeError} from '@/lib/calendar/time-change';
 import type {Student} from '@/types/models';
@@ -58,7 +59,7 @@ function writable(event:Event86|null, step:Step86):event is Event86 {
 // Recurrences can be normalized to UNTIL or COUNT. Besides the series length,
 // check both original timestamps and every other approved field independently.
 function applied(event:Event86|null,step:Step86):event is Event86 {
-  if(!writable(event,step))return false;
+  if(!writable(event,step))return confirmedEmpty891(event,step);
   if(step.kind==='patch'){
     const old=step.before;
     // Matching a private rule alone is insufficient if the series was moved
@@ -185,7 +186,7 @@ export async function verifyProgress86(j:Journal86,api:MaintenanceApi):Promise<v
   }
 }
 
-export async function execute86(j:Journal86, api:MaintenanceApi, save:(value:Journal86)=>Promise<void>) {
+export async function execute86(j:Journal86, api:MaintenanceApi, save:(value:Journal86)=>Promise<void>, verifyOnly=false) {
   if(j.done) return;
   validate(j);
   const {steps}=j.plan;
@@ -205,6 +206,7 @@ export async function execute86(j:Journal86, api:MaintenanceApi, save:(value:Jou
       await save(j);
       continue;
     }
+    if(verifyOnly)throw new MaintenanceError('A série anterior ainda não teve o encerramento confirmado.');
     const hashes=await unchanged(step,current,api,j.childHashes?.[i]);
     if(hashes)(j.childHashes??={})[i]=hashes;
     const first = i === 0 && j.attempted === undefined;

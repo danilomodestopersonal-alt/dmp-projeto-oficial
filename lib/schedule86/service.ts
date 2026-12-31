@@ -1,3 +1,4 @@
+import {finalCheck891,confirmedEmpty891} from './empty891';
 import {retired89} from '@/lib/calendar/retired89';
 import {cleanDates89} from './duplicates89';
 import {pinned89,rebuild89,destinations89,validJob89,newJob89,jobKey89,type Job89} from './agenda89';
@@ -129,10 +130,11 @@ export async function preview86(db:Reader, input:unknown, api:MaintenanceApi,rep
 
 // Caller holds the same session advisory lock as the other Google writers.
 // Never hold the student row lock across a network call.
-export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=>Promise<MaintenanceApi>) {
+export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=>Promise<MaintenanceApi>, verifyOnly=false) {
   const {operationId,digest} = approval, journalKey = key(operationId);
   const previous:Journal86|{refused:true}|undefined = await read(db,journalKey);
   if(previous && 'refused' in previous) throw conflict();
+  if(verifyOnly&&!finalCheck891(previous))throw conflict();
   if(previous && eligible88(previous))
     throw new MaintenanceError('Abra Alunos e aplique a grade dos cadastros. O envio anterior foi substituído.');
   if(previous) {
@@ -195,7 +197,7 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
     reserved = true;
   };
   try {
-    await execute86(journal,api,save);
+    await execute86(journal,api,save,verifyOnly);
   } catch(error) {
     if(error instanceof Refused86 && reserved && !previous && !journal.completed.length) {
       await transaction(db,async()=>{
@@ -318,7 +320,8 @@ export async function inspectOrFinish862(db:PoolClient,id:string,api:Maintenance
 // Pull never writes Google, closes a series, changes attendance or consumes
 // a pending batch. Read the roster again under lock after the network call.
 export async function pull87(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
-  if(await active(db))return {pending:true};
+  const queued=await active(db);
+  if(queued)return finalCheck891(await read(db,key(queued)))?{count:0,continue89:true}:{pending:true};
   const links:NonNullable<Plan86['links87']>=await read(db,linksKey)||[];
   if(!links.length)return {count:0};
   const students=await roster(db);
@@ -562,7 +565,20 @@ async function continue89(db:PoolClient,api:MaintenanceApi,links:NonNullable<Pla
 
 // No calendar identifiers or student names are accepted from the client.
 export async function agenda89(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
-  if(await active(db))return {pending:true};
+  const id=await active(db);
+  if(id){
+    const j:Journal86=await read(db,key(id));
+    if(!finalCheck891(j)||j.operationId!==id)return {pending:true};
+    const api=await getApi();
+    const last=j.plan.steps[j.plan.steps.length-1];
+    if(!confirmedEmpty891(await api.read(last.id),last))return {pending:true};
+    // No calendar writes, even on a race or a reloaded page. The ordinary
+    // journal still checks revisions, prior ETags and detached occurrences.
+    const refuse=async()=>{throw conflict();};
+    const readOnly:MaintenanceApi={read:api.read,list:api.list,insert:refuse,patch:refuse,remove:refuse};
+    const data=await synchronize86(db,{operationId:id,digest:j.digest,command:j.plan.command},async()=>readOnly,true);
+    return {count:1,data,warning:'Horários do aluno atualizados. O Google Agenda confirmou o encerramento da aula anterior.'};
+  }
   const pending=await open88(db);
   if(pending){
     if(!target881(pending.j,pending.state))return {pending:true};
