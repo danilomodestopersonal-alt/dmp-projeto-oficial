@@ -16,12 +16,14 @@ type Props = {
   canSave: () => boolean;
   onSaved: (next: Student[]) => void;
 };
-type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string};
+type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string;
+  cadastros88?:true; partial88?:boolean; issues88?:string[]};
 type Pending = Review & {needsReview?: boolean; check862?: boolean; manualName?: string};
 type SeriesCheck = {state:"open"|"closed"; from:string; label:string; digest:string};
-type Action = "inspect"|"finish"|"preview"|"execute";
+type Action = "inspect"|"finish"|"preview"|"execute"|"apply88";
 const waiting:Record<Action,string> = {
-  inspect:"Conferindo no Google…", finish:"Encerrando a série…", preview:"Preparando prévia…", execute:"Sincronizando…"
+  inspect:"Conferindo no Google…", finish:"Encerrando a série…", preview:"Preparando prévia…", execute:"Sincronizando…",
+  apply88:"Atualizando os horários…"
 };
 const endpoint = "/api/students/schedule";
 const labels = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
@@ -107,15 +109,17 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const [busy,setBusy] = useState<""|Action>("");
   const [error,setError] = useState("");
   const [done,setDone] = useState(false);
+  const [needsDirectory,setNeedsDirectory] = useState(false);
   const [attempt,setAttempt] = useState(0);
   const [clearUnreadable,setClearUnreadable] = useState(false);
   const resuming = review?.completed!==undefined;
   const target = review?.command.kind==="student" ? review.command.studentId : undefined;
   const name = target ? students.find(s=>s.id===target)?.name : student?.name;
   const separate = previous?.check862===true && !previous.manualName;
-  const action:Action = review ? "execute" : !separate || check?.state==="closed" ? "preview" : check ? "finish" : "inspect";
-  const protect = action==="finish" || (action==="execute" && (separate || !!review?.preview.manualName));
-  const actionLabel = action==="inspect" ? "Conferir aula das 9h" : action==="finish" ? "Encerrar só a série das 9h" :
+  const action:Action = review?.cadastros88 ? "apply88" : review ? "execute" : !separate || check?.state==="closed" ? "preview" : check ? "finish" : "inspect";
+  const protect = action==="apply88" || action==="finish" || (action==="execute" && (separate || !!review?.preview.manualName));
+  const actionLabel = action==="apply88" ? review?.partial88 ? "Concluir horários pendentes" : "Aplicar grade dos cadastros" :
+    action==="inspect" ? "Conferir aula das 9h" : action==="finish" ? "Encerrar só a série das 9h" :
     resuming ? "Retomar sincronização" : review ? "Confirmar e sincronizar" : previous ? "Revisar nova grade" : "Revisar alterações";
 
   // Um segundo toque na conferência nunca deve virar uma confirmação.
@@ -137,6 +141,14 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     request(undefined,controller.signal).then(data=>{
       if (controller.signal.aborted) return;
       const pending:Pending|null = data.pending;
+      if (pending?.cadastros88) {
+        // A grade geral só pode ser aplicada na lista. Pendências isoladas
+        // não bloqueiam a edição dos demais alunos.
+        if (!student) setReview(pending);
+        else if (!pending.partial88) setNeedsDirectory(true);
+        setLoaded(true);
+        return;
+      }
       if (pending && student && (pending.needsReview || pending.command.kind!=="student" || pending.command.studentId!==student.id)) {
         throw Error("Há outra sincronização em andamento. Abra Alunos e toque em Sincronizar horários para conferir a grade.");
       }
@@ -179,7 +191,15 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     setError("");
     setBusy(action);
     try {
-      if (previous && (action==="inspect" || action==="finish")) {
+      if (review?.cadastros88) {
+        const data = await request({action:"apply88", operationId:review.operationId, digest:review.preview.digest, confirmed:true});
+        if (!Array.isArray(data.data) || (data.done!==true &&
+          (data.done!==false || !data.pending?.cadastros88 || !data.pending.partial88 || !data.pending.preview?.digest)))
+          throw Error("O DMP ainda não confirmou a atualização dos horários.");
+        onSaved(data.data);
+        if (data.done) setDone(true);
+        else setReview(data.pending);
+      } else if (previous && (action==="inspect" || action==="finish")) {
         const replaceId = previous.operationId;
         const data = await request(action==="inspect" ? {action,replaceId} :
           {action,replaceId,digest:check!.digest,confirmed:true});
@@ -209,6 +229,27 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
       }
       dialog.current?.scrollTo(0,0);
     } catch (e) {
+      if (review?.cadastros88) {
+        // Uma resposta interrompida pode chegar depois da gravação. Reabrir
+        // apenas a prévia atual, sem reenviar a anterior.
+        try {
+          const {pending} = await request();
+          if (pending?.cadastros88 && pending.preview?.digest) {
+            setReview(pending);
+            setError(message(e));
+          } else {
+            setReview(null);
+            setLoaded(false);
+            setError("A prévia mudou. Confira os horários antes de fazer outra alteração.");
+          }
+        } catch {
+          setReview(null);
+          setLoaded(false);
+          setError("Não foi possível conferir o que já foi salvo. Tente consultar os horários novamente.");
+        }
+        dialog.current?.scrollTo(0,0);
+        return;
+      }
       if (!review && separate) {
         // Mesmo após perda da resposta, a próxima ação só consulta a série.
         setCheck(null);
@@ -241,7 +282,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     onCancel={event=>{event.preventDefault();if(!busy)close();}}>
     <header>
       <div><small>{student || target ? name || "Cadastro do aluno" : "Alunos ativos"}</small>
-        <h2 id="title86">{done?"Horários sincronizados":review?"Conferir alterações":previous?"Nova grade de horários":student?"Horários fixos":"Sincronizar horários"}</h2>
+        <h2 id="title86">{done?"Horários sincronizados":review?.cadastros88 ? review.partial88?"Horários pendentes":"Grade dos cadastros" :review?"Conferir alterações":previous?"Nova grade de horários":student?"Horários fixos":"Sincronizar horários"}</h2>
       </div>
       <button type="button" data-dismiss86="" disabled={!!busy} aria-label="Fechar" onClick={close}>×</button>
     </header>
@@ -249,6 +290,8 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
       <p>Horários confirmados a partir de {dayBR(review!.command.from)}.</p>
       {review?.preview.manualName && <ManualNotice name={review.preview.manualName} done/>}
       <button type="button" className={css.primary} onClick={close}>Concluir</button>
+    </div> : needsDirectory ? <div className={css.body} role="status">
+      <p>Antes de editar um aluno, abra <b>Alunos → Sincronizar horários</b> e aplique a grade dos cadastros.</p>
     </div> : !loaded ? <div className={css.body}>
       {error ? <><p role="alert">{error}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Tentar novamente</button></>
         : <p role="status">Conferindo sincronizações pendentes…</p>}
@@ -298,7 +341,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
       <footer>
         {error && <p role="alert">{error}</p>}
         <div>
-          {review && !resuming && <button type="button" disabled={!!busy} onClick={()=>{setReview(null);setError("");dialog.current?.scrollTo(0,0);}}>Voltar</button>}
+          {review && !review.cadastros88 && !resuming && <button type="button" disabled={!!busy} onClick={()=>{setReview(null);setError("");dialog.current?.scrollTo(0,0);}}>Voltar</button>}
           <button type="button" key={action} className={css.primary} data-action86={action} disabled={!!busy || (protect && !armed)} onClick={run}>
             {busy ? waiting[busy] : actionLabel}
           </button>
@@ -353,18 +396,27 @@ function Preview({review}:{review:Review}) {
     </div>;
   }
   return <div data-preview86="">
-    {completed!==undefined && <p className={css.warn}>Sincronização pendente. Etapas concluídas até agora <b>{completed}</b>. Retome para concluir o restante.</p>}
-    {review.replaceId && completed===undefined && <p className={css.notice}>Ao confirmar, a nova grade substitui a fila anterior. As etapas já salvas serão conferidas antes de continuar.</p>}
+    {review.partial88 && <div data-issues88="" role="status">
+      <p className={css.notice}><b>Cadastros salvos.</b> O DMP vai tentar de novo só os horários pendentes no Google Agenda.</p>
+      {review.issues88?.map((issue,i)=><p key={i} className={css.warn}>{issue}</p>)}
+    </div>}
+    {!review.cadastros88 && completed!==undefined && <p className={css.warn}>Sincronização pendente. Etapas concluídas até agora <b>{completed}</b>. Retome para concluir o restante.</p>}
+    {!review.cadastros88 && review.replaceId && completed===undefined && <p className={css.notice}>Ao confirmar, a nova grade substitui a fila anterior. As etapas já salvas serão conferidas antes de continuar.</p>}
     <b>A partir de {dayBR(command.from)}</b>
     {command.kind==="student" && <p>{fixed.length ? fixed.join(" · ") : "Sem horário fixo"}</p>}
-    <p>{command.kind==="all" && <>{preview.students} {preview.students===1?"aluno":"alunos"} · </>}{preview.visits} {preview.visits===1?"treino por semana":"treinos por semana"} · {preview.changes} {preview.changes===1?"alteração":"alterações"}</p>
+    <p>{command.kind==="all" && <>{preview.students} {preview.students===1?"aluno":"alunos"} · </>}{preview.visits} {preview.visits===1?"treino por semana":"treinos por semana"} · {review.cadastros88 ? <>{preview.rows.filter(r=>r.action!=="close").length} horários de início</> : <>{preview.changes} {preview.changes===1?"alteração":"alterações"}</>}</p>
+    {review.cadastros88 && !review.partial88 && <div className={css.notice} data-cadastros88="">
+      <b>{kept.length} mantidos · {changed.filter(r=>r.action==="create").length} novos · {changed.filter(r=>r.action==="update").length} a ajustar · {changed.filter(r=>r.action==="close").length} a encerrar</b>
+      <p>O DMP faz uma cópia de segurança, salva os horários fixos nos cadastros e atualiza o Google Agenda. O histórico e os cancelamentos ficam preservados.</p>
+    </div>}
     {preview.manualName && <ManualNotice name={preview.manualName}/>}
     {preview.warnings.map((text,i)=><p className={css.warn} key={i}>{text}</p>)}
     {preview.exceptions.length>0 && <details className={css.notice} open>
       <summary>Exceções preservadas ({preview.exceptions.length})</summary>
       {preview.exceptions.map((text,i)=><p key={i}>{text}</p>)}
     </details>}
-    {changed.length ? changed.map(render) : <p>Nenhuma mudança nas aulas fixas da agenda.</p>}
+    {review.cadastros88 ? changed.length>0 && <details><summary>Alterações da grade ({changed.length})</summary>{changed.map(render)}</details>
+      : changed.length ? changed.map(render) : <p>Nenhuma mudança nas aulas fixas da agenda.</p>}
     {kept.length>0 && <details><summary>Horários mantidos ({kept.length})</summary>{kept.map(render)}</details>}
   </div>;
 }

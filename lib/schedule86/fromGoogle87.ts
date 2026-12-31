@@ -1,6 +1,7 @@
 import type {Student} from '@/types/models';
 import {currentPause,saoPauloDate} from '@/lib/students/lifecycle';
 import {maintenanceHash} from '@/lib/calendar/personal-maintenance';
+import {anchor88} from './cadastros88';
 import {calendarRoster} from '@/lib/calendar/roster';
 import type {Plan86} from './plan';
 import {days86,describe86,hourLater87,readSlots86,starts87,validSlots86} from './shared';
@@ -34,7 +35,12 @@ function inspect(old:Link,masters:Event[],known:Set<string>):Move|null|false{
     for(const e of masters){
       if(possible.has(e.id)||known.has(e.id))continue;
       const p=e.extendedProperties?.private;
-      if(!p?.dmpFixed86)continue;
+      if(!p?.dmpFixed86){
+        if(old.anchor88&&(root(e.id)===root(old.id)||possible.has(p?.dmpPrevious87))&&anchor88(e)===old.anchor88){
+          possible.add(e.id);more=true;
+        }
+        continue;
+      }
       if(root(e.id)===root(old.id)||possible.has(p.dmpPrevious87)||
          calendarRoster(p).rules.some(r=>r.op.startsWith('p86-')&&possible.has(r.eventId))){
         possible.add(e.id);more=true;
@@ -53,14 +59,18 @@ function inspect(old:Link,masters:Event[],known:Set<string>):Move|null|false{
   if(rr.length!==1||lines.some(x=>!/^RRULE:|^EXDATE[:;]/.test(x))||parts.length!==Object.keys(f).length||
     Object.keys(f).some(k=>!['FREQ','INTERVAL','BYDAY','WKST'].includes(k))||f.FREQ!=='WEEKLY'||
     f.INTERVAL&&f.INTERVAL!=='1'||f.BYDAY&&f.BYDAY!==weekdays[day])return false;
+  // An imported series retains its own ID, title and roster signature. A
+  // title match alone never imports an unrelated calendar event.
+  if(old.anchor88&&anchor88(e)!==old.anchor88)return false;
   if(old.day===day&&old.start===start&&e.id===old.id)return null;
+  if(old.anchor88)return starts87.includes(start)?{old,next:{...old,id:e.id,day,start},from:local.toISOString().slice(0,10)}:false;
   const privateFields=e.extendedProperties?.private;
   const rule=calendarRoster(privateFields).rules.at(-1);
   if(!starts87.includes(start)||!privateFields?.dmpFixed86||!rule?.op.startsWith('p86-')||!same(old.ids,rule.ids))return false;
   return {old,next:{...old,id:e.id,day,start},from:local.toISOString().slice(0,10)};
 }
 
-export function incoming87(links:Link[],events:Event[],students:Student[],manual?:string,today=saoPauloDate()){
+export function incoming87(links:Link[],events:Event[],students:Student[],manual?:string,today=saoPauloDate(),reserved?:(l:Link)=>boolean){
   const masters=events.filter(e=>e.id&&!e.recurringEventId&&!e.originalStartTime);
   const index=new Map(students.map(s=>[s.id,s])),known=new Set(links.map(l=>l.id));
   const issues:Link[]=[],moves:Move[]=[];
@@ -68,7 +78,7 @@ export function incoming87(links:Link[],events:Event[],students:Student[],manual
     if(link.ids.includes(manual||''))continue;
     let change:ReturnType<typeof inspect>=false;
     try{change=inspect(link,masters,known);}catch{/* Invalid private metadata is not evidence of a move. */}
-    if(change===false)issues.push(link);
+    if(change===false||change&&(reserved?.(change.old)||reserved?.(change.next)))issues.push(link);
     else if(change)moves.push(change);
   }
   // Conflicts are isolated. No partial group changes, duplicate series or

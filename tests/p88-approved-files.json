@@ -1,0 +1,38 @@
+{
+  "base": "c72e02b6a1dd24a445f029927f24c011524c4370",
+  "baseTree": "221d446f0bfeccef32631a5759a9dd6350f29333",
+  "files": {
+    "app/api/students/schedule/route.ts": {
+      "before": "7eefee83d2557584f9aa92d4f24e402474df9f5644871a3b44349a50f87db6d8",
+      "after": "41de9d867f0c463dfe46a8bbcefb5dadb16d0d7f98a7ef86b2cdef04595baa45"
+    },
+    "components/students/Schedule86.tsx": {
+      "before": "a742d753960fe086a9f3bab7c60dd63f6db4be4eea4fcabc282e5bc3622fdf4d",
+      "after": "509792f86e388a3145dd3d8df6a4aa0e488d4cdb15f9ab983de547351817b5be"
+    },
+    "lib/schedule86/cadastros88.ts": {
+      "before": null,
+      "after": "9a2d8602a7234468182bc699b3b772cc0763abae05b70b4bf3a076750b8e2fc8"
+    },
+    "lib/schedule86/execute.ts": {
+      "before": "d121b9b03b54a9058711dc7fa6cd328308e5152a9ce696dd9efffe93d717154c",
+      "after": "ea3c223abdd8c61f3a52c21c96f89dcff3afc83500a97c73e059d37381fb34d0"
+    },
+    "lib/schedule86/fromGoogle87.ts": {
+      "before": "29068b35b80739e4ca5c26277a2575235fa9e2bad599327e0cf6f42ae156337e",
+      "after": "96c96be3e6e802d61866f879645d66700d3bdc4dc1911dc270a53251fde185cc"
+    },
+    "lib/schedule86/grid.ts": {
+      "before": "67a1c4e287da086c20bf80e75736ea004e026760d6facccf634c60e1c171ef19",
+      "after": "9a54ee7719e84ea09f609a110ba83c2bba0204d4606ff918b7e6ae992cf705cb"
+    },
+    "lib/schedule86/plan.ts": {
+      "before": "fd1ee5798d9fb954169d035c74d4b4495c8d303d8f47d841e49bc731e362933b",
+      "after": "6529cb4b4d85255fbf92883d05d635cb37fe012b77992441d0f3b1be375f2d91"
+    },
+    "lib/schedule86/service.ts": {
+      "before": "cda50e0018fc700e27063c0826865bd14d8d49d9f26f18dbe2e616c100bbf786",
+      "after": "a1fb799b2a803df451574c5b963349a752b24a876bc9ce118c2dd89e18efc895"
+    }
+  }
+}

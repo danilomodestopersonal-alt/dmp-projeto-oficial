@@ -13,6 +13,7 @@ import type {MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 
 type Reader = Pick<PoolClient,'query'>;
 type Approval = {operationId:string;digest:string;command:unknown;replaceId?:string};
+import {current88,key88,eligible88,display88,derive88,guard88,reserved88,registrations88,preflight88,run88,released88,type State88} from './cadastros88';
 import {incoming87,mergeLinks87} from './fromGoogle87';
 const linksKey='dmp_schedule87_links';
 const manualKey = 'dmp_schedule863_manual';
@@ -57,11 +58,19 @@ function verify(students:Student[], plan?:Plan86) {
 
 export async function pending86(db:Reader) {
   const id = await active(db);
-  if(!id) return null;
+  if(!id){
+    const pending=await open88(db);
+    return pending?display88(pending.j,pending.state):null;
+  }
   const j:Journal86 = await read(db,key(id));
   if(!j || j.operationId !== id || maintenanceHash(j.plan) !== j.digest)
     throw new MaintenanceError('A operação pendente precisa de revisão. Os horários continuam protegidos.',503);
   if(j.done) return null;
+  if(eligible88(j)){
+    const info=display88(j);
+    registrations88(await roster(db),j.plan);
+    return info;
+  }
   const special=needsCheck862(j);
   const manual=special?manualFromRefusal863(j,await read(db,checkKey(j)),await roster(db)):undefined;
   const manualName=manual?j.plan.view.rows.find(r=>r.day===1&&r.start==='09:00')!.before[0]:j.plan.view.manualName;
@@ -80,6 +89,8 @@ async function replaceable(db:Reader,id?:string,lock=false):Promise<Journal86|un
 // A caller cannot select a student to skip or clear the hold via bulk input.
 // Only a separate, confirmed change to that student's own schedule releases it.
 async function makePlan(db:Reader,command:ReturnType<typeof command86>,students:Student[],api:MaintenanceApi,prior?:Journal86){
+  const open=await open88(db);
+  if(open)guard88(derive88(open.j).plan,open.state,command,students);
   const hold=prior?manualFromRefusal863(prior,await read(db,checkKey(prior)),students):savedManual863(await read(db,manualKey));
   const manual=command.kind==='student'&&command.studentId===hold?.studentId?undefined:hold;
   const links:NonNullable<Plan86['links87']>=await read(db,linksKey)||[];
@@ -91,7 +102,7 @@ async function makePlan(db:Reader,command:ReturnType<typeof command86>,students:
   if(incoming.accepted.some(m=>relevant(m.old)||relevant(m.next)))
     throw new MaintenanceError('O horário mudou no Google. Atualize a agenda do DMP e reabra o cadastro antes de salvar.');
   const plan=await gridPlan86(command,students,{...api,list:async(params,path)=>
-    !path&&params.singleEvents==='false'&&params.showDeleted==='true'?events:api.list(params,path)},prior,new Date().toISOString(),false,manual);
+    !path&&params.singleEvents==='false'&&params.showDeleted==='true'?events:api.list(params,path)},prior,new Date().toISOString(),false,manual,links);
   if(incoming.issues.some(relevant)){
     plan.view.warnings.unshift(incoming.warning+' Ao confirmar, os horários da prévia serão usados na agenda.');
   }
@@ -114,6 +125,8 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
   const {operationId,digest} = approval, journalKey = key(operationId);
   const previous:Journal86|{refused:true}|undefined = await read(db,journalKey);
   if(previous && 'refused' in previous) throw conflict();
+  if(previous && eligible88(previous))
+    throw new MaintenanceError('Abra Alunos e aplique a grade dos cadastros. O envio anterior foi substituído.');
   if(previous) {
     const requested = command86(approval.command,previous.plan.command.from);
     if(previous.operationId !== operationId || previous.digest !== digest ||
@@ -305,8 +318,10 @@ export async function pull87(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
   const hold=savedManual863(await read(db,manualKey));
   const api=await getApi();
   const events=await api.list({singleEvents:'false',showDeleted:'false',
-    fields:'nextPageToken,items(id,etag,recurringEventId,originalStartTime,status,organizer(self),attendees(self),locked,eventType,recurrence,start,end,extendedProperties(private))'});
-  const result=incoming87(links,events,students,hold?.studentId);
+    fields:'nextPageToken,items(id,summary,etag,recurringEventId,originalStartTime,status,organizer(self),attendees(self),locked,eventType,recurrence,start,end,extendedProperties(private))'});
+  const open=await open88(db);
+  const reserved=open?reserved88(derive88(open.j).plan,open.state,students):undefined;
+  const result=incoming87(links,events,students,hold?.studentId,undefined,reserved);
   const response={count:result.updates.length,warning:result.warning};
   const timetable=students.filter(s=>s.schedule86).map(s=>[s.id,s.trainingSchedule||'']);
   if(!result.accepted.length)return {...response,timetable};
@@ -327,5 +342,94 @@ export async function pull87(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
     const saved=await roster(db);
     if(maintenanceHash(saved)!==maintenanceHash(next))throw conflict();
     return {...response,data:saved};
+  });
+}
+
+// A separate checkpoint allows unrelated individual edits while one group
+// needs attention. The original approved Calendar journal remains immutable.
+async function open88(db:Reader){
+  const id=(await read(db,current88))?.operationId;
+  if(!id)return;
+  const state:State88=await read(db,key88(id));
+  const j:Journal86=await read(db,key(id));
+  if(!state||!j||state.done||state.operationId!==id||j.operationId!==id||state.digest!==derive88(j).digest)
+    throw conflict();
+  return {state,j};
+}
+
+export async function apply88(db:PoolClient,request:Pick<Approval,'operationId'|'digest'>,getApi:()=>Promise<MaintenanceApi>){
+  const {operationId:id,digest}=request;
+  const j:Journal86=await read(db,key(id));
+  if(!j||j.operationId!==id||!eligible88(j))throw conflict();
+  const derived=derive88(j),p=derived.plan;
+  if(derived.digest!==digest)throw conflict();
+  let state:State88=await read(db,key88(id));
+  if(state&&(state.digest!==digest||state.operationId!==id))throw conflict();
+  if(state?.done)return {done:true,data:await roster(db)};
+  if(state?await active(db)||(await open88(db))?.j.operationId!==id:
+      (await active(db))!==id||await open88(db))throw busy();
+  const api=await getApi();
+  if(!state){
+    const prior:Journal86=await read(db,key(p.replaced!.id));
+    const students=await roster(db);
+    if(!prior||maintenanceHash(binding86(prior))!==maintenanceHash(p.replaced)||
+      maintenanceHash(manualFromRefusal863(prior,await read(db,checkKey(prior)),students))!==maintenanceHash(p.manual863))
+      throw conflict();
+    registrations88(students,p);
+    const anchors=await preflight88(j,p,students,api);
+    // Atomically record the rollback data and normalize only the schedule
+    // fields. A failed readback rolls back BEFORE any Google mutation.
+    state=await transaction(db,async()=>{
+      const fresh=await roster(db,true);
+      const locked=await read(db,key(id),true);
+      const links=await read(db,linksKey,true)||[];
+      const manual=savedManual863(await read(db,manualKey,true));
+      if((await active(db))!==id||await read(db,key88(id),true)||await open88(db)||
+         maintenanceHash(j)!==maintenanceHash(locked)||links.length||manual||
+         maintenanceHash(fresh)!==maintenanceHash(students))throw conflict();
+      const normalized=registrations88(fresh,p);
+      if(!validRoster(normalized))throw conflict();
+      const changed=new Set(p.updates.map(u=>u.id));
+      const before=fresh.filter(s=>changed.has(s.id)).map(({id,weeklyFrequency,trainingSchedule,schedule86})=>
+        ({id,weeklyFrequency,trainingSchedule,schedule86}));
+      const next:State88={operationId:id,digest,createdAt:new Date().toISOString(),before,
+        linksBefore:links,manualBefore:manual,anchors,published:[],progress:{},issues:[],pending:p.steps.map((_,i)=>i)};
+      const imported=released88(p,next);
+      next.published=imported.map(l=>l.id);
+      await store(db,key88(id),next);
+      await store(db,current88,{operationId:id});
+      await store(db,manualKey,p.manual863);
+      await store(db,linksKey,imported);
+      await store(db,activeKey,{});
+      await db.query('UPDATE dmp_data SET payload=$2,updated_at=clock_timestamp() WHERE id=$1',['students',JSON.stringify(normalized)]);
+      if(maintenanceHash(await roster(db))!==maintenanceHash(normalized)||
+         maintenanceHash(await read(db,key88(id)))!==maintenanceHash(next))throw conflict();
+      return next;
+    });
+  }
+  const students=await roster(db);
+  verify(students);
+  await run88(j,state,students,api,async v=>store(db,key88(id),v));
+  return transaction(db,async()=>{
+    const fresh=await roster(db,true);
+    const open=await open88(db);
+    if(!open||open.j.operationId!==id||await active(db)||
+       maintenanceHash(open.state)!==maintenanceHash(state))throw conflict();
+    const existing:NonNullable<Plan86['links87']>=await read(db,linksKey,true)||[];
+    // A user may have moved or retired an already released class between
+    // attempts. Never put its original link back into the current roster.
+    const newLinks=released88(p,state).filter(l=>!state.published.includes(l.id));
+    const links=existing.concat(newLinks).sort((a,b)=>a.id.localeCompare(b.id));
+    if(new Set(links.map(l=>l.id)).size!==links.length||new Set(links.map(l=>l.day+'@'+l.start)).size!==links.length)
+      throw conflict();
+    await store(db,linksKey,links);
+    state.published.push(...newLinks.map(l=>l.id));
+    if(state.pending.length){
+      await store(db,key88(id),state);
+      return {done:false,data:fresh,pending:display88(j,state)};
+    }
+    await store(db,key88(id),{...state,done:true});
+    await store(db,current88,{});
+    return {done:true,data:fresh};
   });
 }

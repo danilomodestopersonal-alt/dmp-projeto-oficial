@@ -49,7 +49,8 @@ function contains(current:Event86, body:Event86):boolean {
 
 function writable(event:Event86|null, step:Step86):event is Event86 {
   return Boolean(event && event.id === step.id && event.etag && event.status !== 'cancelled' &&
-    !event.locked && !event.start?.date && event.organizer?.self === true &&
+    !event.locked && !event.start?.date && !event.recurringEventId && !event.originalStartTime &&
+    event.organizer?.self === true &&
     (!event.eventType || event.eventType === 'default') &&
     !(event.attendees || []).some((a:any) => !a.self));
 }
@@ -58,19 +59,65 @@ function writable(event:Event86|null, step:Step86):event is Event86 {
 // check both original timestamps and every other approved field independently.
 function applied(event:Event86|null,step:Step86):event is Event86 {
   if(!writable(event,step))return false;
+  if(step.kind==='patch'){
+    const old=step.before;
+    // Matching a private rule alone is insufficient if the series was moved
+    // or its participants edited independently while the response was lost.
+    if(!old||old.id!==event.id)return false;
+    for(const key of ['start','end','recurrence']){
+      if(old[key]!==undefined&&step.body[key]===undefined&&!contains(event,{[key]:old[key]}))return false;
+    }
+    if(typeof old.summary==='string'&&step.body.summary===undefined&&(event.summary||'')!==old.summary)return false;
+    const prior=old.extendedProperties||{},patch=step.body.extendedProperties;
+    const next=patch?{...prior,...patch,private:{...prior.private,...patch.private}}:prior;
+    if(maintenanceHash(event.extendedProperties||{})!==maintenanceHash(next))return false;
+  }
   const closing=closing86(step);
   if(!closing)return contains(event,step.body);
   const {recurrence,...other}=step.body;
   return closing.equivalent(event)&&contains(event,other);
 }
+export {applied as matches88};
 
 function fingerprint(child:Event86){
   const {etag,updated,sequence,...contents}=child;
   return maintenanceHash(contents);
 }
+
+// On a detached occurrence Calendar can materialize private keys added to
+// its master. Do not discard extendedProperties wholesale. Only a *new* DMP
+// key whose exact approved value is present may be inherited. All other data
+// must still match the immutable pre-write snapshot, including custom keys,
+// past roster rules, guests, times, originalStartTime and cancellations.
+function inherited88(step:Step86,child:Event86,saved:string):boolean{
+  const ext=child.extendedProperties,fields=ext?.private,patch=step.body.extendedProperties?.private;
+  if(!fields||!patch||!saved||Object.keys(step.body).some(k=>k!=='extendedProperties'))return false;
+  const prior=step.before?.extendedProperties?.private||{};
+  const keys=Object.keys(patch).filter(k=>!(k in prior)&&fields[k]===patch[k]&&(
+    (k==='dmpFixed86'&&patch[k]==='1')||
+    (/^dmpRosterRule[a-f0-9]{20}$/.test(k)&&typeof patch[k]==='string')
+  ));
+  // One fixed marker and one roster rule at most. A detached event can
+  // already have one of them, so compare each possible inherited subset.
+  if(!keys.length||keys.length>2)return false;
+  for(let mask=1;mask<(1<<keys.length);mask++){
+    const kept={...fields};
+    keys.forEach((k,i)=>{if(mask&(1<<i))delete kept[k];});
+    const copy={...child,extendedProperties:{...ext,private:kept}};
+    if(fingerprint(copy)===saved)return true;
+    if(Object.keys(kept).length)continue;
+    // Calendar omits empty containers. Keep any shared properties intact.
+    delete copy.extendedProperties.private;
+    if(fingerprint(copy)===saved)return true;
+    if(Object.keys(copy.extendedProperties).length)continue;
+    const {extendedProperties,...bare}=copy;
+    if(fingerprint(bare)===saved)return true;
+  }
+  return false;
+}
 type Hashes=Record<string,string>;
 async function checkExceptions(step:Step86,api:MaintenanceApi,after:boolean,hashes?:Hashes):Promise<Hashes|undefined> {
-  if(step.kind !== 'patch' || !step.exceptions && !step.body.recurrence) return;
+  if(step.kind !== 'patch')return;
   const children = (await api.list({singleEvents:'false',showDeleted:'true'}))
     .filter(e => e.recurringEventId === step.id);
   const expected = new Map((step.exceptions || []).map(e => [e.id,e]));
@@ -80,7 +127,8 @@ async function checkExceptions(step:Step86,api:MaintenanceApi,after:boolean,hash
   const until = end ? Date.parse(end[1]+'-'+end[2]+'-'+end[3]+'T'+end[4]+':'+end[5]+':'+end[6]+'Z') : Infinity;
   // Google may prune cancellation tombstones beyond a newly shortened rule.
   // All other children must remain present. Prior to the write, also require
-  // original etags. Afterwards tolerate only provider metadata refreshes.
+  // original etags. Afterwards require the prior content or the exact
+  // inherited private metadata of the independently verified parent.
   const snapshots:Hashes=Object.create(null);
   if(expected.size!==(step.exceptions||[]).length||active.size!==children.length||
     [...expected.values()].some(e => !active.has(e.id) &&
@@ -88,8 +136,9 @@ async function checkExceptions(step:Step86,api:MaintenanceApi,after:boolean,hash
     children.some(e => {
       const prior=expected.get(e.id);
       if(!prior||(!e.etag&&e.status!=='cancelled')||(prior.status==='cancelled')!==(e.status==='cancelled'))return true;
+      if(typeof prior.original==='number'&&Date.parse(e.originalStartTime?.dateTime)!==prior.original)return true;
       const hash=snapshots[e.id]=fingerprint(e);
-      if(hashes&&hashes[e.id]!==hash)return true;
+      if(hashes&&hashes[e.id]!==hash&&!(after&&inherited88(step,e,hashes[e.id])))return true;
       return (!after||!hashes)&&prior.etag!==(e.etag||'');
     }))
     throw new MaintenanceError('Uma exceção da série mudou. Confira os horários antes de continuar.');

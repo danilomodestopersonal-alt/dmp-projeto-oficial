@@ -57,7 +57,7 @@ export function validateGrid86(plan:Plan86){
   }
   return rows;
 }
-export async function gridPlan86(command:Command86,students:Student[],api:MaintenanceApi,prior?:Journal86,now=new Date().toISOString(),inspectOnly=false,manual?:Manual863){
+export async function gridPlan86(command:Command86,students:Student[],api:MaintenanceApi,prior?:Journal86,now=new Date().toISOString(),inspectOnly=false,manual?:Manual863,known88?:Plan86['links87']){
   const replacement=prior?migration(prior,command,students):undefined;
   const isolated=prior&&needsCheck862(prior);
   if(prior&&manual&&(!isolated||inspectOnly||!replacement?.initial.has(manual.studentId)))changed();
@@ -68,7 +68,7 @@ export async function gridPlan86(command:Command86,students:Student[],api:Mainte
   if(series?.state==='open'&&!inspectOnly)
     throw new MaintenanceError('A série de segunda às 9h ainda está ativa. Atualize a página e use Conferir aula das 9h.');
   if(inspectOnly&&!series)changed();
-  const plan=await buildPlan86(command,students,api,now,{initial:replacement?.initial,manual});
+  const plan=await buildPlan86(command,students,api,now,{initial:replacement?.initial,manual,known88});
   plan.gridVersion=1;
   const rows=validateGrid86(plan);
   if(prior&&replacement){

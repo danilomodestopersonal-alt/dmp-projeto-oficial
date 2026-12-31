@@ -11,7 +11,7 @@ export type Plan86={
   command:Command86;revision:string;
   // Server-only identity of each resulting series, including untouched groups
   // in scope. Never merge Google changes on a title or a person's name.
-  links87?:{id:string;day:number;start:string;ids:string[]}[];
+  links87?:{id:string;day:number;start:string;ids:string[];anchor88?:string}[];
   manual863?:Manual863;
   series862?:import('./check862').Check862;
   gridVersion?:1; replaced?:{id:string;digest:string;progress:string};
@@ -119,7 +119,7 @@ function privateRule(parent:Event86,slot:Target86,before:string[],rules:RosterEd
   return {private:properties};
 }
 
-export async function buildPlan86(input:Command86,students:Student[],api:MaintenanceApi,now=new Date().toISOString(),config?:{initial?:Map<string,Slot86[]>;manual?:Manual863}):Promise<Plan86>{
+export async function buildPlan86(input:Command86,students:Student[],api:MaintenanceApi,now=new Date().toISOString(),config?:{initial?:Map<string,Slot86[]>;manual?:Manual863;known88?:Plan86['links87']}):Promise<Plan86>{
   const command=command86(input,saoPauloDate(new Date(now))),{from}=command, clock=Date.parse(now);
   const index=new Map(students.map(s=>[s.id,s])), all=command.kind==='all';
   if(index.size!==students.length)fail('Há cadastros com o mesmo identificador. Confira os alunos.');
@@ -269,7 +269,9 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     if(g&&!ids.length){
       protect(g.parent,label(g));steps.push(closeStep(g));show('close');continue;
     }
-    const link=(id:string)=>links87.push({id,day:slot.day,start:slot.start,ids:[...ids]});
+    const priorLink=g&&config?.known88?.find(l=>l.id===g.parent.id&&l.day===slot.day&&l.start===slot.start&&same(l.ids,ids));
+    const link=(id:string)=>links87.push({id,day:slot.day,start:slot.start,ids:[...ids],
+      ...(priorLink?.anchor88&&priorLink.id===id?{anchor88:priorLink.anchor88}:{})});
     let changeDuration=false;
     if(g&&target&&slot.end!==g.end){
       // Never split an existing Google series just to apply the one-hour
@@ -281,7 +283,7 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
       }else changeDuration=true;
     }
     if(target)for(const id of target.ids)scope.get(id)!.find(x=>x.day===slot.day)!.end=slot.end;
-    if(g&&!changeDuration&&same(before,ids)&&(!all||managed(g.parent))){
+    if(g&&!changeDuration&&same(before,ids)&&(!all||managed(g.parent)||priorLink?.anchor88)){
       link(g.parent.id);show('keep');continue;
     }
     const skip=new Set<number>(), exclude=new Set<number>();
