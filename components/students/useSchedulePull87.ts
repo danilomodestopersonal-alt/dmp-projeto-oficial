@@ -13,22 +13,25 @@ export function useSchedulePull87(enabled:boolean,refresh:string,
   useEffect(()=>{
     if(!enabled){setNotice("");return;}
     let active=true;
-    const check=async(force=false)=>{
+    let continuation:ReturnType<typeof setTimeout>|undefined;
+    const check=async(force=false,agenda89=false)=>{
       if(!active||document.visibilityState!=="visible"||!navigator.onLine)return;
       if(busy.current){queued.current=true;return;}
       if(!force&&Date.now()-last.current<10000)return;
       const base=hooks.current.getBase();
       if(!base||document.querySelector("[data-editor86]"))return;
+      clearTimeout(continuation);
       busy.current=true;
       last.current=Date.now();
       try{
         const res=await fetch("/api/students/schedule",{cache:"no-store",method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"pull"}),signal:AbortSignal.timeout(60000)});
+          headers:{"Content-Type":"application/json"},body:JSON.stringify({action:agenda89?"agenda89":"pull"}),signal:AbortSignal.timeout(60000)});
         const result=await res.json();
         if(!active)return;
         if(hooks.current.getBase()!==base){queued.current=true;return;}
         if(res.status===409||result.pending)return;
         if(!res.ok||!result.ok)throw Error();
+        if(result.continue89)continuation=setTimeout(()=>void check(true,true),2000);
         let next=result.data;
         // Another computer or phone can have accepted the same change first.
         if(!next&&Array.isArray(result.timetable)&&result.timetable.some(([id,schedule]:[string,string])=>
@@ -56,7 +59,7 @@ export function useSchedulePull87(enabled:boolean,refresh:string,
     window.addEventListener("online",again);
     document.addEventListener("visibilitychange",resume);
     return()=>{
-      active=false;handler.current=null;window.clearInterval(interval);
+      active=false;clearTimeout(continuation);handler.current=null;window.clearInterval(interval);
       window.removeEventListener("focus",resume);
       window.removeEventListener("online",again);
       document.removeEventListener("visibilitychange",resume);

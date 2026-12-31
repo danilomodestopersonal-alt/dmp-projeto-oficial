@@ -1,3 +1,6 @@
+import {retired89} from '@/lib/calendar/retired89';
+import {cleanDates89} from './duplicates89';
+import {pinned89,rebuild89,destinations89,validJob89,newJob89,jobKey89,type Job89} from './agenda89';
 import type {PoolClient} from 'pg';
 import type {Student} from '@/types/models';
 import {validRoster} from '@/lib/students/validate.cjs';
@@ -8,7 +11,7 @@ import {InvalidCalendarChange86} from './recovery';
 import {manualFromRefusal863,savedManual863} from './manual863';
 import {binding86,gridPlan86,needsReview86} from './grid';
 import {publicPlan86, revision86, command86, type Plan86} from './plan';
-import {execute86, Refused86, type Journal86} from './execute';
+import {matches88,execute86, Refused86, type Journal86} from './execute';
 import type {MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 
 type Reader = Pick<PoolClient,'query'>;
@@ -61,7 +64,10 @@ export async function pending86(db:Reader) {
   const id = await active(db);
   if(!id){
     const pending=await open88(db);
-    if(pending&&target881(pending.j,pending.state))return display881(pending.j,pending.state);
+    if(pending&&target881(pending.j,pending.state)){
+      if(await pinned89(pending,await read(db,'dmp_schedule881:'+pending.j.operationId)))return {automatic89:true};
+      return display881(pending.j,pending.state);
+    }
     return pending?display88(pending.j,pending.state):null;
   }
   const j:Journal86 = await read(db,key(id));
@@ -318,15 +324,25 @@ export async function pull87(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
   const students=await roster(db);
   verify(students);
   const hold=savedManual863(await read(db,manualKey));
+  const open=await open88(db);
+  if(open&&target881(open.j,open.state)&&await pinned89(open,await read(db,'dmp_schedule881:'+open.j.operationId)))
+    return {count:0,continue89:true};
   const api=await getApi();
   const events=await api.list({singleEvents:'false',showDeleted:'false',
     fields:'nextPageToken,items(id,summary,etag,recurringEventId,originalStartTime,status,organizer(self),attendees(self),locked,eventType,recurrence,start,end,extendedProperties(private))'});
-  const open=await open88(db);
   const reserved=open?reserved88(derive88(open.j).plan,open.state,students):undefined;
   const result=incoming87(links,events,students,hold?.studentId,undefined,reserved);
   const response={count:result.updates.length,warning:result.warning};
   const timetable=students.filter(s=>s.schedule86).map(s=>[s.id,s.trainingSchedule||'']);
-  if(!result.accepted.length)return {...response,timetable};
+  if(!result.accepted.length){
+    // A pull only reports work. The separate, authenticated action owns the
+    // frozen scope of the release and rechecks it under the same advisory lock.
+    const job:Job89|undefined=await read(db,jobKey89);
+    const ongoing=!open&&job&&!job.done&&!job.blocked&&(job.pauseUntil||0)<=Date.now()&&
+      !result.issues.some(l=>l.day===4&&l.start==='07:00')&&validJob89(job,links,students);
+    return {...response,timetable,...(ongoing?{continue89:true}:{}),
+      ...(job?.blocked&&!response.warning?{warning:'Grade do DMP ativa. A limpeza no Google Agenda ficou incompleta.'}:{})};
+  }
   const changes=new Map(result.updates.map(u=>[u.id,u]));
   return transaction(db,async()=>{
     const fresh=await roster(db,true);
@@ -446,6 +462,7 @@ export async function fix881(db:PoolClient,request:Pick<Approval,'operationId'|'
   const pending=await open88(db);
   if(!pending||pending.j.operationId!==id||await active(db))throw conflict();
   const {j,state}=pending;
+  if(await pinned89(pending,receipt))throw new MaintenanceError('O DMP já usa a nova grade. Feche a janela e atualize a página.');
   const a=scope881(j,state);
   if(a.digest!==request.digest)throw conflict();
   const students=await roster(db);
@@ -480,4 +497,83 @@ export async function fix881(db:PoolClient,request:Pick<Approval,'operationId'|'
     if(maintenanceHash(await read(db,linksKey))!==maintenanceHash(result)||await open88(db))throw conflict();
     return {done:true,data:fresh};
   });
+}
+
+// Recovery is restricted to the already approved job and the original receipt.
+// The normal Google pull owns the calendar advisory lock. Finish the DMP agenda
+// first. No external write occurs in this transaction, nor can a remote error
+// undo registration links or reopen the obsolete batch.
+async function activate89(db:PoolClient,open:{j:Journal86;state:State88},r:Receipt881,api:MaintenanceApi){
+  await destinations89(open,api);
+  return transaction(db,async()=>{
+    const fresh=await roster(db,true);
+    verify(fresh);
+    const before=await read(db,linksKey,true)||[];
+    const op=open.j.operationId;
+    const still=await open88(db),prior:Receipt881=await read(db,'dmp_schedule881:'+op,true);
+    if(!still||still.j.operationId!==op||await active(db)||maintenanceHash(still.state)!==maintenanceHash(open.state)||
+       !await pinned89(still,prior)||prior.checksum!==r.checksum||await read(db,jobKey89,true))throw conflict();
+    const links=rebuild89(still,fresh,before);
+    const job=newJob89(still,prior,links,before);
+    if(!validJob89(job,links,fresh))throw conflict();
+    await store(db,jobKey89,job);
+    await store(db,linksKey,links);
+    await store(db,key88(op),{...still.state,pending:[],issues:[],done:true,published:links.map(l=>l.id),
+      agenda89:{from:open.j.plan.command.from,prior:jobKey89,calendarSeparate:true}});
+    await store(db,'dmp_schedule881:'+op,{...prior,done:true,closedBy:'agenda89'});
+    await store(db,current88,{});
+    if(maintenanceHash(await read(db,linksKey))!==maintenanceHash(links)||await open88(db)||
+       maintenanceHash(await read(db,jobKey89))!==maintenanceHash(job))throw conflict();
+    return {count:0,agenda89:true,continue89:true,warning:'Grade dos cadastros ativa. O DMP está conferindo os horários duplicados no Google.'};
+  });
+}
+
+async function continue89(db:PoolClient,api:MaintenanceApi,links:NonNullable<Plan86['links87']>,students:Student[]){
+  const job:Job89|undefined=await read(db,jobKey89);
+  const now=Date.now();
+  if(!job||job.done)return {};
+  const delayed={warning:'Grade do DMP ativa. Ainda há horários no Google sem confirmação.'};
+  if(job.blocked||!validJob89(job,links,students)||(job.pauseUntil||0)>now)return delayed;
+  const receipt:Receipt881=await read(db,'dmp_schedule881:'+job.operation);
+  const parent=receipt?.backup?.a?.parent;
+  if(!receipt?.done||receipt.checksum!==maintenanceHash(receipt.backup)||job.oldId!==parent?.id||
+     !await retired89(parent))return delayed;
+  // A new assessment, reschedule, or a manual intervention always takes
+  // precedence over cleanup. Re-read the agenda on every batch.
+  let outcome;
+  try{
+    const j:Journal86=await read(db,key(job.operation));
+    const step=derive88(j).plan.steps.find(s=>s.id===job.replacementId&&s.kind==='insert');
+    if(!step||!matches88(await api.read(step.id),step))throw conflict();
+    outcome=await cleanDates89(api,job.oldId,job.replacementId,job,now,3,
+      (old,next)=>matches88(next,step)&&retired89(old));
+  }
+  catch{outcome={checked:false,removed:0,remaining:job.remaining,skipped:job.skipped};}
+  const {checked,removed,remaining,skipped}=outcome;
+  const attempts=checked?0:(job.attempts||0)+1;
+  const done=checked&&remaining===0&&!skipped;
+  const blocked=attempts>=3||!!(checked&&!removed&&(remaining||skipped));
+  await store(db,jobKey89,{...job,checkedAt:now,done,blocked,remaining,skipped,removed:(job.removed||0)+removed,
+    attempts,pauseUntil:checked?0:now+300000});
+  if(done)return {warning:'Grade dos cadastros ativa. Quinta-feira conferida no Google Agenda.'};
+  if(blocked||!checked)return delayed;
+  return {continue89:true,warning:'Grade do DMP ativa. Conferindo as quintas no Google Agenda…'};
+}
+
+// No calendar identifiers or student names are accepted from the client.
+export async function agenda89(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
+  if(await active(db))return {pending:true};
+  const pending=await open88(db);
+  if(pending){
+    if(!target881(pending.j,pending.state))return {pending:true};
+    const r:Receipt881=await read(db,'dmp_schedule881:'+pending.j.operationId);
+    if(!await pinned89(pending,r))return {pending:true};
+    return activate89(db,pending,r,await getApi());
+  }
+  const job:Job89|undefined=await read(db,jobKey89);
+  if(!job||job.done)return {count:0};
+  const people=await roster(db);
+  verify(people);
+  const links=await read(db,linksKey)||[];
+  return {count:0,...await continue89(db,await getApi(),links,people)};
 }

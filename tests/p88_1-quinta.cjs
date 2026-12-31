@@ -14,7 +14,7 @@ function exceptions(j,id,day,start,end,skips,edits=[]){
     id:id+'-child-'+i,etag:'v'+i,...(skips.includes(i)?{status:'cancelled',original:first+604800000*i}:{})
   }));
 }
-async function setup(){
+async function setup(overrides={}){
   const x=await fixture(),j=copy(x.jr),operationId=j.operationId;
   const op='dmp_schedule86:'+operationId;
   exceptions(j,'rec40730','2026-07-30','07:30','08:00',[0,1,2,5,6,7,9,10,14,15,16,21,22],[8,18]);
@@ -37,6 +37,7 @@ async function setup(){
     return x.client.query(sql,params);
   }};
   const load=H.loader({
+    ...overrides,
     '@/lib/db':{pool:{query:client.query,connect:async()=>client}},
     '@/lib/auth':{isAuthorized:async()=>true},
     '@/lib/widget/devices':{sameOrigin:()=>true},
@@ -80,7 +81,7 @@ async function setup(){
     const r=await route.POST({json:async()=>({...request,...extra})});
     return {...await r.json(),status:r.status};
   };
-  return {get db(){return x.db;},j,state,students,links,writes,op,backup,current88,pending,request,send,
+  return {get db(){return x.db;},route,load,client,j,state,students,links,writes,op,backup,current88,pending,request,send,
     get held(){return held;}, get repairs(){return repairs;},
     busy:v=>external=v,callback:fn=>hook=fn,rollback:v=>failCommit=v};
 }
@@ -126,4 +127,5 @@ async function check(){
   u.rollback(false);A.equal((await u.send()).done,true);A.equal(u.db.get(linksKey).length,33);
   console.log('PASS P88.1 • duas pendências de quinta, prévia, proteção da versão anterior, concorrência, 33 vínculos, 51 treinos e retomada sem gravar alunos.');
 }
-check().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.Date=Real;});
+module.exports=setup;
+if(require.main===module)check().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.Date=Real;});

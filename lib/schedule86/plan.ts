@@ -1,4 +1,5 @@
 import type {Manual863} from './manual863';
+import {retired89} from "@/lib/calendar/retired89";
 import type {Student} from '@/types/models';
 import {saoPauloDate,validDate,currentPause} from '@/lib/students/lifecycle';
 import {maintenanceHash,MaintenanceError,type MaintenanceApi} from '@/lib/calendar/personal-maintenance';
@@ -175,6 +176,7 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
   }
   for(const e of events){
     if(!isLive(e)||e.recurringEventId||!e.recurrence?.length)continue;
+    if(await retired89(e))continue;
     const wh=weekly(e,from,clock);if(!wh)continue;
     const {day,start,end,boundary,excluded}=wh,key=keyOf(day,start);
     // A manual series can overlap a fixed block temporarily. Do not even

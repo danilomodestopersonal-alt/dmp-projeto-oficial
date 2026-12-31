@@ -118,6 +118,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const [busy,setBusy] = useState<""|Action>("");
   const [error,setError] = useState("");
   const [done,setDone] = useState(false);
+  const [automatic89,setAutomatic89] = useState(false);
   const [needsDirectory,setNeedsDirectory] = useState(false);
   const [attempt,setAttempt] = useState(0);
   const [clearUnreadable,setClearUnreadable] = useState(false);
@@ -149,6 +150,9 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     setError("");
     request(undefined,controller.signal).then(data=>{
       if (controller.signal.aborted) return;
+      if(data.pending?.automatic89){
+        setAutomatic89(true);setLoaded(true);return;
+      }
       const pending:Pending|null = data.pending;
       if (!student && (pending?.repair881 || repairId.current)) {
         if (!thursdayReview(pending,repairId.current)) throw Error("A correção de quinta mudou. Feche esta janela e confira a agenda.");
@@ -307,6 +311,10 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         <p>Horários confirmados a partir de {dayBR(review!.command.from)}.</p>}
       {!review?.repair881 && review?.preview.manualName && <ManualNotice name={review.preview.manualName} done/>}
       <button type="button" className={css.primary} onClick={close}>Concluir</button>
+    </div> : automatic89 ? <div className={css.body} role="status">
+      <b>Os horários dos alunos já estão salvos.</b>
+      <p>Com o Google Agenda conectado, o DMP termina a conferência em segundo plano. Pode fechar esta janela.</p>
+      <button type="button" className={css.primary} onClick={close}>Fechar janela</button>
     </div> : needsDirectory ? <div className={css.body} role="status">
       <p>Antes de editar um aluno, abra <b>Alunos → Sincronizar horários</b> e aplique a grade dos cadastros.</p>
     </div> : !loaded ? <div className={css.body}>
