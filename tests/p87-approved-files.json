@@ -1,0 +1,86 @@
+{
+  "base": "5e56521b713f9ca91a296ff0953d87904fd89818",
+  "baseTree": "02f990bc79db27c69fe6db4ec457beb61b535254",
+  "files": {
+    "app/api/google/event-time/route.ts": {
+      "before": "c1cce38a9b551620fc0e6a649a62a0dd6d1910a6da1462d21b9833c54a960965",
+      "after": "64b578001512bab23b9e76d60ddf2ea2595d6adc4cf6c7d10f28dc25c319bc60"
+    },
+    "app/api/students/schedule/route.ts": {
+      "before": "6020864822e60356893eba97b80d142868301b5ec1546e716519293410bd7c36",
+      "after": "7eefee83d2557584f9aa92d4f24e402474df9f5644871a3b44349a50f87db6d8"
+    },
+    "components/DmpApp.tsx": {
+      "before": "95b7d0637ac381265f97134a17ee6ff75d1306899d4391f0e8ed86bb30660f20",
+      "after": "ca37f345a908c9c8d1f79b35e139bd960e5de60bdbc2e25d10cb532c992843cb"
+    },
+    "components/calendar/CalendarTimeEditor.tsx": {
+      "before": "23d547c463ee5143e666cfc85f63447fc3dde1f4d5d1f373fb8042824b3efbfe",
+      "after": "f572248cdce0965bf073f7e6987a6c3bfc25dbd0946d6bcad99932bdb8a9f172"
+    },
+    "components/desktop/AgendaStarts87.module.css": {
+      "before": null,
+      "after": "2c546259bbae531000afcbe885beb4c62ec2b7bd6d59139f7056cfb861974f48"
+    },
+    "components/desktop/AgendaWeek52.tsx": {
+      "before": "fca6e5c002b3af3dd02868a3a53175d0ac1c2d8e4bf1e352222822f6b57d7d0c",
+      "after": "055e6b2601a9cb6606266640ce40078c4b0f17376f373c7437021fdd910b3a18"
+    },
+    "components/desktop/fit52.ts": {
+      "before": "237b1e9f624469dd36aee9cf6db97d77a68e4f0d689860fc07aefda3966b2d11",
+      "after": "c4a957068ebf8a271f423c8bccf3cc9fb9a7771c28370878058a54e475b02a6f"
+    },
+    "components/mobile/MobileWeek.tsx": {
+      "before": "4a41eefcffc3fe07483b9f565e211e7acc1bab0722b973597b930fc5d9bf5594",
+      "after": "c809a0da78abdbb508aaf6998f8c0350cb23bfb6eb190de45673686beef752f7"
+    },
+    "components/p57.css": {
+      "before": "69bf8eea98e164caacc02bb95ec7a31f1a474cb9b4df31e34a7aaf37ed7fd43e",
+      "after": "310603ba0d649519691b17cc08c422a47cf44968a9ae6333b076a6c484977c32"
+    },
+    "components/students/Schedule86.module.css": {
+      "before": "8b7f6c67b115c7fe78e198579b316e68f242735f121fbfb6ef0db0c76573e59e",
+      "after": "5a73f6d6aa4b5ba4f22c6595339733c3089b7149700392441bebf67504e21421"
+    },
+    "components/students/Schedule86.tsx": {
+      "before": "6e0f8ca73d38bf84aae96139f448ba7a4150a4907fb58606181e1982e47a348f",
+      "after": "a742d753960fe086a9f3bab7c60dd63f6db4be4eea4fcabc282e5bc3622fdf4d"
+    },
+    "components/students/useSchedulePull87.ts": {
+      "before": null,
+      "after": "b01cd5c944c99e3f0dbfc54b1aa82dcad55abd12e8fd45ecd022d5ef28673f96"
+    },
+    "lib/calendar/roster.ts": {
+      "before": "57f3c6b748f9ffbc3b3bf0f3401215ec210381c425988b34b4092735273f8e32",
+      "after": "2bfa65994cc47a2947eba7152949f4a3d8e9c1e8a8585d85ba9de04bf05b3e25"
+    },
+    "lib/calendar/time-change.ts": {
+      "before": "d6fab7a142314d0d86815883dba501931736267095cb67c59eaa832c71825641",
+      "after": "ffd491fb56ec54e3b1492cd0260dc4e3d197734affca90657638f265b2869841"
+    },
+    "lib/schedule86/fromGoogle87.ts": {
+      "before": null,
+      "after": "29068b35b80739e4ca5c26277a2575235fa9e2bad599327e0cf6f42ae156337e"
+    },
+    "lib/schedule86/grid.ts": {
+      "before": "8ebee72fa6fa03f5d2de01b47261a03a328e070f8b7acbf2725016bb6f6bedc5",
+      "after": "67a1c4e287da086c20bf80e75736ea004e026760d6facccf634c60e1c171ef19"
+    },
+    "lib/schedule86/manual863.ts": {
+      "before": null,
+      "after": "2e54e8194b4cfef7f403164a936ed34788b78c9d18ff808f9fe374e11a463c4a"
+    },
+    "lib/schedule86/plan.ts": {
+      "before": "90ebddac911613cad0fa4242ed95512953fe1ae2f6c1a7ab1fea40f577906397",
+      "after": "fd1ee5798d9fb954169d035c74d4b4495c8d303d8f47d841e49bc731e362933b"
+    },
+    "lib/schedule86/service.ts": {
+      "before": "912aff608a4a016e768de1ac171758fc34b857b33e8a4d4a5a91b93bf6e76c38",
+      "after": "cda50e0018fc700e27063c0826865bd14d8d49d9f26f18dbe2e616c100bbf786"
+    },
+    "lib/schedule86/shared.ts": {
+      "before": "82cd45ac7db8a5aad3ad9f3a665289206598a3f4ffbde32e561160960a05cbca",
+      "after": "3d61d1ef7e8383025793d152e7cfbb3c30fbdafdaddd0517f550dd361a8e0d24"
+    }
+  }
+}

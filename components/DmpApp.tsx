@@ -12,6 +12,7 @@ import "./desktop/p52.css";
 import "./desktop/workspace.css";
 import {AgendaHead52,Week52} from "./desktop/AgendaWeek52";
 import {checkSlot} from "./desktop/fit52";
+import {starts87,hourLater87} from "@/lib/schedule86/shared";
 import {hhmm,type Slot} from "./desktop/week52";
 import {Overview52} from "./desktop/Overview52";
 import {Reports52} from "./desktop/Reports52";
@@ -40,6 +41,7 @@ import {operationalSession,absenceLocalDate} from "@/lib/calendar/absence-policy
 import {PersonalBatchCancellation} from '@/components/calendar/AgendaOperations';
 import {personalTeachingEvents,taughtBySubstitute} from '@/lib/kids/personal-teaching';
 import StudentLifecycle from "./students/StudentLifecycle";
+import {useSchedulePull87} from "./students/useSchedulePull87";
 import Schedule86 from "./students/Schedule86";
 import DirectoryToolbar74 from "./students/DirectoryToolbar74";
 import DirectoryPhoto83 from "./students/DirectoryPhoto83";
@@ -192,6 +194,7 @@ export default function DmpApp() {
   const widgetQuery=useSearchParams().toString();
   const [students, setStudents] = useState<Student[]>([]);
   const confirmedStudents = useRef<Student[] | null>(null);
+  const studentChannel87=useRef<BroadcastChannel|null>(null);
   const latestStudents = useRef(students);
   const rosterSaving = useRef(false);
   const [rosterRetry, setRosterRetry] = useState(0);
@@ -716,6 +719,7 @@ useEffect(() => {
 
 useEffect(() => {
   const channel = new BroadcastChannel(STUDENTS_CHANNEL);
+  studentChannel87.current=channel;
   channel.onmessage = async () => {
     if (rosterPending()) return;
     const base = confirmedStudents.current;
@@ -727,7 +731,7 @@ useEffect(() => {
       }
     } catch {}
   };
-  return () => channel.close();
+  return () => {studentChannel87.current=null;channel.close();};
 }, []);
 useEffect(() => {
   let cancelled=false;
@@ -1204,6 +1208,14 @@ fetch("/api/google/status")
 
   const canPreviewWeek=!!(view==="agenda"&&calendarRange==="week"&&agendaInterval&&coverage&&
     coverage.date<=agendaInterval.date&&dateOffset(coverage.date,coverage.days)>=dateOffset(agendaInterval.date,agendaInterval.days));
+  const scheduleNotice87=useSchedulePull87(!!calendarStatus.connected&&studentsLoaded&&cloudWritable&&
+    !studentsUnavailable&&students.some(s=>!!s.schedule86),calendarSync.dailyAt,
+    ()=>rosterPending()?null:confirmedStudents.current,(next,broadcast)=>{
+      acceptExternalStudents(next);
+      if(broadcast)studentChannel87.current?.postMessage({type:"refresh"});
+    });
+  const scheduleFeedback87=scheduleNotice87&&<div role="status" data-sync-message87=""
+    style={{padding:"8px 16px",background:"#edf6ea",color:"#174539",gridColumn:"1 / -1"}}>{scheduleNotice87}</div>;
   const calendarWarning=calendarFailure?<p role="alert">{calendarFailure} {calendarStatus.connected&&<button type="button" onClick={()=>void refreshCalendarAutomatic(true)}>Tentar novamente</button>}</p>:null;
 
   useEffect(()=>{
@@ -1832,6 +1844,7 @@ fetch("/api/google/status")
       <main data-m53={!wideWorkspace&& !["data","settings","weather"].includes(view)?view:undefined} data-desk={wideWorkspace?view:undefined} data-dmp-visual={sharedAppearance&&(view!=="today"||modernHome)?"2":undefined} id={view==="today"&&modernHome?"dmp-home-modern":undefined} className={`dashboard-shell ${view==="today"&&modernHome?homeVisual.root:""} ${sharedAppearance&&(view!=="today"||modernHome)?sharedVisual.shell:""} ${sharedAppearance&&view==="today"&&modernHome?homeRefinements.refined:""}`}>
         <Sidebar refined={sharedAppearance&&(view!=="today"||modernHome)} modern={sharedAppearance&&(view!=="today"||modernHome)||view==="today"&&modernHome} current={view} onNavigate={navigateMain} logout={logout} students={students} onStudent={openStudent} onKidsStudent={openKidsStudent} onMobileQuick={()=>setShowMobileActions(true)} onMobileVoice={()=>{sessionStorage.setItem("dmp_finance_voice_start","1");navigateMain("finance");}} />
         <div className="dashboard-main">
+          {["agenda","students"].includes(view)&&scheduleFeedback87}
           {view === "today" ? <>
             <header className="dashboard-topbar"><div className="today-heading"><div><p className="dashboard-eyebrow">Sua central do dia</p>{wideWorkspace?<h1 className="date58" aria-label={formatWeekday(todayKey)+", "+formatCalendarDate(todayKey)}>
               <span className="stamp58" aria-hidden="true"><b>HOJE</b><em>{homeDate.getDate()}</em></span>
@@ -2123,6 +2136,7 @@ fetch("/api/google/status")
       <main className="app-page" data-m53={!wideWorkspace?"notebook":undefined} data-desk={wideWorkspace?"notebook":undefined}>
         {wideWorkspace?<Sidebar refined modern current="students" onNavigate={navigateMain} logout={logout} students={students} onStudent={openStudent} onKidsStudent={openKidsStudent} onMobileQuick={()=>setShowMobileActions(true)} onMobileVoice={()=>navigateMain("finance")}/>:null}
         <section className={`content student-profile-page ${notebook.notebook}`}>
+          {scheduleFeedback87}
           <StudentProfileIdentity
             key={selectedStudent.id}
             mobile={!wideWorkspace}
@@ -2404,10 +2418,9 @@ function CalendarAgenda({desktop,previewWeek,phoneLayout,correctMobile,widgetOcc
       info={event=>{const ball=kidsCalendarRequest(event)?.category,own=fixedById.has(event.id);return {ball,fixed:own,people:ball||own?[]:getCalendarEventStudents(event,students),absent:s=>agendaStudentAbsent(s,event)}}}/>:<AgendaRangeContent range={range} anchor={anchor} events={visible} fixed={fixed} students={students} onOpenEvent={openEvent} onOpenStudent={onOpenStudent} onStartStudent={onStartStudent} onOpenKids={onOpenKids} onAddStudent={setAddingEvent} onRemoveEvent={removeEvent} onSelectDate={date=>{onAnchor(date);onRange("day");}} onSelectMonth={date=>{onAnchor(date);onRange("month");}}/>}</section>:null}
     {fixedState.error?<p role="alert" className="muted">Compromissos fixos: {fixedState.error} <button type="button" onClick={()=>void fixedState.refresh()}>Tentar novamente</button></p>:null}
     {!desktop&&<details className="panel agenda-connect agenda-connect-bottom m53-google" open={!status.connected}><summary>Google Calendar · {status.connected?"Conectado":"Ver conexão"}</summary><div className="agenda-icon">📅</div><div className="agenda-connect-main"><h2>Google Calendar</h2><p>O Google continua sendo a agenda oficial. O DMP mantém os nomes e horários como estão na sua agenda e abre os treinos dos alunos daquele horário.</p><div className="agenda-roadmap"><span>✓ Atualiza ao abrir/voltar ao DMP</span><span>✓ Revisa o dia a cada 5 min em uso</span><span>✓ Domingo: pré-carrega 7 dias</span><span>✓ Vários alunos no mesmo horário</span><span>✓ Criar/excluir compromisso pelo DMP</span></div>{status.connected?<div className="agenda-sync-summary"><strong>Sincronização automática ativa</strong><span>Hoje{sync.dailyAt?` atualizado às ${formatSyncTime(sync.dailyAt)}`:" aguardando primeira atualização"}.</span><span>{sync.weeklyAt?`Última revisão semanal: ${formatSyncDateTime(sync.weeklyAt)} · ${sync.weeklyCount} compromissos.`:"A revisão dos próximos 7 dias acontece automaticamente no primeiro uso de domingo."}</span></div>:null}</div><div className="agenda-actions">{!status.configured?<span className="status-chip">Configuração pendente</span>:status.connected?<><span className="status-chip ok">Conectado</span><button className="primary" onClick={onNewEvent}>+ Compromisso</button><button className="secondary" onClick={onRefresh}>Atualizar</button><button className="secondary" onClick={disconnect}>Desconectar</button></>:<a className="primary button-link" href="/api/google/auth">Conectar Google</a>}</div></details>}
-    {mobileWeek&&slot?<GoogleEventForm slot={slot} students={students}
+    {(mobileWeek||desktop)&&slot?<GoogleEventForm slot={slot} students={students}
       dayFit={{events:visible,edit:event=>{setSlot(null);openEvent(event)}}}
       onClose={()=>setSlot(null)} onSaved={()=>{setSlot(null);onRefresh()}}/>:null}
-    {desktop&&slot?<GoogleEventForm slot={slot} students={students} onClose={()=>setSlot(null)} onSaved={()=>{setSlot(null);onRefresh();}}/>:null}
     {widgetEditingEvent?<WidgetEventEditor event={widgetEditingEvent} students={getCalendarEventStudents(widgetEditingEvent,students)} onClose={()=>setWidgetEditingEvent(null)} onSaved={()=>{setWidgetEditingEvent(null);onRefresh();}} onStudents={()=>{setAddingEvent(widgetEditingEvent);setWidgetEditingEvent(null);}} onStudent={id=>{setWidgetEditingEvent(null);onOpenStudent(id);}} onPresence={id=>{setWidgetEditingEvent(null);onStartStudent(id,"attendance");}} onAbsence={student=>onWidgetAbsence?onWidgetAbsence(student,widgetEditingEvent):Promise.resolve()}/>:null}
     {showMobileEncaixe?<GoogleEventForm students={students} onClose={()=>setShowMobileEncaixe(false)} onSaved={()=>{setShowMobileEncaixe(false);onRefresh();}}/>:null}
     {timeEvent?<CalendarTimeEditor event={timeEvent} onClose={()=>setTimeEvent(null)} onSaved={()=>{setTimeEvent(null);setAddingEvent(null);onRefresh();}}/>:null}
@@ -2464,8 +2477,8 @@ function GoogleEventForm({slot,dayFit,students,onClose,onSaved}:{dayFit?:{events
   const [uncertain,setUncertain]=useState(false);
   const [saving,setSaving]=useState(false);
   const [repeatWeekly,setRepeatWeekly]=useState(false);const [repeatUntil,setRepeatUntil]=useState("");
-  const atTime=dayFit?.events.filter(e=>!e.allDay&&!e.cancelled&&calendarEventDate(e)===date&&formatCalendarTime(e)===startTime)??[];
-  const existing=atTime.length===1&&getCalendarEventStudents(atTime[0],students).length&&!kidsCalendarRequest(atTime[0])?atTime[0]:null;
+  const atTime=dayFit?.events.filter(e=>!e.allDay&&!e.cancelled&&Math.floor(Date.parse(e.start)/60000)===Date.parse(date+"T"+startTime+":00-03:00")/60000)??[];
+  const existing=atTime.filter(e=>getCalendarEventStudents(e,students).length&&!kidsCalendarRequest(e));
   function chooseStudent(id:string){if(!id)return;setLookup("");setStudentIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);const next=studentIds.includes(id)?studentIds.filter(v=>v!==id):[...studentIds,id];const names=students.filter(item=>(slot?next:[...studentIds,id]).includes(item.id)).map(item=>calendarStudentDisplayName(item));if(slot&&!names.length)setSummary("");else if(names.length)setSummary("Aula · "+names.join(" · "));}
   async function save(event:FormEvent){
     event.preventDefault();
@@ -2475,7 +2488,7 @@ function GoogleEventForm({slot,dayFit,students,onClose,onSaved}:{dayFit?:{events
     setSaving(true);
     if(slot){
       setWarning("");
-      try{await checkSlot(date,startTime,endTime,repeatUntil,repeatWeekly);}
+      try{await checkSlot(date,startTime,endTime,repeatUntil,repeatWeekly,dayFit?{students,ids:studentIds}:undefined);}
       catch(e){setWarning(e instanceof Error?e.message:"Não foi possível conferir a agenda.");lock.current=false;setSaving(false);return;}
     }
 
@@ -2483,8 +2496,7 @@ function GoogleEventForm({slot,dayFit,students,onClose,onSaved}:{dayFit?:{events
       const start=
         `${date}T${startTime}:00-03:00`;
 
-      const end=
-        `${date}T${endTime}:00-03:00`;
+      const end=`${date}T${dayFit?hourLater87(startTime):endTime}:00-03:00`;
 
       const recurrence=
         repeatWeekly
@@ -2540,12 +2552,17 @@ function GoogleEventForm({slot,dayFit,students,onClose,onSaved}:{dayFit?:{events
   return <div className="modal-backdrop"><section className="modal"><div className="modal-head"><div><h2>{slot?"Encaixe":"Novo compromisso"}</h2><p className="muted">Cria diretamente no Google Calendar.</p></div><button className="text-button" disabled={!!slot&&saving} onClick={onClose}>Fechar</button></div>{warning&&<p role="alert">{warning}</p>}<form className="form-grid" onSubmit={save} inert={!!slot&&(saving||uncertain)}>
     {dayFit&&<>
       <label className="full">Data<input type="text" readOnly value={date.split("-").reverse().join("/")}/></label>
-      <label>Início<input type="time" required value={startTime} onChange={e=>{
-        const t=e.target.value;setStartTime(t);
-        if(t)setEndTime(hhmm(Math.min(1439,Number(t.slice(0,2))*60+Number(t.slice(3))+60)));
-      }}/></label>
-      <label>Fim<input type="time" required value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
-      {atTime.length?<div role="status" className="full">Horário ocupado. {existing?<button type="button" className="secondary" onClick={()=>dayFit.edit(existing)}>Editar alunos da aula das {startTime}</button>:"Confira a agenda ou escolha outro horário."}</div>:
+      <label className="full">Início
+        <select aria-label="Início" required value={startTime} onChange={e=>{setStartTime(e.target.value);setWarning("")}}>
+          {starts87.map(t=><option key={t} value={t}>{t}</option>)}
+        </select>
+        <small className="muted">O Google Agenda reserva 1 hora. Outra aula pode começar meia hora depois.</small>
+      </label>
+      {atTime.length?<div role="status" className="full">
+        {existing.length?<>Já existe aula nesse horário. {existing.map(item=>
+          <button key={item.id} type="button" className="secondary" onClick={()=>dayFit.edit(item)}>
+            Editar alunos da aula das {startTime}{existing.length>1?" · "+item.summary:""}
+          </button>)}</>:"Horário ocupado. Confira a agenda ou escolha outro horário."}</div>:
         <label className="full">Buscar aluno<input type="search" value={lookup} onChange={e=>setLookup(e.target.value)} placeholder="Nome do aluno"/></label>}
     </>}
     <label className="full">Adicionar alunos<select disabled={!!dayFit&&!!atTime.length} value="" onChange={e=>chooseStudent(e.target.value)}><option value="">Selecione um ou mais alunos</option>{students.filter(s=>s.status==="ACTIVE"&&!studentIds.includes(s.id)&&(!dayFit||!lookup.trim()||normalizeName(s.name).includes(normalizeName(lookup)))).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{studentIds.length?<div className="full selected-students">{studentIds.map(id=>{const student=students.find(item=>item.id===id);return student?<button type="button" key={id} onClick={()=>chooseStudent(id)}>{student.name} ×</button>:null;})}</div>:null}<label className="full">Título<input value={summary} onChange={e=>setSummary(e.target.value)} required/></label>{!dayFit&&<><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label></>}<label>Local<input value={location} onChange={e=>setLocation(e.target.value)} placeholder="Academia, DS Tennis..."/></label>{!dayFit&&<><label>Início<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label><label>Fim<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label></>}<label className="full repeat-option"><input type="checkbox" checked={repeatWeekly} onChange={e=>setRepeatWeekly(e.target.checked)}/> Repetir semanalmente</label>{repeatWeekly?<label className="full">Repetir até<input type="date" value={repeatUntil} min={date} onChange={e=>setRepeatUntil(e.target.value)}/></label>:null}<label className="full">Observação<textarea rows={3} value={description} onChange={e=>setDescription(e.target.value)}/></label><button className="primary full" disabled={saving||uncertain||!!dayFit&&!!atTime.length}>{saving?"Salvando...":"Salvar no Google Calendar"}</button></form></section></div>;

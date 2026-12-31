@@ -1,0 +1,113 @@
+/* Use the same cascade layer as the existing desktop button and card rules. */
+@layer dmpDesktop52 {
+  main[data-desk=agenda] .week {
+    background: #f1f6f2;
+    border: 0;
+    border-radius: 0;
+    font-size: clamp(13px, .91vw, 16px);
+    font-variant-numeric: tabular-nums;
+  }
+  .header,.board { display: grid; gap: clamp(5px, .52vw, 10px); }
+  .header { position: relative; z-index: 5; margin-top: 8px; }
+  main[data-desk=agenda] .week .header :global(.day52) {
+    border: none;
+    padding: clamp(5px,.5vw,10px);
+    gap: 3px;
+    min-width: 0;
+    border-radius: 10px 10px 0 0;
+    background: #16483b;
+    color: #fff;
+    text-transform: none;
+  }
+  main[data-desk=agenda] .week .header :global(.day52)[data-today=true] {
+    background: #d9f88a;
+    color: #133d31;
+  }
+  main .week .header button,main .week .add,main .week .allDay {
+    min-width: 0 !important;
+    border: none !important;
+    border-radius: 7px !important;
+    min-height: 30px !important;
+    height: auto !important;
+    color: #224f2f !important;
+    font-size: clamp(11px,.8vw,14px) !important;
+    font-weight: 680 !important;
+    padding: 5px 7px !important;
+    width: auto !important;
+    background: #e5f7b8 !important;
+    line-height: 1.2 !important;
+  }
+  main .week .header [data-today=true] button { color: white !important; background: #16483b !important; }
+  main .week .header button:disabled,main .week .add:disabled { opacity: .55; }
+  main .week button:focus-visible { outline: 2px solid currentColor !important; outline-offset: -2px; }
+  main .week .header button:hover,main .week .add:not(:disabled):hover,main .week .allDay:hover { box-shadow: inset 0 0 0 1px currentColor !important; }
+  .stack {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(4px,.37vw,7px);
+    gap: clamp(6px,.45vw,9px);
+    background: white;
+    border: 1px solid #d9e5dd;
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  .stack[data-today=true] { border-color: #75a18d; }
+  main .week .add {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    border: 1px dashed #d3e6db !important;
+    background: #f7fbf7 !important;
+    color: #466e59 !important;
+  }
+  main .week .allDay { background: #e8f2ff !important; color: #194e89 !important; overflow-wrap: anywhere; }
+  .empty { text-align: center; font-weight: 500; color: #546d63; margin: 15px 0; }
+  main .week .stack :global(.event52) {
+    width: 100%;
+    padding: clamp(6px,.5vw,9px) clamp(6px,.55vw,11px) !important;
+    border-left-width: 0 !important;
+    border-top-style: solid !important;
+    border-top-width: 3px !important;
+    border-radius: 8px !important;
+    font-size: inherit;
+    margin: 0;
+    gap: 3px;
+  }
+  main .week .stack [data-kind=Personal] { background: #e4f1ec !important; border-color: #649889 !important; }
+  main .week .stack [data-state87=running] {
+    background: #0c634e !important;
+    border-color: #bde76b !important;
+    color: white !important;
+  }
+  main .week .stack [data-state87=past] {
+    background: #eef2f0 !important;
+    border-color: #d9e3de !important;
+    color: #53675f !important;
+  }
+  main .week .stack [data-kind=Personal][data-next=true] {
+    background: #fffaec !important;
+    border-color: #e5a63b !important;
+    color: #62450b !important;
+  }
+  main .week .stack [data-ball=PURPLE] { background: #f1e7fc !important; border-color: #9e63b7 !important; color: #652775 !important; }
+  main .week .stack [data-ball=WHITE] { background: #f6f6f6 !important; border-color: #9ea7ab !important; color: #43565e !important; }
+  .entry { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .entry[data-separate=true] { position: relative; }
+  .entry+.entry { padding-top: 5px; border-top: 1px solid currentColor; }
+  .when {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2px 4px;
+    flex-wrap: wrap;
+    font-weight: 750;
+  }
+  [data-kind=Personal] .when time { font-size: 1.12em; }
+  [data-state87=running] .when small::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin: 0 4px 2px 0; }
+  main .week .entry :global(.person52) { max-width: 100% !important; text-align: left !important; }
+  @media screen and (max-width: 1200px) {
+    main .week .header button { padding: 4px !important; letter-spacing: -.15px; }
+    main .week .stack :global(.event52) { padding: 6px 5px 7px !important; }
+  }
+}

@@ -133,7 +133,11 @@ async function test(){
    A.equal(rejected.ok,false,failure);
    if(failure==='refuse')A.match(rejected.message,/HTTP 400.*badRequest.*recurrence/);
    A.equal((await finish(digest)).ok,false);
-   A.equal((await review()).ok,false);
+   const reviewed=await review();
+   if(failure==='refuse'){
+     A.equal(reviewed.ok,true,reviewed.message);A.equal(reviewed.preview.manualName,'Demo 6');
+     A.equal(reviewed.preview.students,24);A.equal(reviewed.preview.visits,51);
+   }else A.equal(reviewed.ok,false);
    A.equal(puts,1);A.equal(writes,0);A.deepEqual(db.get(main),{operationId:oldId});A.deepEqual(db.get(oldKey),state.j);
    A.deepEqual(db.get('students'),people);
  }
@@ -148,7 +152,7 @@ async function test(){
   A.equal(puts,scenario==='external'?0:1);
   const rev=await review();A.equal(rev.ok,true,rev.message);
   const v=rev.preview;
-  A.deepEqual([v.students,v.visits,v.exceptions.length,v.rows.filter(row=>row.after.length).length],[25,53,3,30]);
+  A.deepEqual([v.students,v.visits,v.exceptions.length,v.rows.filter(row=>row.after.length).length],[25,53,3,35]);
   A.ok(!v.rows.some(row=>row.day===1&&row.start==='09:00'));
   const success=await sync(v.digest);A.equal(success.ok,true,success.message);
   A.equal((await pending86(client)),null);
@@ -157,6 +161,6 @@ async function test(){
   const after=await gridPlan86(all,db.get('students'),api,undefined,now);
   A.equal(after.steps.length+after.updates.length,0);
  }
- console.log('PASS P86.2 • encerramento externo, resposta perdida e gravação normal. 25 cadastros, 53 treinos, 30 blocos, 3 exceções e nenhuma repetição');
+ console.log('PASS P87 • encerramento externo, resposta perdida e gravação normal. 25 cadastros, 53 treinos, 35 inícios, 3 exceções e nenhuma repetição');
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.Date=Clock});

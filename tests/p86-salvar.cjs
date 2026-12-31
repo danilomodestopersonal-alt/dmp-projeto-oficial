@@ -39,7 +39,8 @@ function harness(opts={}) {
     if(sql.includes('pg_advisory_xact_lock') || sql.startsWith('LOCK'))return result();
     if(sql.startsWith('SELECT payload FROM'))return db.has(key)?result({payload:structuredClone(db.get(key))}):result();
     if(sql.startsWith('INSERT')||sql.startsWith('UPDATE')){
-      A.ok(['students','dmp_schedule86_pending','dmp_schedule86:'+operationId].includes(key),key);
+      A.ok(['students','dmp_schedule86_pending','dmp_schedule86:'+operationId,'dmp_schedule87_links'].includes(key),key);
+      if(key==='dmp_schedule87_links') A.ok(backup,'Links must be saved inside the roster transaction');
       if(opts.failFinal && key==='students'){opts.failFinal=false;throw Error('simulated database error');}
       writes++;db.set(key,JSON.parse(payload));return result({updated_at:new Date()});
     }
@@ -99,6 +100,7 @@ function harness(opts={}) {
   };
   return {post,preview,events,journal,get:()=>route.GET({}),pending:async()=>(await(await route.GET({})).json()).pending,
     get students(){return db.get('students');},
+    get links(){return db.get('dmp_schedule87_links');},
     get counters(){return {creates,patches,queries,writes,unlocks};},
     put:body=>general.PUT({headers:new Headers({'x-dmp-roster-revision':sha('sha256').update(canonicalRoster(db.get('students'))).digest('hex')}),json:async()=>body})};
 }
@@ -168,6 +170,7 @@ function harness(opts={}) {
     const request=await real.preview(scope), response=await real.post(request);
     A.equal(response.status,200,JSON.stringify(await response.json()));
     A.equal(real.counters.creates,1);A.equal(real.students[0].schedule86.from,from);
+    A.deepEqual(real.links,[{id:[...real.events.keys()][0],day:1,start:scope.kind==='student'?'07:00':'06:30',ids:['demo']}]);
     const again=await real.preview(scope), writes=real.counters.writes;
     const same=await real.post({...again,operationId:operationId+'-2'});
     A.equal(same.status,200,JSON.stringify(await same.json()));

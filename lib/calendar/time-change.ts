@@ -1,5 +1,7 @@
 import {createHash} from "node:crypto";
 import {ROSTER_KEY,RULE_PREFIX,calendarRoster} from "./roster";
+import {kidsCalendarRequest,matchCalendarEvents} from "@/lib/widget/home-source";
+import type {CalendarEvent,Student} from "@/types/models";
 export type TimeCommand={id:string;etag:string;start:string;end:string;scope:"single"|"following";operationId:string};
 export class TimeChangeError extends Error{constructor(message:string,public status=409){super(message);}}
 type GoogleEvent=Record<string,any>;
@@ -9,6 +11,7 @@ export const timeDate=(value:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:
 const stamp=(value:string|number)=>new Date(value).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
 const canonical=(value:any):any=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])])):value;
 const same=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+export const sameTimeCommand=(a:TimeCommand,b:TimeCommand)=>same(a,b);
 function fail(message:string):never{throw new TimeChangeError(message);}
 function validEvent(event:GoogleEvent){
   if(!event?.id||!event.etag||event.status==="cancelled"||!event.start?.dateTime||!event.end?.dateTime||event.start.date||event.locked||event.organizer?.self!==true||(event.eventType&&event.eventType!=="default"))fail("Este compromisso não permite alteração de horário pelo DMP.");
@@ -35,12 +38,22 @@ function weeklyRule(parent:GoogleEvent){
 }
 const rrule=(fields:Record<string,string>)=>"RRULE:"+Object.entries(fields).map(([k,v])=>`${k}=${v}`).join(";");
 const untilTime=(value:string)=>Date.parse(value.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,"$1-$2-$3T$4:$5:$6Z"));
-function rebaseProperties(event:GoogleEvent,boundary:string,delta:number){
+function rebaseProperties(event:GoogleEvent,boundary:string,delta:number,split=false){
   const properties=structuredClone(event.extendedProperties||{}),privateFields=properties.private||{};
   calendarRoster(privateFields); // Validate existing DMP metadata before touching the series.
+  if(split)privateFields.dmpPrevious87=event.id;
+  const move=(at:number)=>{
+    if(!Number.isSafeInteger(at))fail("Confira as exceções da série antes de mudar o horário.");
+    return at>=Date.parse(boundary)?at+delta:at;
+  };
   for(const [key,value] of Object.entries(privateFields))if(key===ROSTER_KEY||key.startsWith(RULE_PREFIX)){
     const rule=JSON.parse(String(value));
     if(Date.parse(rule.from)>=Date.parse(boundary))rule.from=new Date(Date.parse(rule.from)+delta).toISOString();
+    // An older roster may already contain omissions for the new series.
+    if(rule.op.startsWith("p86-")&&rule.scope==="following"){
+      if(rule.skip86!==undefined)rule.skip86=rule.skip86.map(move);
+      if(rule.absent86!==undefined)rule.absent86=rule.absent86.map(([at,id]:[number,string])=>[move(at),id]);
+    }
     privateFields[key]=JSON.stringify(rule);
   }
   return {...properties,private:privateFields};
@@ -69,7 +82,7 @@ export function buildTimePlan(command:TimeCommand,event:GoogleEvent,parent:Googl
   if(futureExceptions.some(e=>e.status!=="cancelled"&&e.start?.dateTime&&timeDate(e.start.dateTime)!==timeDate(e.originalStartTime.dateTime)))fail("Há uma aula transferida para outro dia. Revise essa exceção no Google antes de mudar a série.");
   if(futureExceptions.length>100)fail("Há muitas exceções nesta série. Revise pelo Google.");
   for(const e of futureExceptions)if(!e.etag||e.status!=="cancelled"&&(!e.start?.dateTime||!e.end?.dateTime||e.organizer?.self!==true))fail("Não foi possível preservar todas as exceções da série.");
-  const newSeries={...writableEvent(parent),id:newId,start:{dateTime:command.start,timeZone:zone},end:{dateTime:command.end,timeZone:zone},recurrence:[rrule(future)],extendedProperties:rebaseProperties(parent,boundary,delta)};
+  const newSeries={...writableEvent(parent),id:newId,start:{dateTime:command.start,timeZone:zone},end:{dateTime:command.end,timeZone:zone},recurrence:[rrule(future)],extendedProperties:rebaseProperties(parent,boundary,delta,elapsed>0)};
   return {...plan,parent,boundary,delta,newId,newSeries,trimmed:elapsed===0?undefined:[rrule(past)],exceptions:futureExceptions};
 }
 export function exceptionTimePatch(plan:TimePlan,exception:GoogleEvent):GoogleEvent{
@@ -89,11 +102,64 @@ export function plannedSlots(plan:TimePlan){
   }
   return slots;
 }
-export function assertNoTimeConflicts(plan:TimePlan,events:GoogleEvent[]){
+function* overlaps(plan:TimePlan,events:GoogleEvent[]){
   for(const slot of plannedSlots(plan))for(const other of events){
     if(other.status==="cancelled"||other.transparency==="transparent"||other.id===plan.event.id||plan.command.scope==="following"&&(other.recurringEventId===plan.parent?.id||other.id===plan.parent?.id||other.recurringEventId===plan.newId||other.id===plan.newId))continue;
     const start=other.start?.dateTime||other.start?.date&&other.start.date+"T00:00:00-03:00",end=other.end?.dateTime||other.end?.date&&other.end.date+"T00:00:00-03:00";
-    if(start&&end&&Date.parse(slot.start)<Date.parse(end)&&Date.parse(slot.end)>Date.parse(start))fail(`Conflito em ${timeDate(slot.start).split("-").reverse().join("/")}: ${other.summary||"outro compromisso"}. Escolha outro horário.`);
+    if(start&&end&&Date.parse(slot.start)<Date.parse(end)&&Date.parse(slot.end)>Date.parse(start))yield {slot,other};
+  }
+}
+function conflict(start:string,other:GoogleEvent):never{
+  fail(`Conflito em ${timeDate(start).split("-").reverse().join("/")}: ${other.summary||"outro compromisso"}. Escolha outro horário.`);
+}
+export function assertNoTimeConflicts(plan:TimePlan,events:GoogleEvent[]){
+  for(const {slot,other} of overlaps(plan,events))conflict(slot.start,other);
+}
+
+// Only verified Personal lessons may overlap. Never trust names/IDs from the
+// client, and check the actual roster on each affected date, including exceptions.
+export async function assertPersonalTimeConflicts87(plan:TimePlan,events:GoogleEvent[],students:Student[],read:(id:string)=>Promise<GoogleEvent|null>,all:GoogleEvent[]=[]){
+  const parents=new Map(all.filter(e=>e.recurrence?.length).map(e=>[e.id,e]));
+  if(plan.parent)parents.set(plan.parent.id,plan.parent);
+  const ids=async(e:GoogleEvent)=>{
+    const series=e.recurringEventId;
+    if(series&&!parents.has(series)){
+      const parent=await read(series);
+      if(!parent||parent.id!==series)fail("Não foi possível conferir a série no Google Agenda.");
+      parents.set(series,parent);
+    }
+    const parent=parents.get(series);
+    for(const item of parent?[parent,e]:[e]){
+      if(!item.id||!item.start?.dateTime||!item.end?.dateTime||item.organizer?.self!==true||item.status==="cancelled"||
+         item.locked||item.eventType&&item.eventType!=="default"||item.id.startsWith("dmp-kids:")||/\bkids\b/i.test(item.summary||"")||
+         kidsCalendarRequest({id:item.id,summary:item.summary||"",start:item.start.dateTime,end:item.end.dateTime}))return [];
+    }
+    const entry:CalendarEvent={id:e.id,summary:e.summary||"",start:e.start.dateTime,end:e.end.dateTime,recurringEventId:series,
+      originalStartTime:e.originalStartTime?.dateTime,calendarRoster:calendarRoster(e.extendedProperties?.private,parent?.extendedProperties?.private)};
+    return matchCalendarEvents([entry],students)[0].matchedStudentIds||[];
+  };
+  let initial:string[]|undefined;
+  const participants=new Map<string,string[]>();
+  for(const {slot,other} of overlaps(plan,events)){
+    initial??=await ids(plan.event);
+    if(!initial.length)conflict(slot.start,other);
+    if(!participants.has(slot.start)){
+      let current=initial;
+      if(plan.parent){
+        const original=Date.parse(slot.start)-plan.delta!;
+        const occurrence=plan.exceptions.find(e=>Date.parse(e.originalStartTime?.dateTime)===original);
+        const start={dateTime:new Date(original).toISOString()};
+        current=await ids(occurrence||{...plan.parent,id:plan.parent.id+"_"+stamp(original),recurringEventId:plan.parent.id,
+          start,originalStartTime:start,end:{dateTime:new Date(original+3600000).toISOString()}});
+      }
+      participants.set(slot.start,current);
+    }
+    const moving=participants.get(slot.start)!,occupied=await ids(other);
+    if(!moving.length||!occupied.length||moving.some(id=>occupied.includes(id)))conflict(slot.start,other);
+    if(plan.command.scope==="following"&&other.recurringEventId&&Date.parse(slot.start)===Date.parse(other.start.dateTime)&&
+       (!other.originalStartTime?.dateTime||Date.parse(other.originalStartTime.dateTime)===Date.parse(other.start.dateTime))){
+      fail("Já existe uma aula fixa nesse horário. Para juntar o grupo, altere o horário pelo cadastro de cada aluno.");
+    }
   }
 }
 export function timePatchConfirmed(event:GoogleEvent,patch:GoogleEvent){return Object.entries(patch).every(([k,v])=>k==="start"||k==="end"?Date.parse(event[k]?.dateTime)===Date.parse((v as any).dateTime):same(event[k],v));}

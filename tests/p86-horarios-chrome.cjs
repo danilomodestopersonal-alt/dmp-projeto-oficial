@@ -5,8 +5,8 @@ const A=require('node:assert/strict'),run=require('./p63-home.cjs');
 function fixture() {
   const db=window.__data['/api/data'], original=window.fetch;
   for(const s of db.data)Object.assign(s,{
-    trainingSchedule:'Seg, Qua 06:30',weeklyFrequency:'2x por semana',financialActive:false,
-    schedule86:{from:'2027-01-04',slots:[{day:1,start:'06:30',end:'07:30'},{day:3,start:'06:30',end:'07:30'}]}
+    trainingSchedule:'Seg 06:30, Qua 06:45',weeklyFrequency:'2x por semana',financialActive:false,
+    schedule86:{from:'2027-01-04',slots:[{day:1,start:'06:30',end:'07:00'},{day:3,start:'06:45',end:'07:30'}]}
   });
   let pending=null,preview=null,fail=true;
   window.calls86=[];window.put86=[];
@@ -18,6 +18,13 @@ function fixture() {
   };
   let closed862=false,first862=true,conflict862=true;
   window.recover862=()=>{window.restoreOld86();pending.check862=true;};
+  let manualName;
+  window.review863=()=>{
+    window.restoreOld86();
+    pending.check862=false;
+    pending.manualName=manualName='Teste <img src=x> Manual';
+    fail=true;
+  };
   window.fetch=async(url,options={})=>{
     const path=new URL(url.url||url,location.href).pathname;
     if(path==='/api/data'&&options.method==='PUT'){
@@ -26,6 +33,7 @@ function fixture() {
     if(path!=='/api/students/schedule')return original(url,options);
     if(options.method!=='POST')return Response.json({ok:true,pending});
     const body=JSON.parse(options.body),{command,operationId,digest}=body;
+    if(body.action==='pull'){window.pulls87=(window.pulls87||0)+1;return Response.json({ok:true,count:0});}
     window.calls86.push(body);
     if(pending?.check862){
       const rejected=message=>Response.json({ok:false,message},{status:409});
@@ -51,12 +59,18 @@ function fixture() {
     if(pending?.needsReview&&(body.replaceId!==former||body.command.from!==pending.command.from||operationId===former))
       return Response.json({ok:false,message:'Não reenviar fila antiga'},{status:409});
     if(body.action==='preview'){
-      if(command.slots?.some(s=>s.start==='07:00'))return Response.json({ok:false,message:'Conflito com aula das 06:30.'},{status:409});
-      preview={students:command.kind==='all'?19:1,visits:command.slots?.length||38,
-        digest:'a'.repeat(64),changes:1,warnings:['Mantidas as aulas avulsas.','Terça às 07:30 terá 3 alunos.'],
+      if(window.nextConflict87){
+        window.nextConflict87=false;
+        return Response.json({ok:false,message:'Conflito de versão. Confira a agenda.'},{status:409});
+      }
+      const deferred=command.kind==='all' && manualName;
+      const start=command.slots?.find(s=>s.day===2)?.start||'07:30';
+      preview={students:deferred?24:command.kind==='all'?19:1,visits:deferred?51:command.slots?.length||38,
+        ...(deferred && {manualName}),digest:'a'.repeat(64),changes:1,
+        warnings:deferred?['4 etapas anteriores conferidas. A grade tem 33 horários de início.']:['Mantidas as aulas avulsas.'],
         exceptions:['04/01 · aula cancelada'],
-        rows:[{day:2,start:'07:30',end:'08:30',before:['Teste A'],after:['Teste A','Teste B','Teste D'],action:'update'},
-          {day:3,start:'06:30',end:'07:30',before:['Teste C'],after:['Teste C'],action:'keep'}]};
+        rows:[{day:2,start,end:command.slots?.find(s=>s.day===2)?.end||'08:30',before:['Teste A'],after:['Teste A','Teste B','Teste D','Teste E'],action:'update'},
+          {day:3,start:'06:45',end:'07:30',before:['Teste C'],after:['Teste C'],action:'keep'}]};
       return Response.json({ok:true,preview});
     }
     if(body.action!=='execute'||body.confirmed!==true||!operationId||!preview||digest!==preview.digest||
@@ -118,10 +132,16 @@ async function check({start,resize,visible,click,wait,inspect,runJS,shot,delay,m
     await click('.dashboard-nav-item[aria-label="Alunos"]');await visible(batch);
     await fits();await hit(batch);await visible(startReview);
     A.equal(await runJS('document.querySelector("[data-editor86] input[type=date]").value'),'2027-01-04');
+    const intro=await runJS('document.querySelector("[data-editor86]").innerText');
+    A.match(intro,/quantos alunos treinam juntos/);
+    A.match(intro,/pode começar enquanto outra/);
+    A.match(intro,/série no Google Agenda.*única aula.*horário fixo/);
+    A.doesNotMatch(intro,/três ou mais|3 alunos|sobrepostos/i);
     await hit(startReview);await visible(execute);await fits();
     A.deepEqual(await runJS('window.calls86'),[{action:'preview',command:{kind:'all',from:'2027-01-04'}}]);
     const text=await runJS('document.querySelector("[data-preview86]").innerText');
-    for(const word of ['Teste A','Teste B','aula cancelada','19 alunos','07:30','3 alunos'])A.ok(text.includes(word),word);
+    for(const word of ['Teste A, Teste B, Teste D, Teste E','aula cancelada','19 alunos','07:30'])A.ok(text.includes(word),word);
+    A.doesNotMatch(text,/3 alunos|três ou mais/i);
     await shot('p86-lote-'+width);
     await hit(execute);await visible('[data-editor86] [role=alert]');await click(dismiss);
     await hit(batch);await visible(execute);
@@ -176,33 +196,87 @@ async function check({start,resize,visible,click,wait,inspect,runJS,shot,delay,m
     A.ok(flow862.every(x=>x.replaceId==='earlier-operation-86'));
     A.ok(flow862.at(-1).operationId!==flow862.at(-1).replaceId && flow862.at(-1).digest==='a'.repeat(64));
     console.log('PASS P86.2 '+width+'px • conferência isolada, falha, toque duplo, série encerrada e nova prévia.');
+    const start863=await runJS('window.review863();window.calls86.length');
+    const manual=async root=>{
+      await visible(root+' [data-manual863]');
+      const copy=await inspect(sel=>document.querySelector(sel+' [data-manual863]').innerText,root);
+      for(const word of ['Teste <img src=x> Manual','Ajuste manual','cadastro e as aulas','DMP'])A.ok(copy.includes(word),word);
+      A.equal(await runJS('document.querySelector("[data-manual863] img,[data-series862]")'),null);
+      await fits();
+    };
+    await hit(batch);await visible(startReview);await manual('[data-replan86]');
+    A.equal(await runJS('document.querySelector("[data-action86]").innerText'),'Revisar nova grade');
+    A.match(await runJS('document.querySelector("[data-replan86]").innerText'),/4 etapas.*04\/01\/2027/);
+    A.equal(await runJS('window.calls86.length'),start863);
+    await shot('p863-manual-'+width);
+    await hit(startReview);await visible(execute);await manual('[data-preview86]');
+    const revised=await runJS('document.querySelector("[data-preview86]").innerText');
+    A.match(revised,/24 alunos · 51 treinos por semana/);
+    A.match(revised,/4 etapas anteriores conferidas. A grade tem 33 horários de início/);
+    A.doesNotMatch(revised,/3 alunos|três ou mais|Encerrar só a série/i);
+    A.equal(await runJS('document.querySelector("[data-action86]").innerText'),'Confirmar e sincronizar');
+    if(width===390){await resize(320,710);await fits();await shot('p863-previa-320');await resize(width,900);}
+    await hit(execute+':enabled');await visible(alert);await click(dismiss);
+    await hit(batch);await visible(execute);await manual('[data-preview86]');
+    A.equal(await runJS('document.querySelector("[data-action86]").innerText'),'Retomar sincronização');
+    await hit(execute+':enabled');await visible(success);await manual('[data-success86]');
+    await click(success);
+    const flow863=await inspect(i=>window.calls86.slice(i),start863);
+    A.deepEqual(flow863.map(x=>x.action),['preview','execute','execute']);
+    A.ok(flow863.every(x=>x.command.kind==='all' && x.command.from==='2027-01-04'));
+    A.ok(flow863.slice(0,2).every(x=>x.replaceId==='earlier-operation-86'));
+    A.equal(flow863[1].operationId,flow863[2].operationId);
+    await hit(batch);await visible(startReview);await hit(startReview);await manual('[data-preview86]');
+    await click(dismiss);
+    console.log('PASS P86.3 '+width+'px • ajuste manual, prévia com quatro participantes, retomada e nova consulta sem encerrar série.');
     const baseline=await runJS('window.calls86.length');
     await click('.student-card-open');await visible(edit);await visible('[data-slot86]');await fits();
-    await hit(edit);await visible(row);await hit('[data-add86]');
+    const startSelect='[data-block86]';
+    const daySelect=row+' select:first-child';
+    A.equal(await runJS('document.querySelector("[data-slot86] small")'),null);
+    await hit(edit);await visible(row);
+    A.match(await runJS('document.querySelector("[data-notice87]").innerText'),/série no Google Agenda.*única aula.*horário fixo/);
+    A.deepEqual(await runJS('Array.from(document.querySelectorAll("[data-block86]"),e=>e.value)'),['06:30','06:45']);
+    await hit('[data-add86]');
     A.equal(await runJS('document.querySelector("[data-frequency86]").textContent'),'3x por semana');
-    A.deepEqual(await runJS('Array.from(document.querySelector("[data-block86]").options,o=>o.value)'),
-      ['','05:30','06:30','07:30','08:30','09:30','10:30','11:30','special']);
-    await enter('[data-block86]','08:30',2);
+    const allTimes=Array.from({length:46},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+(i%2?':30':':00'));
+    A.deepEqual(await runJS('Array.from(document.querySelector("[data-block86]").options,o=>o.value)'),['',...allTimes]);
+    A.deepEqual(await runJS('Array.from(document.querySelectorAll("[data-block86]")[2].options,o=>o.text).slice(1)'),allTimes);
+    A.equal(await runJS('document.querySelector("[data-editor86] input[type=time]")'),null);
+    A.equal(await runJS('document.querySelectorAll("[data-block86]")[2].value'),'');
+    A.deepEqual(await runJS('Array.from(document.querySelectorAll("[data-row86] select:first-child")[2].options).filter(o=>o.disabled).map(o=>o.value)'),['1','3']);
+    await hit(startReview);await visible(alert);
+    A.equal(await runJS('window.calls86.length'),baseline);
+    await enter(startSelect,'08:30',2);
     await hit(startReview);await visible(execute);
-    A.deepEqual(await runJS('window.calls86.at(-1).command.slots[1]'),{day:2,start:'08:30',end:'09:30'});
+    A.deepEqual(await runJS('window.calls86.at(-1).command.slots'),[
+      {day:1,start:'06:30',end:'07:00'},{day:2,start:'08:30',end:'09:30'},{day:3,start:'06:45',end:'07:30'}]);
+    A.doesNotMatch(await runJS('document.querySelector("[data-preview86]").innerText'),/09:30|até |Término/i);
     await click('[data-editor86] footer button');await visible(startReview);
-    await enter('[data-block86]','special',2);await visible(row+' input[type=time]');
-    await enter(row+' input[type=time]','07:00');
-    A.equal(await runJS('document.querySelectorAll("[data-row86] input")[1].value'),'08:00');
-    await enter(row+' input[type=time]','06:45',1);await click(startReview);
+    await enter(daySelect,'4',1);
+    A.equal(await runJS('document.querySelectorAll("[data-block86]")[1].value'),'');
+    await click(startReview);
     A.equal(await runJS('window.calls86.length'),baseline+1);
-    await visible('[data-editor86] [role=alert]');
-    await enter(row+' input[type=time]','07:45',1);await hit(startReview);await visible('[data-editor86] [role=alert]');
-    A.match(await runJS('document.querySelector("[data-editor86] [role=alert]").innerText'),/Conflito/);
-    await enter(row+' input[type=time]','14:00');
-    await enter(row+' input[type=time]','14:45',1);
+    await visible(alert);
+    await enter(daySelect,'3',1);
+    await enter(startSelect,'06:45',1);
+    await runJS('window.nextConflict87=true');
+    await enter(startSelect,'08:00',2);await hit(startReview);await visible(alert);
+    A.match(await runJS('document.querySelector("[data-editor86] [role=alert]").innerText'),/Conflito de versão/);
+    A.deepEqual(await runJS('window.calls86.at(-1).command.slots[1]'),{day:2,start:'08:00',end:'09:00'});
+    await enter(startSelect,'07:00',2);
     await fits();await shot('p86-editor-'+width);
     if(width===390){await resize(320,710);await fits();await shot('p86-editor-320');await resize(width,900);}
     await hit(startReview);await visible(execute);
-    A.deepEqual(await runJS('window.calls86.at(-1).command.slots[1]'),{day:2,start:'14:00',end:'14:45'});
+    A.deepEqual(await runJS('window.calls86.at(-1).command.slots'),[
+      {day:1,start:'06:30',end:'07:00'},{day:2,start:'07:00',end:'08:00'},{day:3,start:'06:45',end:'07:30'}]);
+    const individual=await runJS('document.querySelector("[data-preview86]").innerText');
+    A.match(individual,/Ter 07:00/);
+    A.doesNotMatch(individual,/08:00|Término/i);
     await hit(execute);await visible(success);await click(success);await visible('[data-slot86="2"]');
     await fits();await shot('p86-perfil-'+width);
-    A.match(await inspect(sel=>document.querySelector(sel).innerText,'[data-slot86="2"]'),/14:45/);
+    A.match(await inspect(sel=>document.querySelector(sel).innerText,'[data-slot86="2"]'),/07:00/);
+    A.doesNotMatch(await inspect(sel=>document.querySelector(sel).innerText,'[data-slot86="2"]'),/08:00|até/i);
     await click('[data-notebook-head] summary[aria-label="Mais ações do aluno"]');
     await click('[data-notebook-head] details[open] button');await visible('[data-edit86=registration]');
     await enter('.modal form textarea[rows="4"]','Anotação em edição');
@@ -213,10 +287,11 @@ async function check({start,resize,visible,click,wait,inspect,runJS,shot,delay,m
     await click('.modal form button.primary.full');await wait('window.put86.length===1');
     const saved=await runJS('window.put86[0].find(s=>s.id===window.calls86.at(-1).command.studentId)');
     A.equal(saved.notes,'Anotação em edição');A.equal(saved.profession,'Servidor atualizado 2');A.equal(saved.schedule86.slots.length,2);
-    A.equal(saved.trainingSchedule,'Seg 06:30, Ter 14:00');A.equal(saved.weeklyFrequency,'2x por semana');
+    A.equal(saved.trainingSchedule,'Seg 06:30, Ter 07:00');A.equal(saved.weeklyFrequency,'2x por semana');
+    A.deepEqual(saved.schedule86.slots,[{day:1,start:'06:30',end:'07:00'},{day:2,start:'07:00',end:'08:00'}]);
     A.equal(await runJS('window.calls86.length'),total);
     A.deepEqual(await runJS('window.errors'),[]);
-    console.log('PASS P86 '+width+'px • blocos, conflito, troca da fila, prévia, retomada, perfil, edição de horários e preservação do cadastro.');
+    console.log('PASS P87 '+width+'px • inícios a cada meia hora, duração automática, horários antigos, conflito de versão, retomada e preservação do cadastro.');
   }
 }
 run(check,fixture).catch(e=>{console.error(e.stack||e);process.exitCode=1;});

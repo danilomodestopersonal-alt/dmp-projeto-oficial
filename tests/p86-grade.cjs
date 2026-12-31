@@ -106,14 +106,18 @@ async function test(){
  const preview=await preview86(client,all,api,oldId);
  A.deepEqual([dbWrites,patches,inserts],[0,3,1]);
  const rows=preview.rows.filter(r=>r.after.length);
- A.deepEqual([rows.length,preview.students,preview.visits,preview.exceptions.length],[30,25,53,3]);
- A.ok(rows.every(r=>r.after.length<=3&&r.end===add(r.start,60)));
- A.ok(rows.every((r,i)=>rows.slice(i+1).every(t=>t.day!==r.day||t.start>=r.end)));
- A.ok(preview.warnings.some(x=>x.includes('3 alunos')));
+ A.deepEqual([rows.length,preview.students,preview.visits,preview.exceptions.length],[35,25,53,3]);
+ A.ok(rows.every(r=>r.end===add(r.start,half.includes(key(r.day,r.start))?30:60)));
+ A.equal(new Set(rows.map(r=>key(r.day,r.start))).size,35);
+ for(const [i,profile] of profiles.entries()){
+   const starts=rows.filter(r=>r.after.includes('Demo '+i)).map(r=>key(r.day,r.start)).sort();
+   A.deepEqual(starts,profile.split(' ').sort());
+ }
+ A.ok(!preview.warnings.some(x=>x.includes('3 alunos')));
  A.deepEqual(rows.find(r=>r.day===1&&r.start==='09:30').after,['Demo 6']);
- A.equal(rows.find(r=>r.day===2&&r.start==='07:30').after.length,3);
- A.equal(rows.find(r=>r.day===5&&r.start==='08:30').after.length,3);
- A.equal(rows.find(r=>r.day===4&&r.start==='10:30').after.length,2);
+ A.equal(rows.find(r=>r.day===2&&r.start==='07:30').after.length,1);
+ A.equal(rows.find(r=>r.day===5&&r.start==='08:30').after.length,2);
+ A.equal(rows.find(r=>r.day===4&&r.start==='10:30').after.length,1);
  const req={operationId:id,command:all,digest:preview.digest,replaceId:oldId};
  await A.rejects(start({...req,digest:'0'.repeat(64)}));
  A.equal(dbWrites,0);
@@ -141,13 +145,16 @@ async function test(){
  }
  A.deepEqual(snapshots.sort(),saved.flatMap(st=>(st.schedule86?.slots||[]).map(t=>st.id+'@'+key(t.day,t.start))).sort());
  const special=start=>({kind:'student',studentId:'s25',from,slots:[{day:1,start,end:add(start,60)}]});
- await A.rejects(gridPlan86(special('08:00'),saved,api,undefined,now),/coincide/);
+ const overlap=await gridPlan86(special('08:00'),saved,api,undefined,now);
+ A.equal(overlap.steps.length,1);
+ A.deepEqual(overlap.view.rows.map(r=>[r.day,r.start,r.after.length]),[[1,'08:00',2]]);
  const free=await gridPlan86(special('14:45'),saved,api,undefined,now);
  A.equal(free.steps.length,1);
  const full=await gridPlan86(special('07:30'),saved,api,undefined,now);
- A.ok(full.view.warnings.some(w=>w.includes('4 participantes')));
- console.log('PASS P86.1 • nova prévia obrigatória, 25 alunos, 53 atendimentos, 30 blocos, histórico e 3 cancelamentos preservados');
- console.log('PASS P86.1 • reserva atômica, retomada após interrupção, sem duplicar, sem sobreposição, alerta de lotação e horário especial');
+ A.equal(full.view.rows.find(r=>r.day===1&&r.start==='07:30').after.length,4);
+ A.ok(!full.view.warnings.some(w=>/3 alunos|4 participantes/.test(w)));
+ console.log('PASS P87 • nova prévia obrigatória, 25 alunos, 53 atendimentos, 35 inícios, histórico e 3 cancelamentos preservados');
+ console.log('PASS P87 • reserva atômica, retomada após interrupção, sem duplicar, aulas simultâneas, quatro participantes e horário especial');
 }
 if(require.main===module)test().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{global.Date=clock;});
 // Reuse the same anonymous 25-student fixture in the separate recovery test.

@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {isAuthorized} from "@/lib/auth";
 import {pool} from "@/lib/db";
 import {getGoogleAccessToken,googleConfigured,setGoogleCookies} from "@/lib/google-calendar";
-import {buildTimePlan,assertNoTimeConflicts,TimeChangeError,validateTimeCommand,timeDate,type TimeCommand} from "@/lib/calendar/time-change";
+import {buildTimePlan,assertPersonalTimeConflicts87,sameTimeCommand,TimeChangeError,validateTimeCommand,timeDate,type TimeCommand} from "@/lib/calendar/time-change";
 import {calendarTimeApi,executeTimePlan,cancelTimePlan,type TimeJournal} from "@/lib/calendar/time-change-google";
 import {kidsCalendarRequest} from "@/lib/widget/home-source";
 
@@ -24,7 +24,7 @@ export async function POST(request:NextRequest){
     journal=existing.rows[0]?.payload as TimeJournal|undefined;
     const save=async(value:TimeJournal)=>{await client.query("INSERT INTO dmp_data(id,payload,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload,updated_at=NOW()",[key,JSON.stringify(value)]);};
     if(journal){
-      if(JSON.stringify(journal.plan.command)!==JSON.stringify(command))throw new TimeChangeError("Esta operação já possui outro horário. Retome sem mudar os campos.");
+      if(!sameTimeCommand(journal.plan.command,command))throw new TimeChangeError("Esta operação já possui outro horário. Retome sem mudar os campos.");
     }else{
       if(cancel)throw new TimeChangeError("Não há alteração pendente para cancelar.");
       const pending=await client.query("SELECT payload FROM dmp_data WHERE id LIKE 'calendar_time_change:%' AND coalesce(payload->>'done','false') <> 'true' LIMIT 1");
@@ -46,7 +46,7 @@ export async function POST(request:NextRequest){
       const hasHistory=students.some((s:any)=>(s.sessions||[]).some((session:any)=>session.calendarEvent?.id===event.id||command.scope==="following"&&session.date>=timeDate(plan.boundary!)&&session.calendarEvent?.id?.startsWith(prefix)));
       if(hasHistory)throw new TimeChangeError("Há chamada ou treino registrado nesta ocorrência. O histórico foi preservado; escolha uma aula futura sem registro.");
       const occupied=await api.list({singleEvents:"true",showDeleted:"false",timeMin:command.start.slice(0,10)+"T00:00:00-03:00",timeMax:command.scope==="following"?plan.checkedThrough:command.end});
-      assertNoTimeConflicts(plan,occupied);
+      await assertPersonalTimeConflicts87(plan,occupied,students,api.read,all);
       journal={plan};await save(journal);
     }
     if(cancel)await cancelTimePlan(journal,api,save);else await executeTimePlan(journal,api,save);

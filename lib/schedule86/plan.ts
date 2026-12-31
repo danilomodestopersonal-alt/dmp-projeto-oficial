@@ -1,13 +1,18 @@
+import type {Manual863} from './manual863';
 import type {Student} from '@/types/models';
 import {saoPauloDate,validDate,currentPause} from '@/lib/students/lifecycle';
 import {maintenanceHash,MaintenanceError,type MaintenanceApi} from '@/lib/calendar/personal-maintenance';
-import {calendarRoster,rosterIds,RULE_PREFIX,type RosterEdit} from '@/lib/calendar/roster';
+import {calendarRoster,rosterApplies87,rosterIds,RULE_PREFIX,type RosterEdit} from '@/lib/calendar/roster';
 import {kidsCalendarRequest,matchCalendarEvents,normalizeName} from '@/lib/widget/home-source';
-import {readSlots86,describe86,days86,validSlots86,type Slot86,type Command86,type Preview86} from './shared';
+import {readSlots86,describe86,days86,hourLater87,validSlots86,type Slot86,type Command86,type Preview86} from './shared';
 type Event86=Record<string,any>;
 export type Step86={kind:'patch'|'insert';id:string;before?:Event86;body:Event86;exceptions?:{id:string;etag:string;status?:string;original?:number}[]};
 export type Plan86={
   command:Command86;revision:string;
+  // Server-only identity of each resulting series, including untouched groups
+  // in scope. Never merge Google changes on a title or a person's name.
+  links87?:{id:string;day:number;start:string;ids:string[]}[];
+  manual863?:Manual863;
   series862?:import('./check862').Check862;
   gridVersion?:1; replaced?:{id:string;digest:string;progress:string};
   updates:{id:string;weeklyFrequency:string;trainingSchedule:string;schedule86:{from:string;slots:Slot86[]}}[];
@@ -23,9 +28,12 @@ export function command86(input:any,today=saoPauloDate()):Command86{
   if(!input||!validDate(input.from)||input.from<today)throw new MaintenanceError('Escolha uma data de início de hoje em diante.',400);
   const from=input.from;
   if(input.kind==='all')return {kind:'all',from};
-  if(input.kind!=='student'||typeof input.studentId!=='string'||!input.studentId.trim()||input.studentId.length>256||!validSlots86(input.slots))
-    throw new MaintenanceError('Confira o aluno, os dias sem repetição e os horários de início e término.',400);
-  return {kind:'student',studentId:input.studentId,from,slots:input.slots.map(({day,start,end}:Slot86)=>({day,start,end})).sort((a:Slot86,b:Slot86)=>a.day-b.day)};
+  if(input.kind!=='student'||typeof input.studentId!=='string'||!input.studentId.trim()||input.studentId.length>256||
+     !Array.isArray(input.slots)||input.slots.length>7)
+    throw new MaintenanceError('Confira o aluno e os horários de início.',400);
+  const slots=input.slots.map((s:Slot86)=>({day:s?.day,start:s?.start,end:s?.end===undefined?hourLater87(s?.start):s.end}));
+  if(!validSlots86(slots))throw new MaintenanceError('Confira os dias sem repetição e os horários de início.',400);
+  return {kind:'student',studentId:input.studentId,from,slots:slots.sort((a,b)=>a.day-b.day)};
 }
 
 const zone='America/Sao_Paulo', dayMs=86400000, wk=7*dayMs;
@@ -111,12 +119,13 @@ function privateRule(parent:Event86,slot:Target86,before:string[],rules:RosterEd
   return {private:properties};
 }
 
-export async function buildPlan86(input:Command86,students:Student[],api:MaintenanceApi,now=new Date().toISOString(),config?:{initial?:Map<string,Slot86[]>}):Promise<Plan86>{
+export async function buildPlan86(input:Command86,students:Student[],api:MaintenanceApi,now=new Date().toISOString(),config?:{initial?:Map<string,Slot86[]>;manual?:Manual863}):Promise<Plan86>{
   const command=command86(input,saoPauloDate(new Date(now))),{from}=command, clock=Date.parse(now);
   const index=new Map(students.map(s=>[s.id,s])), all=command.kind==='all';
   if(index.size!==students.length)fail('Há cadastros com o mesmo identificador. Confira os alunos.');
   if(students.some(s=>s.lifecycle?.pending))fail('Conclua a mudança de situação pendente antes de sincronizar.');
-  const candidates=students.filter(s=>s.status==='ACTIVE'&&!currentPause(s)&&(all||s.id===command.studentId))
+  const manual=config?.manual;
+  const candidates=students.filter(s=>s.id!==manual?.studentId&&s.status==='ACTIVE'&&!currentPause(s)&&(all||s.id===command.studentId))
     .sort((a,b)=>a.id.localeCompare(b.id));
   if(!candidates.length)fail('Escolha um aluno ativo para sincronizar.');
   const warnings=new Set<string>(), exceptions=new Set<string>();
@@ -128,7 +137,7 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
   };
   const names=(ids:string[])=>ids.map(id=>index.get(id)!.name).sort((a,b)=>a.localeCompare(b,'pt-BR'));
   for(const s of candidates){
-    const slots=all?(config?.initial?.get(s.id)||readSlots86(s)):command.slots.map(slot=>({...slot}));
+    const slots=(all?(config?.initial?.get(s.id)||readSlots86(s)):command.slots)?.map(slot=>({...slot}));
     if(!slots)fail('Confira os horários de '+s.name+' no cadastro. O texto atual não define uma semana completa.');
     if(s.schedule86?.from&&s.schedule86.from>from)fail(s.name+' já tem uma grade a partir de '+dateName(s.schedule86.from)+'. Confira o início.');
     if(!slots.length&&all&&!s.schedule86){warnings.add(s.name+' permanece sem horário fixo.');continue;}
@@ -136,7 +145,9 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     for(const slot of slots){
       const key=keyOf(slot.day,slot.start);
       const target=desired.get(key)||{...slot,ids:[],boundary:nextStart(from,slot.day,slot.start,clock)};
-      if(target.end!==slot.end)fail('Há dois términos para '+label(slot)+'. Confira a duração da aula compartilhada.');
+      // Existing registrations may disagree about the end of a shared class.
+      // One start yields one group. Prefer the Google duration when available.
+      if(target.end!==slot.end)target.end=hourLater87(slot.start)||target.end;
       target.ids.push(s.id);desired.set(key,target);
     }
   }
@@ -166,6 +177,12 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     if(!isLive(e)||e.recurringEventId||!e.recurrence?.length)continue;
     const wh=weekly(e,from,clock);if(!wh)continue;
     const {day,start,end,boundary,excluded}=wh,key=keyOf(day,start);
+    // A manual series can overlap a fixed block temporarily. Do not even
+    // project the two protected masters as roster/recurrence edit candidates.
+    if(manual?.seriesIds.includes(e.id)){
+      if(desired.has(key))fail(label(wh)+' pertence a uma aula em ajuste manual. Confira esse horário no DMP.');
+      continue;
+    }
     const event={id:e.id,summary:e.summary||'',start:at(dateAt(boundary),start),end:at(dateAt(boundary),end),recurrence:e.recurrence};
     const roster=calendarRoster(e.extendedProperties?.private);
     const rules=roster.rules,links=history.get(seriesKey(e.id));
@@ -179,21 +196,23 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     const regular={rules:rules.map(r=>({...r,skip86:undefined,absent86:undefined}))};
     const projected=matchCalendarEvents([{...event,calendarRoster:regular}],students)[0];
     const ids=projected.matchedStudentIds||[];
+    if(manual&&ids.length===1&&ids[0]===manual.studentId&&!desired.has(key))continue;
     const affected=desired.has(key)||ids.some(id=>scope.has(id))||
       all&&!!links&&[...links].some(id=>scope.has(id))&&!ids.length;
-    if(!affected){
-      if(config&&ids.length)for(const slot of desired.values()){
-        if(slot.day===day&&slot.start<end&&start<slot.end)
-          fail(label(slot)+' coincide com a aula das '+start+' às '+end+'. Selecione o mesmo início para agrupar ou escolha um horário livre.');
-      }
-      continue;
-    }
+    if(!affected)continue;
     if(wh.bad)fail(label(wh)+' tem uma recorrência especial ou com prazo. Revise essa série antes de sincronizar.');
     if(groups.has(key))fail('Existem duas aulas em '+label(wh)+'. Revise as séries para evitar duplicação.');
-    if(rules.some(r=>Date.parse(r.from)>boundary))fail('Já há uma alteração futura em '+label(wh)+'. Confira a data de início.');
+    if(rules.some(r=>!rosterApplies87(r,boundary)))fail('Já há uma alteração futura em '+label(wh)+'. Confira a data de início.');
     if(rosterIds({...event,calendarRoster:regular},[]).some(id=>!index.has(id)))fail('Há participantes sem cadastro reconhecido em '+label(wh)+'.');
     if(!ids.length&&!all&&!managed(e))fail('Confira os participantes da aula em '+label(wh)+' antes de alterar um único aluno.');
     const children86=children.get(e.id)||[];
+    // A previous transfer may have carried a cancellation to this otherwise
+    // active group. Adding a peer must not enroll that student on that date.
+    const activeRule=[...rules].reverse().find(r=>r.op.startsWith('p86-'));
+    for(const [when,id] of activeRule?.absent86||[]){
+      const d=dateAt(when);
+      if(ids.includes(id)&&d>=dateAt(boundary)&&weekday(d)===day)omit(d,[id]);
+    }
     if(from===dateAt(clock)&&day===weekday(from)&&Date.parse(at(from,start))<=clock){
       // Do not assign someone a second class today if the old time has passed.
       omit(from,ids);
@@ -238,7 +257,7 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     }
   }
 
-  const rows:Preview86['rows']=[], steps:Step86[]=[],updates:Plan86['updates']=[];
+  const rows:Preview86['rows']=[], steps:Step86[]=[],updates:Plan86['updates']=[],links87:NonNullable<Plan86['links87']>=[];
   const keys=[...new Set([...groups.keys(),...desired.keys()])].sort();
   for(const key of keys){
     const g=groups.get(key),target=desired.get(key),before=g?.ids||[];
@@ -250,21 +269,20 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     if(g&&!ids.length){
       protect(g.parent,label(g));steps.push(closeStep(g));show('close');continue;
     }
+    const link=(id:string)=>links87.push({id,day:slot.day,start:slot.start,ids:[...ids]});
     let changeDuration=false;
     if(g&&target&&slot.end!==g.end){
-      if(all&&config?.initial&&slot.start<'12:00'&&!kept.length){
-        // Start a fresh one-hour series; preserve the original duration for the past.
-        changeDuration=true;
-      }else if(all||!before.includes(command.studentId)){
+      // Never split an existing Google series just to apply the one-hour
+      // default. Its historical duration is independent of today's card.
+      if(all||!before.includes(command.studentId)||slot.end===hourLater87(slot.start)){
         slot.end=g.end;
-        warnings.add(label(slot)+' já existe e termina às '+g.end+'. Mantive o término da aula.');
-        for(const id of target.ids)scope.get(id)!.find(x=>x.day===slot.day)!.end=g.end;
       }else if(ids.length>1){
         fail(label(g)+' é uma aula compartilhada. Mantenha o término às '+g.end+' para preservar os outros alunos.');
       }else changeDuration=true;
     }
+    if(target)for(const id of target.ids)scope.get(id)!.find(x=>x.day===slot.day)!.end=slot.end;
     if(g&&!changeDuration&&same(before,ids)&&(!all||managed(g.parent))){
-      show('keep');continue;
+      link(g.parent.id);show('keep');continue;
     }
     const skip=new Set<number>(), exclude=new Set<number>();
     if(g){
@@ -290,8 +308,15 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
     }
     if(g&&!changeDuration){
       const extendedProperties=privateRule(g.parent,slot,before,g.rules,[...skip].sort((a,b)=>a-b),absent86);
-      steps.push({kind:'patch',id:g.parent.id,before:beforeFields(g.parent),body:{extendedProperties}});
-      show('update');
+      // Only retitle a wholly future DMP-created series whose Google summary
+      // is still exactly the one we generated. Never rename past occurrences,
+      // custom titles, or series with one-off edits.
+      const title=managed(g.parent)&&Date.parse(g.parent.start.dateTime)===slot.boundary&&
+        !g.exceptions.length&&!g.excluded.length&&g.parent.summary===names(before).join(' · ')&&!same(before,ids)
+        ?{summary:names(ids).join(' · ')}:{};
+      steps.push({kind:'patch',id:g.parent.id,before:beforeFields(g.parent),body:{extendedProperties,...title},
+        ...(g.exceptions.length?{exceptions:sortedExceptions(g.exceptions)}:{})});
+      link(g.parent.id);show('update');
     }else{
       for(const n of occupied)if(n>=slot.boundary&&(n-slot.boundary)%wk===0)exclude.add(n);
       const id='dmp86'+maintenanceHash([slot.boundary,slot.end,ids,events.filter(e=>e.id.startsWith('dmp86')&&!e.recurringEventId).map(e=>e.id)]).slice(0,32);
@@ -300,7 +325,7 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
       if(exclude.size)recurrence.push('EXDATE:'+Array.from(exclude).sort((a,b)=>a-b).map(utcStamp).join(','));
       const body={id,summary:names(ids).join(' · '),start:when(slot.start),end:when(slot.end),recurrence,
         extendedProperties:privateRule({id},slot,[],[],[],absent86)};
-      steps.push({kind:'insert',id,body});show(g?'update':'create');
+      steps.push({kind:'insert',id,body});link(id);show(g?'update':'create');
     }
   }
   for(const [id,slots] of scope){
@@ -309,9 +334,13 @@ export async function buildPlan86(input:Command86,students:Student[],api:Mainten
       fields.weeklyFrequency===s.weeklyFrequency&&fields.trainingSchedule===s.trainingSchedule)continue;
     updates.push({id,...fields,schedule86:{from,slots}});
   }
-  if(steps.some(step=>step.kind==='patch'&&!step.body.recurrence))
+  if(steps.some(step=>step.kind==='patch'&&!step.body.recurrence&&!step.body.summary))
     warnings.add('O DMP mostrará os novos participantes a partir da data escolhida. Nas séries reaproveitadas, o título original no Google é mantido para preservar o histórico.');
-  return {command,revision:revision86(students),updates,steps,view:{rows:rows.sort(order),warnings:[...warnings].sort(),
+  if(manual&&(steps.some(s=>manual.seriesIds.includes(s.id))||updates.some(u=>u.id===manual.studentId)))
+    fail('Uma aula em ajuste manual entrou na prévia. A sincronização foi interrompida.');
+  const manualName=manual&&all?index.get(manual.studentId)?.name:undefined;
+  return {command,revision:revision86(students),updates,steps,links87,...(manual?{manual863:manual}:{}),
+    view:{...(manualName?{manualName}:{}),rows:rows.sort(order),warnings:[...warnings].sort(),
     exceptions:[...exceptions].sort((a,b)=>a.slice(0,10).split('/').reverse().join('').localeCompare(b.slice(0,10).split('/').reverse().join(''))||a.localeCompare(b)),
     students:[...scope.values()].filter(v=>v.length).length,visits:[...scope.values()].reduce((sum,v)=>sum+v.length,0),
     changes:rows.filter(r=>r.action!=='keep').length}};

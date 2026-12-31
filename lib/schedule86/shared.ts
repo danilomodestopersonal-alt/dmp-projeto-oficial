@@ -3,12 +3,19 @@ import type {Student} from '@/types/models';
 export type Slot86 = { day:number; start:string; end:string };
 export type Command86 = {kind:'all';from:string} | {kind:'student';studentId:string;from:string;slots:Slot86[]};
 export type Preview86 = {
-  digest:string;
+  digest:string; manualName?:string;
   rows:{day:number;start:string;end:string;before:string[];after:string[];action:'create'|'update'|'close'|'keep'}[];
   warnings:string[]; exceptions:string[]; students:number; visits:number; changes:number;
 };
 export const days86=['','Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+export const starts87=Array.from({length:46},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+(i%2?':30':':00'));
 export const clock86=(v:unknown):v is string=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+// Personal appointments are grouped by day and start only. Keep the end
+// for Calendar's event payload, never as a reservation of the next start.
+export function hourLater87(start:string):string {
+  if(!clock86(start)||start>='23:00')return '';
+  return String(Number(start.slice(0,2))+1).padStart(2,'0')+start.slice(2);
+}
 export function validSlots86(value:unknown):value is Slot86[]{
   if(!Array.isArray(value)||value.length>7)return false;
   const used=new Set<number>();
@@ -54,8 +61,8 @@ export function readSlots86(student:Pick<Student,'weeklyFrequency'|'trainingSche
     }else{
       const hour=Number(hit[2]),minutes=hit[3]||hit[4]||'00';
       if(!pending.length||hour>=23)return null;
-      const format=(h:number)=>String(h).padStart(2,'0')+':'+minutes;
-      for(const day of pending.splice(0))slots.push({day,start:format(hour),end:format(hour+1)});
+      const start=String(hour).padStart(2,'0')+':'+minutes;
+      for(const day of pending.splice(0))slots.push({day,start,end:hourLater87(start)});
     }
   }
   if(source.slice(i).trim()||!slots.length||pending.length||!validSlots86(slots)||(num&&Number(num[1])!==slots.length))return null;

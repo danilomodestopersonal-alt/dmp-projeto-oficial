@@ -75,8 +75,21 @@ export function MobileWeek({days,events,today,pick,open,info,dayOf,timeOf,connec
   const {grid,bar,updateBar}=useWeekScroll(days[0],today);
   const [now,setNow]=useState(()=>Date.now());
   useLayoutEffect(()=>{
-    const timer=setInterval(()=>setNow(Date.now()),30000);
-    return ()=>clearInterval(timer);
+    let timer:ReturnType<typeof setTimeout>;
+    function refresh(){
+      clearTimeout(timer);
+      const current=Date.now();
+      setNow(current);
+      timer=setTimeout(refresh,60_000-current%60_000);
+    }
+    refresh();
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{
+      clearTimeout(timer);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+    };
   },[]);
   const columns=new Map(days.map(day=>[day,[] as CalendarEvent[]]));
   for(const event of events)columns.get(dayOf(event))?.push(event);
@@ -102,11 +115,16 @@ export function MobileWeek({days,events,today,pick,open,info,dayOf,timeOf,connec
             const names=people.map(p=>p.name+(absent(p)?" (ausente)":"")).join(", ");
             const title=names||event.summary||"Compromisso";
             const stamp=time(event)||"Dia inteiro";
+            const personal=kind==="personal"&&!event.allDay;
+            const begin=Date.parse(event.start);
+            const ended=!event.allDay&&(personal?begin+3_600_000:Date.parse(event.end))<=now;
+            const state=personal?(ended?"past":begin<=now?"running":"future"):undefined;
+            const label=state==="past"?"Encerrada":state==="running"?"Em aula":"";
             return <button className="m53-event" type="button" key={event.id} data-kind={kind} data-ball={ball}
-              data-ended={(!event.allDay&&Date.parse(event.end)<=now)||undefined}
-              aria-label={[day.split("-").reverse().join("/"),stamp,title].join(" · ")}
+              data-ended={ended||undefined} data-state87={state} data-start87={personal?stamp:undefined}
+              aria-label={[day.split("-").reverse().join("/"),stamp,title,label].filter(Boolean).join(" · ")}
               onClick={()=>open(event)}>
-              <time>{stamp}</time>
+              {label?<div className="when87"><time>{stamp}</time><small>{label}</small></div>:<time>{stamp}</time>}
               {people.length?people.map(s=><span key={s.id}><StudentName name={s.name}/>{absent(s)&&<em>Ausente</em>}</span>):
                 <span>{ball&&!/kids/i.test(title)&&<b>Kids</b>}{title}{fixed&&<em>Fixo</em>}</span>}
             </button>;

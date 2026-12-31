@@ -5,6 +5,7 @@ import {MaintenanceError, maintenanceHash} from '@/lib/calendar/personal-mainten
 import {checkSeries862,google862,needsCheck862,protected862,type Check862} from './check862';
 import {BeforeWrite862} from './google862';
 import {InvalidCalendarChange86} from './recovery';
+import {manualFromRefusal863,savedManual863} from './manual863';
 import {binding86,gridPlan86,needsReview86} from './grid';
 import {publicPlan86, revision86, command86, type Plan86} from './plan';
 import {execute86, Refused86, type Journal86} from './execute';
@@ -12,6 +13,9 @@ import type {MaintenanceApi} from '@/lib/calendar/personal-maintenance';
 
 type Reader = Pick<PoolClient,'query'>;
 type Approval = {operationId:string;digest:string;command:unknown;replaceId?:string};
+import {incoming87,mergeLinks87} from './fromGoogle87';
+const linksKey='dmp_schedule87_links';
+const manualKey = 'dmp_schedule863_manual';
 const activeKey = 'dmp_schedule86_pending';
 const key = (id:string) => 'dmp_schedule86:' + id;
 const conflict = () => new MaintenanceError('O cadastro ou a agenda mudou. Gere uma nova prévia.');
@@ -58,7 +62,11 @@ export async function pending86(db:Reader) {
   if(!j || j.operationId !== id || maintenanceHash(j.plan) !== j.digest)
     throw new MaintenanceError('A operação pendente precisa de revisão. Os horários continuam protegidos.',503);
   if(j.done) return null;
-  return {needsReview:needsReview86(j),check862:needsCheck862(j),operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
+  const special=needsCheck862(j);
+  const manual=special?manualFromRefusal863(j,await read(db,checkKey(j)),await roster(db)):undefined;
+  const manualName=manual?j.plan.view.rows.find(r=>r.day===1&&r.start==='09:00')!.before[0]:j.plan.view.manualName;
+  return {needsReview:needsReview86(j),check862:special&&!manual,...(manualName?{manualName}:{}),
+    operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
 }
 
 async function replaceable(db:Reader,id?:string,lock=false):Promise<Journal86|undefined>{
@@ -69,12 +77,33 @@ async function replaceable(db:Reader,id?:string,lock=false):Promise<Journal86|un
   return prior;
 }
 
+// A caller cannot select a student to skip or clear the hold via bulk input.
+// Only a separate, confirmed change to that student's own schedule releases it.
+async function makePlan(db:Reader,command:ReturnType<typeof command86>,students:Student[],api:MaintenanceApi,prior?:Journal86){
+  const hold=prior?manualFromRefusal863(prior,await read(db,checkKey(prior)),students):savedManual863(await read(db,manualKey));
+  const manual=command.kind==='student'&&command.studentId===hold?.studentId?undefined:hold;
+  const links:NonNullable<Plan86['links87']>=await read(db,linksKey)||[];
+  if(!links.length||prior)return gridPlan86(command,students,api,prior,new Date().toISOString(),false,manual);
+  const events=await api.list({singleEvents:'false',showDeleted:'true'});
+  const incoming=incoming87(links,events,students,manual?.studentId);
+  const relevant=(link:typeof links[number])=>command.kind==='all'||link.ids.includes(command.studentId)||
+    command.slots.some(slot=>slot.day===link.day&&slot.start===link.start);
+  if(incoming.accepted.some(m=>relevant(m.old)||relevant(m.next)))
+    throw new MaintenanceError('O horário mudou no Google. Atualize a agenda do DMP e reabra o cadastro antes de salvar.');
+  const plan=await gridPlan86(command,students,{...api,list:async(params,path)=>
+    !path&&params.singleEvents==='false'&&params.showDeleted==='true'?events:api.list(params,path)},prior,new Date().toISOString(),false,manual);
+  if(incoming.issues.some(relevant)){
+    plan.view.warnings.unshift(incoming.warning+' Ao confirmar, os horários da prévia serão usados na agenda.');
+  }
+  return plan;
+}
+
 export async function preview86(db:Reader, input:unknown, api:MaintenanceApi,replaceId?:string) {
   const command = command86(input);
   const prior=await replaceable(db,replaceId);
   const students = await roster(db);
   verify(students);
-  const plan=await gridPlan86(command,students,api,prior);
+  const plan=await makePlan(db,command,students,api,prior);
   if(plan.series862&&prior)await verifyReceipt(db,prior,plan.series862);
   return publicPlan86(plan);
 }
@@ -102,8 +131,15 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
   const students = await roster(db);
   verify(students,previous?.plan);
   const api = await getApi();
-  const plan = previous?.plan || await gridPlan86(command,students,api,prior);
+  const plan = previous?.plan || await makePlan(db,command,students,api,prior);
   if(maintenanceHash(plan) !== digest) throw conflict();
+  if(plan.manual863&&plan.replaced){
+    const source:Journal86|undefined=prior||await read(db,key(plan.replaced.id));
+    if(!source||maintenanceHash(binding86(source))!==maintenanceHash(plan.replaced)||
+       maintenanceHash(manualFromRefusal863(source,await read(db,checkKey(source)),students))!==maintenanceHash(plan.manual863)||
+       plan.steps.some(s=>plan.manual863!.seriesIds.includes(s.id))||
+       plan.updates.some(u=>u.id===plan.manual863!.studentId))throw conflict();
+  }
   if(plan.series862){
     const archived:Journal86|undefined=prior||await read(db,key(plan.replaced!.id));
     if(!archived||maintenanceHash(binding86(archived))!==maintenanceHash(plan.replaced)||
@@ -153,6 +189,11 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
     const fresh = await roster(db,true);
     verify(fresh,plan);
     if(await active(db) !== (reserved ? operationId : approval.replaceId)) throw busy();
+    if(plan.links87){
+      const stored=await read(db,linksKey,true)||[];
+      const next=mergeLinks87(stored,plan);
+      if(maintenanceHash(next)!==maintenanceHash(stored))await store(db,linksKey,next);
+    }
     if(!reserved && !updates.size) return fresh;
     // An update with no Google steps still gets a backup in this transaction.
     if(!reserved) await store(db,journalKey,journal);
@@ -167,6 +208,9 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
       result = await roster(db);
       if(maintenanceHash(result) !== maintenanceHash(data)) throw conflict();
     }
+    if(plan.manual863&&plan.replaced)await store(db,manualKey,plan.manual863);
+    if(command.kind==='student'&&savedManual863(await read(db,manualKey,true))?.studentId===command.studentId)
+      await store(db,manualKey,{});
     await store(db,journalKey,{...journal,done:true});
     if(reserved) await store(db,activeKey,{});
     return result;
@@ -195,6 +239,8 @@ export async function inspectOrFinish862(db:PoolClient,id:string,api:Maintenance
   if(!prior||!needsCheck862(prior))throw conflict();
   const students=await roster(db);
   verify(students,prior.plan);
+  if(manualFromRefusal863(prior,await read(db,checkKey(prior)),students))
+    throw new MaintenanceError('Essa aula ficou para ajuste manual. Atualize o DMP e use Revisar nova grade.');
   const preview=await gridPlan86(prior.plan.command,students,api,prior,new Date().toISOString(),true);
   const check=preview.series862;
   if(!check)throw conflict();
@@ -245,4 +291,41 @@ export async function inspectOrFinish862(db:PoolClient,id:string,api:Maintenance
     await store(db,pointer,{...intent,outcome:'verified',closed:after.digest,verifiedAt:new Date().toISOString()});
   });
   return visibleCheck(after);
+}
+
+// The caller shares the calendar advisory lock with all schedule writers.
+// Pull never writes Google, closes a series, changes attendance or consumes
+// a pending batch. Read the roster again under lock after the network call.
+export async function pull87(db:PoolClient,getApi:()=>Promise<MaintenanceApi>){
+  if(await active(db))return {pending:true};
+  const links:NonNullable<Plan86['links87']>=await read(db,linksKey)||[];
+  if(!links.length)return {count:0};
+  const students=await roster(db);
+  verify(students);
+  const hold=savedManual863(await read(db,manualKey));
+  const api=await getApi();
+  const events=await api.list({singleEvents:'false',showDeleted:'false',
+    fields:'nextPageToken,items(id,etag,recurringEventId,originalStartTime,status,organizer(self),attendees(self),locked,eventType,recurrence,start,end,extendedProperties(private))'});
+  const result=incoming87(links,events,students,hold?.studentId);
+  const response={count:result.updates.length,warning:result.warning};
+  const timetable=students.filter(s=>s.schedule86).map(s=>[s.id,s.trainingSchedule||'']);
+  if(!result.accepted.length)return {...response,timetable};
+  const changes=new Map(result.updates.map(u=>[u.id,u]));
+  return transaction(db,async()=>{
+    const fresh=await roster(db,true);
+    verify(fresh);
+    if(await active(db)||revision86(fresh)!==revision86(students)||
+      maintenanceHash(await read(db,linksKey,true))!==maintenanceHash(links))throw conflict();
+    const next=fresh.map(s=>changes.has(s.id)?{...s,...changes.get(s.id)!}:s);
+    if(!validRoster(next))throw conflict();
+    const backup={at:new Date().toISOString(),links,before:fresh.filter(s=>changes.has(s.id))
+      .map(({id,trainingSchedule,weeklyFrequency,schedule86})=>({id,trainingSchedule,weeklyFrequency,schedule86}))};
+    await store(db,'dmp_schedule87_pull:'+maintenanceHash(backup),backup);
+    await store(db,linksKey,result.links);
+    if(!changes.size)return response;
+    await db.query('UPDATE dmp_data SET payload=$2,updated_at=clock_timestamp() WHERE id=$1',['students',JSON.stringify(next)]);
+    const saved=await roster(db);
+    if(maintenanceHash(saved)!==maintenanceHash(next))throw conflict();
+    return {...response,data:saved};
+  });
 }

@@ -7,15 +7,24 @@ export function calendarRoster(instance:Record<string,string>={},parent:Record<s
 // A fixed schedule starts on a specific date. An explicit one-day roster or a
 // moved occurrence remains the source of truth for that day, even after a resync.
 function fixed86(rule:RosterEdit){return rule.op.startsWith("p86-")&&rule.scope==="following";}
+// One recurring Personal session per student, per local date. A Calendar
+// series moved earlier on its first day keeps its confirmed DMP roster.
+// Always key detached instances by their original occurrence, never the day
+// they were moved to. Legacy roster changes remain exact-time operations.
+const localDay87=(t:number)=>Math.floor((t-10800000)/86400000);
+export function rosterApplies87(rule:RosterEdit,time:number){
+  const start=Date.parse(rule.from);
+  return start<=time||fixed86(rule)&&localDay87(start)===localDay87(time);
+}
 export function rosterIds(event:CalendarEvent,legacy:string[]):string[]{
   const r=event.calendarRoster;if(!r)return legacy;
   let ids=r.single?[...r.single.ids]:[...legacy];
   const date=Date.parse(event.originalStartTime||event.start);
   for(const rule of r.rules){
-    if(!(Date.parse(rule.from)<=date&&rule.at>(r.single?.at||0)))continue;
+    if(!(rosterApplies87(rule,date)&&rule.at>(r.single?.at||0)))continue;
     if(fixed86(rule)){
-      if(r.single||rule.skip86?.includes(date))continue;
-      const absent=new Set((rule.absent86||[]).filter(([at])=>at===date).map(([,id])=>id));
+      if(r.single||rule.skip86?.some(at=>localDay87(at)===localDay87(date)))continue;
+      const absent=new Set((rule.absent86||[]).filter(([at])=>localDay87(at)===localDay87(date)).map(([,id])=>id));
       ids=rule.ids.filter(id=>!absent.has(id));
     }else{
       ids=ids.filter(id=>!rule.remove.includes(id));
@@ -26,7 +35,7 @@ export function rosterIds(event:CalendarEvent,legacy:string[]):string[]{
 }
 export function projectRoster(event:CalendarEvent,legacy:string[],students:Student[]):CalendarEvent{
   const ids=rosterIds(event,legacy).filter(id=>students.some(s=>s.id===id));
-  const scheduled=event.calendarRoster?.rules.some(rule=>fixed86(rule)&&Date.parse(rule.from)<=Date.parse(event.originalStartTime||event.start));
+  const scheduled=event.calendarRoster?.rules.some(rule=>fixed86(rule)&&rosterApplies87(rule,Date.parse(event.originalStartTime||event.start)));
   const people=scheduled?ids.map(id=>students.find(s=>s.id===id)!.name).join(' · '):'';
   const summary=scheduled?people||'Aula sem alunos':(event.calendarRoster?.single||JSON.stringify(ids)!==JSON.stringify(legacy))?rosterSummary(event.summary,legacy,ids,students):event.summary;
   return {...event,summary,matchedStudentId:ids[0]||null,matchedStudentIds:ids};

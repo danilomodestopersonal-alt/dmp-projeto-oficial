@@ -16,7 +16,6 @@
 .cards>div {background:#ffffff0f;border:1px solid #ffffff3d;border-radius:11px;padding:8px 1px;display:grid;text-align:center;gap:2px}
 .cards span {color:#e1ff85;letter-spacing:.06em;font-size:11px;text-transform:uppercase;font-weight:750}
 .cards b {color:white;letter-spacing:-.025em;font-size:clamp(17px,1.5vw,21px);font-variant-numeric:tabular-nums}
-.cards small {color:#e7f9f2;font-size:12px}
 .week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px;margin:7px 0 0}
 .week span {padding:6px 0;color:#deebe5;border-radius:6px;font-size:11px;background:#ffffff12}
 .week span[data-active=true] {color:#144432;background:#e4f9ce;font-weight:730}
@@ -57,15 +56,14 @@
 #dialog .heading,#dialog .date {display:flex;gap:8px;justify-content:space-between;align-items:center;margin:0 0 13px}
 #dialog .heading b {font-size:17px}
 #dialog .heading strong,#dialog .item strong {color:#075b42;background:#e3f6e9;border-radius:20px;font-size:13px;line-height:1.35;padding:6px 10px}
-#dialog .row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 38px;align-items:center;gap:9px;margin-top:8px}
-#dialog .custom {display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;background:#f1f7f4;border-radius:12px;padding:10px}
-#dialog .custom label {display:grid;gap:4px;color:#486a5c;font-size:13px;font-weight:600;min-width:0}
+#dialog .row {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 44px;align-items:center;gap:9px;margin-top:8px}
+#dialog .row select[data-block86] {font-variant-numeric:tabular-nums;background-color:#f1f8f4}
 #dialog .resume {display:flex;gap:10px;padding:13px;margin-bottom:14px;border-radius:12px;background:#eef8f1;color:#064737}
 #dialog .resume svg {flex:none;margin-top:2px;width:20px;height:20px}
 #dialog .resume p {margin-top:2px}
 #dialog .row span {font-size:13px;color:#3f6056;font-weight:650;align-self:end}
 #dialog .row button,#dialog button.add {border:0;color:#046047;padding:4px}
-#dialog .row button {color:#a53822}
+#dialog .row button {color:#a53822;width:44px}
 #dialog .row button:enabled:hover {background:#fff5f2}
 #dialog button.add {margin:7px 0}
 #dialog .date {border-top:1px solid var(--line);padding-top:14px;margin-top:13px;font-weight:650;font-size:14px}
@@ -85,12 +83,10 @@
 #dialog [role=alert] {color:#913018;background:#fff2ed;max-height:18svh;overflow:auto;margin:0 0 10px}
 @media(max-width:500px) {
   #dialog {width:calc(100% - 14px);max-height:94svh}
-  #dialog .row {grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) 34px;gap:5px}
-  #dialog .row :is(input,select) {padding:4px;font-size:14px}
+  #dialog .row {gap:5px}
+  #dialog .row select {padding:4px;font-size:16px}
   #dialog .row span {font-size:12px}
   #dialog .row button {padding:2px}
-  #dialog input[type=time]::-webkit-calendar-picker-indicator {display:none}
-  #dialog input[type=time]::-webkit-datetime-edit {padding:0}
   #dialog input {appearance:none}
   #dialog input[type=checkbox] {appearance:auto}
   #dialog header,#dialog footer {padding-block:12px}
@@ -100,7 +96,7 @@
 }
 @media(max-width:369px) {
   #dialog {--px:10px}
-  #dialog .row :is(input,select) {font-size:12px;padding-inline:2px}
+  #dialog .row select {font-size:14px;padding-inline:2px}
   #dialog button {font-size:14px;padding-inline:8px}
   #dialog .heading b {font-size:15px}
   #dialog .row span {font-size:11px}

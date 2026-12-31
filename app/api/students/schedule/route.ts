@@ -6,7 +6,7 @@ import {pool} from '@/lib/db';
 import {GoogleRefreshError,getGoogleAccessToken,setGoogleCookies} from '@/lib/google-calendar';
 import {MaintenanceError} from '@/lib/calendar/personal-maintenance';
 import {TimeChangeError} from '@/lib/calendar/time-change';
-import {inspectOrFinish862,pending86,preview86,synchronize86} from '@/lib/schedule86/service';
+import {inspectOrFinish862,pending86,pull87,preview86,synchronize86} from '@/lib/schedule86/service';
 import {googleApi862} from '@/lib/schedule86/google862';
 
 export const runtime = 'nodejs';
@@ -31,7 +31,7 @@ export async function POST(request:NextRequest) {
   if(!await isAuthorized(request)) return unauthorized();
   if(!sameOrigin(request)) return fail('Origem não autorizada.',403);
   const input = await request.json().catch(()=>null);
-  if(!input || !['preview','execute','inspect','finish'].includes(input.action)) return fail('Pedido inválido.',400);
+  if(!input || !['preview','execute','inspect','finish','pull'].includes(input.action)) return fail('Pedido inválido.',400);
   if(input.replaceId!==undefined&&(typeof input.replaceId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(input.replaceId)))
     return fail('Identificação da prévia inválida.',400);
   if(input.action === 'execute' && (input.confirmed !== true ||
@@ -60,6 +60,7 @@ export async function POST(request:NextRequest) {
     client = await pool.connect();
     locked = (await client.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked',[lock])).rows[0]?.locked === true;
     if(!locked) return fail('Outra alteração da agenda está em andamento. Aguarde.',409);
+    if(input.action==='pull')return finish(json({ok:true,...await pull87(client,getApi)}));
     if(special){
       const check=await inspectOrFinish862(client,input.replaceId,await getApi(),input.action==='finish'?input.digest:undefined);
       return finish(json({ok:true,check}));
