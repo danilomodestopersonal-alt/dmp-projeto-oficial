@@ -6,6 +6,8 @@ import type {Student} from "@/types/models";
 import {saoPauloDate} from "@/lib/students/lifecycle";
 import {days86, describe86, hourLater87, readSlots86, starts87 as starts, validSlots86, type Command86, type Preview86, type Slot86} from "@/lib/schedule86/shared";
 import {schedule76, weekdays76} from "./schedule76";
+import {useMonthly90,FeePreview90} from "./Monthly90";
+import type {Fee90,FeeView90} from "@/lib/financeiro/rates90";
 import css from "./Schedule86.module.css";
 
 type Props = {
@@ -14,9 +16,9 @@ type Props = {
   students: Student[];
   place: "directory" | "profile" | "registration";
   canSave: () => boolean;
-  onSaved: (next: Student[]) => void;
+  onSaved: (next: Student[], feeOnly?:boolean) => void;
 };
-type Review = {command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string;
+type Review = {fee?:Fee90;feeView?:FeeView90;onlyFee?:boolean;hasFee90?:boolean;command: Command86; preview: Preview86; operationId: string; completed?: number; replaceId?: string;
   cadastros88?:true; partial88?:boolean; issues88?:string[]; repair881?:true; cancelled881?:string[]};
 type Pending = Review & {needsReview?: boolean; check862?: boolean; manualName?: string};
 type ThursdayReview = Pending & {repair881:true; cancelled881:string[]};
@@ -75,12 +77,12 @@ export default function Schedule86(props:Props) {
   const raw = [details || list,time,frequency].filter(Boolean).join(" · ") || "Horário não informado";
   const edit = student.status==="ACTIVE" && <button type="button" className={css.edit} data-edit86={place}
     aria-label="Editar horários" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
-    <Symbol86 icon="edit"/>{place==="registration" ? "Editar horários" : "Editar"}
+    <Symbol86 icon="edit"/>{place==="registration" ? (student.monthlyRates90?"Editar horários e valor":"Editar horários") : "Editar"}
   </button>;
   if (place==="registration") return <fieldset className={"full "+css.registration}>
     <legend>Horários fixos</legend>
     <div><span>{raw}</span>{edit}</div>
-    <small>{edit ? "Ao confirmar, só os horários serão gravados no cadastro e na agenda. Use Salvar aluno para os outros campos." : "Defina os horários ao reativar o aluno."}</small>
+    <small>{edit ? "Você pode mudar horários e mensalidade juntos. Use Salvar aluno para os outros campos." : "Defina os horários ao reativar o aluno."}</small>
     {popup}
   </fieldset>;
   const current = student.schedule86 && slots && JSON.stringify(slots)===JSON.stringify(student.schedule86.slots);
@@ -122,13 +124,16 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   const [needsDirectory,setNeedsDirectory] = useState(false);
   const [attempt,setAttempt] = useState(0);
   const [clearUnreadable,setClearUnreadable] = useState(false);
+  const monthly=useMonthly90(student,from,()=>setError(""));
+  const scheduleChanged=!!student&&(clearUnreadable||from!==earliest||
+    JSON.stringify(slots.map(s=>[s.day,s.start,s.end]).sort())!==JSON.stringify((old||[]).map(s=>[s.day,s.start,s.end]).sort()));
   const resuming = review?.completed!==undefined;
   const target = review?.command.kind==="student" ? review.command.studentId : undefined;
   const name = target ? students.find(s=>s.id===target)?.name : student?.name;
   const separate = previous?.check862===true && !previous.manualName;
   const action:Action = review?.repair881 ? "fix881" : review?.cadastros88 ? "apply88" : review ? "execute" : !separate || check?.state==="closed" ? "preview" : check ? "finish" : "inspect";
   const protect = action==="fix881" || action==="apply88" || action==="finish" || (action==="execute" && (separate || !!review?.preview.manualName));
-  const actionLabel = action==="fix881" ? "Corrigir quinta-feira" : action==="apply88" ? review?.partial88 ? "Concluir horários pendentes" : "Aplicar grade dos cadastros" :
+  const actionLabel = review?.onlyFee?"Confirmar mensalidade":review?.fee&&!resuming?"Confirmar horários e valor":action==="fix881" ? "Corrigir quinta-feira" : action==="apply88" ? review?.partial88 ? "Concluir horários pendentes" : "Aplicar grade dos cadastros" :
     action==="inspect" ? "Conferir aula das 9h" : action==="finish" ? "Encerrar só a série das 9h" :
     resuming ? "Retomar sincronização" : review ? "Confirmar e sincronizar" : previous ? "Revisar nova grade" : "Revisar alterações";
 
@@ -198,7 +203,10 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
   async function run() {
     if (flight.current || (protect && !armed)) return;
     if (!canSave()) return setError("Aguarde a confirmação das alterações no cadastro e tente novamente.");
-    if (!review && !previous) {
+    let fee:Fee90|undefined;
+    if(!review&&!previous)try{fee=monthly.change();}catch(e){return setError(message(e));}
+    const onlyFee=!!fee&&!scheduleChanged;
+    if (!review && !previous && !onlyFee) {
       if (!from || from<earliest || !dialog.current?.querySelector<HTMLInputElement>("input[type=date]")?.reportValidity())
         return setError("Informe uma data a partir de "+dayBR(earliest)+".");
       if (!validSlots86(slots)) return setError("Escolha o horário de início de cada dia.");
@@ -233,16 +241,21 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
           ? {kind:"student",studentId:student.id,from,slots:slots.map(({day,start,end})=>({day,start,end})).sort((a,b)=>a.day-b.day)}
           : {kind:"all",from};
         const replaceId=previous?.operationId;
-        const data = await request({action:"preview",command,replaceId});
+        const data = fee ? await monthly.send({action:"preview",fee,command:onlyFee?undefined:command}) :
+          await request({action:"preview",command,replaceId});
+        if(fee&&(!data.feeView||data.feeView.from!==fee.from||data.feeView.amount!==fee.amount))
+          throw Error("Não foi possível conferir o valor da mensalidade.");
         if (!data.preview?.digest) throw Error("Prévia indisponível. Tente novamente.");
         if (previous?.manualName && data.preview.manualName!==previous.manualName)
           throw Error("A prévia mudou. Feche e reabra a sincronização para conferir quem ficou de fora.");
-        setReview({command,preview:data.preview,operationId:crypto.randomUUID(),replaceId});
+        setReview({command,preview:data.preview,operationId:crypto.randomUUID(),replaceId,fee,feeView:data.feeView,onlyFee});
       } else {
         const {command,preview,operationId,replaceId} = review;
-        const data = await request({action:"execute",command,digest:preview.digest,confirmed:true,operationId,replaceId});
+        const data = review.fee ? await monthly.send({action:"execute",fee:review.fee,command:review.onlyFee?undefined:command,
+          digest:preview.digest,confirmed:true,operationId}) :
+          await request({action:"execute",command,digest:preview.digest,confirmed:true,operationId,replaceId});
         if (!data.done || !Array.isArray(data.data)) throw Error("Sincronização ainda não confirmada.");
-        onSaved(data.data);
+        onSaved(data.data,review.onlyFee);
         setDone(true);
       }
       dialog.current?.scrollTo(0,0);
@@ -277,7 +290,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         dialog.current?.scrollTo(0,0);
         return;
       }
-      if (review) {
+      if (review&&!review.onlyFee) {
         // Resposta perdida ou execução parcial. Reusar a operação, sem recriar séries.
         try {
           const {pending} = await request();
@@ -302,12 +315,13 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
     onCancel={event=>{event.preventDefault();if(!busy)close();}}>
     <header>
       <div><small>{student || target ? name || "Cadastro do aluno" : "Alunos ativos"}</small>
-        <h2 id="title86">{done?"Horários sincronizados":review?.repair881?"Aulas de quinta-feira":review?.cadastros88 ? review.partial88?"Horários pendentes":"Grade dos cadastros" :review?"Conferir alterações":previous?"Nova grade de horários":student?"Horários fixos":"Sincronizar horários"}</h2>
+        <h2 id="title86">{done?review?.onlyFee?"Mensalidade atualizada":review?.fee||review?.hasFee90?"Alterações salvas":"Horários sincronizados":review?.repair881?"Aulas de quinta-feira":review?.cadastros88 ? review.partial88?"Horários pendentes":"Grade dos cadastros" :review?"Conferir alterações":previous?"Nova grade de horários":student?student.financialActive?"Horários e mensalidade":"Horários fixos":"Sincronizar horários"}</h2>
       </div>
       <button type="button" data-dismiss86="" disabled={!!busy} aria-label="Fechar" onClick={close}>×</button>
     </header>
     {done ? <div className={css.body} role="status" data-success86="">
-      {review?.repair881 ? <p>Quinta-feira confirmada às 7h e às 10h. O DMP conferiu os cancelamentos de 2026.</p> :
+      {(review?.fee||review?.hasFee90)&&<p>A mensalidade foi atualizada no cadastro e no Financeiro.</p>}
+      {review?.onlyFee?<p>Os horários foram mantidos.</p>:review?.repair881 ? <p>Quinta-feira confirmada às 7h e às 10h. O DMP conferiu os cancelamentos de 2026.</p> :
         <p>Horários confirmados a partir de {dayBR(review!.command.from)}.</p>}
       {!review?.repair881 && review?.preview.manualName && <ManualNotice name={review.preview.manualName} done/>}
       <button type="button" className={css.primary} onClick={close}>Concluir</button>
@@ -322,7 +336,12 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         : <p role="status">Conferindo sincronizações pendentes…</p>}
     </div> : <>
       <div className={css.body}>
-        {thursdayReview(review) ? <ThursdayPanel review={review}/> : review ? <Preview review={review}/> : previous && separate ? <SeriesPanel pending={previous} check={check}/> : previous ? <div data-replan86="">
+        {thursdayReview(review) ? <ThursdayPanel review={review}/> : review ? <>
+          {review.feeView&&monthly.unlocked&&<FeePreview90 view={review.feeView} only={review.onlyFee}/>}
+          {review.feeView&&!monthly.unlocked&&<p className={css.warn}>Volte e desbloqueie o Financeiro para conferir o valor.</p>}
+          {review.hasFee90&&<p className={css.notice}>A mensalidade já aprovada será atualizada ao concluir a sincronização.</p>}
+          {!review.onlyFee&&<Preview review={review}/>}
+        </> : previous && separate ? <SeriesPanel pending={previous} check={check}/> : previous ? <div data-replan86="">
           <div className={css.resume}>
             <Symbol86 icon="clock"/>
             <div><b>{previous.manualName ? "Continuar com os demais alunos" : "Sincronização interrompida"}</b>
@@ -360,6 +379,7 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
           </> : <p>A sincronização usa os horários fixos dos alunos ativos, mesmo com filtros na lista. A prévia mostra as mudanças e as exceções.</p>}
           <label className={css.date}>Válido a partir de<input type="date" required min={earliest} value={from} onChange={e=>{setFrom(e.target.value);setError("");}}/></label>
           <p>{student ? "Ao confirmar, o novo horário entra no cadastro e no Google Agenda." : "Você escolhe quantos alunos treinam juntos. Uma aula pode começar enquanto outra está em andamento."}</p>
+          {monthly.fields}
           <p className={css.notice} data-notice87="">O DMP confere as trocas de horário da série no Google Agenda. Mudar uma única aula mantém o horário fixo do cadastro.</p>
         </fieldset>}
       </div>
@@ -368,8 +388,8 @@ function Editor({student, students, canSave, onSaved, close}:Props & {close:()=>
         {busy==="fix881" && <p role="status">Aguarde a confirmação do Google Agenda. Isso pode levar alguns minutos.</p>}
         <div>
           {review && !review.cadastros88 && !resuming && <button type="button" disabled={!!busy} onClick={()=>{setReview(null);setError("");dialog.current?.scrollTo(0,0);}}>Voltar</button>}
-          <button type="button" key={action} className={css.primary} data-action86={action} disabled={!!busy || (protect && !armed)} onClick={run}>
-            {busy ? waiting[busy] : actionLabel}
+          <button type="button" key={action} className={css.primary} data-action86={action} disabled={!!busy || monthly.busy || (protect && !armed) || !!review?.fee&&!monthly.unlocked} onClick={run}>
+            {busy ? review?.onlyFee?"Salvando mensalidade…":waiting[busy] : actionLabel}
           </button>
         </div>
       </footer>

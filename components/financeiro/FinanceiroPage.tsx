@@ -10,6 +10,8 @@ import {pixDisplayLabel} from "@/lib/mercado-pago/pix-payer";
 import {Header78,Navigation78} from "./Desktop78";
 import {Summary78} from "./Summary78";
 import {Personal78,Expenses78,DS78} from "./Manage78";
+import {ExpensePicker90} from "./ExpensePicker90";
+import {iconChoice90,type IconChoice90} from "@/lib/financeiro/expense-icons90";
 import {Closing78} from "./Closing78";
 import {Reports78} from "./Reports78";
 import {InvoiceCancellation, InvoiceCancellationHistory, InvoiceCancelButton} from "./InvoiceCancellation";
@@ -96,6 +98,7 @@ export type Action =
   | { type: "personal-payment"; invoice: PersonalInvoice }
   | { type: "expense-create"; kind?: FinanceExpenseKind }
   | { type: "expense-edit"; expense: FinanceExpense }
+  | { type: "expense-icon"; expense: FinanceExpense }
   | { type: "expense-detail"; expense: FinanceExpense }
   | { type: "expense-payment"; expense: FinanceExpense }
   | { type: "card-value"; expense: FinanceExpense }
@@ -706,7 +709,7 @@ export default function FinanceiroPage({wideWorkspace=false,students=[],onStuden
             </>}
           /> : null}
 
-        {tab === "expenses" && !futureView.unavailable ? <Expenses78 key={competence} summary={summary} editable={editable} openAction={openAction} filter={listFilter} onFilter={setListFilter} onExtras={()=>setTab("extras")} /> : null}
+        {tab === "expenses" && !futureView.unavailable ? <Expenses78 key={competence} icons={data.expenseIcons90} summary={summary} editable={editable} openAction={openAction} filter={listFilter} onFilter={setListFilter} onExtras={()=>setTab("extras")} /> : null}
 
         {tab === "extras" && !futureView.unavailable ? (
           <div className={styles.twoColWide}>
@@ -840,6 +843,7 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
   const [method, setMethod] = useState(extra?.paymentMethod || "");
   const [dueDay, setDueDay] = useState(String(invoice?.dueDay || kid?.dueDay || expense?.dueDay || 10));
   const [expenseStart,setExpenseStart]=useState(competence);
+  const [icon90,setIcon90]=useState<IconChoice90>(()=>action.type==="expense-icon"?iconChoice90(action.expense,data.expenseIcons90):"auto");
   const [editScope,setEditScope]=useState<ExpenseEditScope|"">(expense?.kind==="VARIABLE"?"CURRENT":"");
   const [deleteScope,setDeleteScope]=useState<"CURRENT"|"CURRENT_AND_FUTURE">("CURRENT");
   const [kind, setKind] = useState<FinanceExpenseKind>(defaultKind);
@@ -878,6 +882,10 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
   function submit(event: FormEvent) {
     event.preventDefault();
     if (action.type === "personal-receipts") return;
+    if (action.type === "expense-icon") {
+      dispatch({type:"EXPENSE_ICON",expenseId:action.expense.id,choice:icon90});
+      onClose(); return;
+    }
     const numeric = numericAmount();
 
     if (action.type === "category-create") {
@@ -910,7 +918,7 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
         const distance=from?(Number(expenseStart.slice(0,4))-Number(from.slice(0,4)))*12+Number(expenseStart.slice(5))-Number(from.slice(5)):121;
         if(distance>120){window.alert("Selecione uma competência existente ou um início até 120 meses após a última competência disponível.");return;}
       }
-      if (action.type === "expense-create") dispatch({ type: "EXPENSE_CREATE", competence, startCompetence:expenseStart, name, dueDay: validDay(), expectedAmount: numeric, kind, installmentCurrent: current, installmentTotal: total, note: expenseNote, paymentLink });
+      if (action.type === "expense-create") dispatch({ type: "EXPENSE_CREATE", icon:icon90, competence, startCompetence:expenseStart, name, dueDay: validDay(), expectedAmount: numeric, kind, installmentCurrent: current, installmentTotal: total, note: expenseNote, paymentLink });
       else {if(!editScope){window.alert("Escolha se a edição vale somente nesta competência ou nesta e nas próximas.");return;}
         const update={name,dueDay:validDay(),expectedAmount:numeric,kind,installmentCurrent:current,installmentTotal:total,note:expenseNote,paymentLink};
         const check=editExpenseSeries(data,action.expense.id,update,editScope);if(!check.ok){window.alert(check.error);return;}if(check.skipped.length)window.alert("Competências protegidas não alteradas: "+check.skipped.join("; "));
@@ -1002,14 +1010,14 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
 
   const title = modalTitle(action);
   useEffect(() => {
-    if(action.type !== "expense-create" && action.type !== "expense-edit" && action.type !== "personal-receipts") return;
+    if(action.type !== "expense-create" && action.type !== "expense-edit" && action.type !== "expense-icon" && action.type !== "personal-receipts") return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previousOverflow; };
   }, [action.type]);
   const isInstallment = kind === "INSTALLMENT";
 
-  return <div className={styles.modalBackdrop} onMouseDown={event => { if (event.currentTarget === event.target) onClose(); }}><form className={`${styles.modal} ${(action.type === "expense-create" || action.type === "expense-edit" || action.type === "personal-receipts") ? styles.expenseModal : ""} ${(action.type === "personal-edit" || action.type === "expense-edit" || action.type === "personal-receipts") ? styles.modalLarge : ""}`} onSubmit={submit}><div className={styles.modalHead}><div><span className="muted">Financeiro · {competenceLabel(competence)}</span><h2>{title}</h2></div><button type="button" className="text-button" onClick={onClose}>Fechar</button></div>
+  return <div className={styles.modalBackdrop} onMouseDown={event => { if (event.currentTarget === event.target) onClose(); }}><form className={`${styles.modal} ${(action.type === "expense-create" || action.type === "expense-edit" || action.type === "expense-icon" || action.type === "personal-receipts") ? styles.expenseModal : ""} ${(action.type === "personal-edit" || action.type === "expense-edit" || action.type === "personal-receipts") ? styles.modalLarge : ""}`} onSubmit={submit}><div className={styles.modalHead}><div><span className="muted">Financeiro · {competenceLabel(competence)}</span><h2>{title}</h2></div><button type="button" className="text-button" onClick={onClose}>Fechar</button></div>
     <div className={styles.modalBody}>
     {invoice&&onCancelInvoice?<InvoiceCancelButton invoice={invoice} disabled={cancellationDisabled} onCancel={()=>onCancelInvoice(invoice)}/>:null}
 
@@ -1023,6 +1031,9 @@ function FinanceActionModal({ action, data, competence, kidsStudentOptions, onCl
     {action.type === "personal-payment" ? <><div className={styles.formGrid}><label>Valor recebido<input value={amount} onChange={event => setAmount(event.target.value)} autoFocus /></label><label>Data<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label></div><label>Observação<input value={note} onChange={event => setNote(event.target.value)} placeholder="Opcional" /></label><p className={styles.formHint}>Previsto {money.format(action.invoice.expectedAmount)} · já recebido {money.format(paid(action.invoice.payments))} · falta {money.format(remaining(action.invoice.expectedAmount, action.invoice.payments))}</p></> : null}
 
     {action.type === "expense-create" || action.type === "expense-edit" ? <><label>Conta / despesa<input value={name} onChange={event => setName(event.target.value)} autoFocus /></label><div className={styles.formGrid}><label>Valor previsto<input value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" /></label><label>Vencimento (dia)<input type="number" min="1" max="31" value={dueDay} onChange={event => setDueDay(event.target.value)} /></label></div>{action.type==="expense-create"?<label>Mês/Ano de início<input type="month" value={expenseStart} min="2000-01" max="2199-12" required onChange={event=>setExpenseStart(event.target.value)}/><small>A primeira cobrança será nesta competência.</small></label>:null}<label>Tipo<select value={kind} onChange={event => setKind(event.target.value as FinanceExpenseKind)}><option value="RECURRING">Recorrente</option><option value="INSTALLMENT">Parcelamento</option><option value="CARD">Cartão</option><option value="VARIABLE">Variável / só este mês</option></select></label>{isInstallment ? <div className={styles.formGrid}><label>Parcela atual<input type="number" min="1" value={installmentCurrent} onChange={event => setInstallmentCurrent(event.target.value)} /></label><label>Total de parcelas<input type="number" min="1" value={installmentTotal} onChange={event => setInstallmentTotal(event.target.value)} /></label></div> : null}<label>Link para pagamento<input value={paymentLink} onChange={event=>setPaymentLink(event.target.value)} placeholder="https://... (opcional)" /></label><label>Observação da conta<textarea rows={2} value={expenseNote} onChange={event=>setExpenseNote(event.target.value)} placeholder="Opcional" /></label>{action.type === "expense-edit" ? <PaymentHistory title="Pagamentos registrados" className={styles.paymentHistory} payments={action.expense.payments} onDelete={payment => { if (window.confirm(`Excluir pagamento de ${money.format(payment.amount)} em ${formatDate(payment.date)}?`)) dispatch({ type: "EXPENSE_PAYMENT_DELETE", expenseId: action.expense.id, paymentId: payment.id }); }} /> : null}</> : null}
+
+    {action.type==="expense-create" ? <ExpensePicker90 item={{name,kind}} choice={icon90} onChange={setIcon90} creating/> : null}
+    {action.type==="expense-icon" ? <ExpensePicker90 item={action.expense} choice={icon90} onChange={setIcon90}/> : null}
 
     {action.type === "expense-detail" ? <div className={styles.expenseDetail}><div className={styles.expenseDetailHero}><div><small>Conta</small><h2>{action.expense.name}</h2><span>Vence dia {action.expense.dueDay}</span></div><strong>{money.format(remaining(action.expense.expectedAmount,action.expense.payments))}</strong></div><dl><div><dt>Valor previsto</dt><dd>{money.format(action.expense.expectedAmount)}</dd></div><div><dt>Já pago</dt><dd>{money.format(paid(action.expense.payments))}</dd></div><div><dt>Status</dt><dd>{remaining(action.expense.expectedAmount,action.expense.payments)>0?"Em aberto":"Pago"}</dd></div></dl>{action.expense.note?<div className={styles.expenseDetailNote}><strong>Observação</strong><p>{action.expense.note}</p></div>:null}{action.expense.paymentLink?<a className={styles.paymentLinkButton} href={normalizePaymentUrl(action.expense.paymentLink)} target="_blank" rel="noreferrer">Abrir para pagar ↗</a>:<p className={styles.formHint}>Esta conta ainda não possui link de pagamento cadastrado.</p>}</div> : null}
 
@@ -1147,4 +1158,4 @@ function statusLabel(status: string) { return ({ PENDING: "Pendente", PARTIAL: "
 function competenceStatusLabel(status?: string) { return status === "CLOSED" ? "Fechada" : status === "REOPENED" ? "Reaberta" : "Aberta"; }
 function carryoverKindLabel(kind: FinanceCarryoverKind) { return ({ SINGLE: "Uma parcela", MONTHLY: "Mensalidade", INSTALLMENT: "Parcela", OTHER: "Outro" } as Record<FinanceCarryoverKind, string>)[kind]; }
 function expenseKindLabel(kind: FinanceExpenseKind) { return ({ RECURRING: "Recorrente", INSTALLMENT: "Parcelamento", CARD: "Cartão", VARIABLE: "Variável" } as Record<FinanceExpenseKind, string>)[kind]; }
-function modalTitle(action: Exclude<Action, null>) { if (action.type === "personal-receipts") return `Recebimentos · ${action.invoice.studentName}`; if (action.type === "personal-create") return "Nova mensalidade Personal"; if (action.type === "personal-edit") return `Editar · ${action.invoice.studentName}`; if (action.type === "personal-payment") return `Receber · ${action.invoice.studentName}`; if (action.type === "expense-create") return action.kind === "CARD" ? "Novo cartão" : "Nova despesa"; if (action.type === "expense-edit") return `Editar · ${action.expense.name}`; if (action.type === "expense-payment") return `Pagar · ${action.expense.name}`; if (action.type === "card-value") return `Fatura · ${action.expense.name}`; if (action.type === "ranking") return "Ranking do mês"; if (action.type === "events") return "Eventos do mês"; if (action.type === "ds-receipt") return "Recebimento da DS"; if (action.type === "ds-return") return "Devolução para a DS"; if (action.type === "ds-opening-balance") return "Editar saldo anterior da DS"; if (action.type === "kid-create") return "Novo aluno Kids"; if (action.type === "kid-edit") return `Editar Kids · ${action.kid.studentName}`; if (action.type === "carry-create") return "Trazer pendência de mês anterior"; if (action.type === "carry-edit") return `Pendência · ${action.carry.studentName}`; if (action.type === "extra-create") return "Novo gasto extra"; if (action.type === "extra-edit") return `Editar gasto · ${action.extra.description}`; return "Nova categoria"; }
+function modalTitle(action: Exclude<Action, null>) { if (action.type === "personal-receipts") return `Recebimentos · ${action.invoice.studentName}`; if (action.type === "personal-create") return "Nova mensalidade Personal"; if (action.type === "personal-edit") return `Editar · ${action.invoice.studentName}`; if (action.type === "personal-payment") return `Receber · ${action.invoice.studentName}`; if (action.type === "expense-create") return action.kind === "CARD" ? "Novo cartão" : "Nova despesa"; if (action.type === "expense-edit") return `Editar · ${action.expense.name}`; if (action.type === "expense-icon") return `Ícone · ${action.expense.name}`; if (action.type === "expense-payment") return `Pagar · ${action.expense.name}`; if (action.type === "card-value") return `Fatura · ${action.expense.name}`; if (action.type === "ranking") return "Ranking do mês"; if (action.type === "events") return "Eventos do mês"; if (action.type === "ds-receipt") return "Recebimento da DS"; if (action.type === "ds-return") return "Devolução para a DS"; if (action.type === "ds-opening-balance") return "Editar saldo anterior da DS"; if (action.type === "kid-create") return "Novo aluno Kids"; if (action.type === "kid-edit") return `Editar Kids · ${action.kid.studentName}`; if (action.type === "carry-create") return "Trazer pendência de mês anterior"; if (action.type === "carry-edit") return `Pendência · ${action.carry.studentName}`; if (action.type === "extra-create") return "Novo gasto extra"; if (action.type === "extra-edit") return `Editar gasto · ${action.extra.description}`; return "Nova categoria"; }

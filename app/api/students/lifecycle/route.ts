@@ -83,7 +83,7 @@ export async function POST(request:NextRequest){
   const c=j.plan.command,fresh=await snapshot(client,c.studentId,true),s=fresh.student;
   if(s.lifecycle?.pending?.operationId!==j.operationId)throw new MaintenanceError('O estado da inativação mudou. A agenda confirmada foi preservada.');
   const lifecycle={...s.lifecycle,revision:j.operationId+'-done',pending:undefined,issuedIds:[...new Set([...(s.lifecycle.issuedIds||[]),...fresh.issued])],...(c.kind==='resume'?{billingStart:c.billingFrom}:{}),periods:s.lifecycle.periods.map(p=>c.kind==='resume'&&!p.resumedOn?{...p,resumedOn:c.from,billingFrom:c.billingFrom,issuedIds:[...new Set([...p.issuedIds,...fresh.issued])]}:p)};
-  const next:Student={...s,lifecycle,...(c.kind==='resume'?{status:'ACTIVE',financialActive:c.financialActive,monthlyAmount:c.monthlyAmount,financeDueDay:c.dueDay,schedule86:undefined,trainingSchedule:c.slots!.map(x=>x.date+' '+x.start+'–'+x.end+' semanal até '+x.until).join('; ')}:{})};
+  const next:Student={...s,lifecycle,...(c.kind==='resume'?{status:'ACTIVE',financialActive:c.financialActive,monthlyAmount:c.monthlyAmount,monthlyRates90:undefined,financeDueDay:c.dueDay,schedule86:undefined,trainingSchedule:c.slots!.map(x=>x.date+' '+x.start+'–'+x.end+' semanal até '+x.until).join('; ')}:{})};
   const data=fresh.students.map(s=>s.id===c.studentId?next:s);
   await client.query('UPDATE dmp_data SET payload=$2,updated_at=clock_timestamp() WHERE id=$1',['students',JSON.stringify(data)]);
   j.done=true;await save(j);await client.query('COMMIT');inTransaction=false;

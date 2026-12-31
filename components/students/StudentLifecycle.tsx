@@ -2,6 +2,7 @@
 import {useEffect,useState,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import type {Student} from '@/types/models';
+import {rateAt90} from "@/lib/financeiro/rates90";
 import {currentPause,pauseLabel,saoPauloDate} from '@/lib/students/lifecycle';
 import type {LifecycleCommand,ReturnSlot} from '@/lib/students/lifecycle-calendar';
 import styles from './StudentLifecycle.module.css';
@@ -10,7 +11,7 @@ export default function StudentLifecycle({student,onSaved}:{student:Student;onSa
  const dialog=useRef<HTMLElement>(null),trigger=useRef<HTMLButtonElement>(null),wasOpen=useRef(false),flight=useRef(false);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[preview,setPreview]=useState<any>(null),[operationId,setOperationId]=useState(''),[pending,setPending]=useState(false);
  const [command,setCommand]=useState<LifecycleCommand>(()=>initial());
- function initial():LifecycleCommand{const from=saoPauloDate();return student.status==='ARCHIVED'?{kind:'resume',studentId:student.id,from,financialActive:student.financialActive!==false,monthlyAmount:student.monthlyAmount||0,dueDay:student.financeDueDay||5,billingFrom:from.slice(0,7),slots:[slot(from)]}:{kind:'pause',studentId:student.id,from};}
+ function initial():LifecycleCommand{const from=saoPauloDate();return student.status==='ARCHIVED'?{kind:'resume',studentId:student.id,from,financialActive:student.financialActive!==false,monthlyAmount:rateAt90(student,from.slice(0,7))||0,dueDay:student.financeDueDay||5,billingFrom:from.slice(0,7),slots:[slot(from)]}:{kind:'pause',studentId:student.id,from};}
  function slot(date:string):ReturnSlot{const end=new Date(date+'T12:00:00Z');end.setUTCMonth(end.getUTCMonth()+3);return {date,start:'08:00',end:'09:00',until:end.toISOString().slice(0,10)};}
  function change(p:Partial<LifecycleCommand>){setCommand(c=>({...c,...p}));setPreview(null);setError('');}
  async function readPending(){const r=await fetch('/api/students/lifecycle?studentId='+encodeURIComponent(student.id),{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.message);if(d.pending){setCommand(d.pending.command);setPreview(d.pending.preview);setOperationId(d.pending.operationId);setPending(true);}}

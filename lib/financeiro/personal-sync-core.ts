@@ -1,3 +1,4 @@
+import {rateAt90,protected90} from "./rates90";
 import {billingAllowed,invoiceFrozen} from "@/lib/students/lifecycle";
 import type { FinanceData, PersonalInvoice } from "@/types/financeiro";
 import type { Student } from "@/types/models";
@@ -406,7 +407,7 @@ export function reconcilePersonalFinance(
     }
 
     const invoice = nextInvoices[winner.index];
-    if (invoiceFrozen(student, invoice)) continue;
+    if (invoiceFrozen(student, invoice) || (student.monthlyRates90 && protected90(finance,invoice))) continue;
 
     if (student.financialActive === undefined) {
       student.financialActive = true;
@@ -437,7 +438,9 @@ export function reconcilePersonalFinance(
     // A cancelled obligation is a tombstone for this student/month, even after reactivation.
     if (nextInvoices.some(row => row.competence === managedCompetence && row.studentId === student.id && row.cancellation?.active)) continue;
     if (student.status !== "ACTIVE") continue;
-    if (!Number.isFinite(student.monthlyAmount)) continue;
+    const amount90=rateAt90(student,managedCompetence);
+    if (!Number.isFinite(amount90)) continue;
+    if (student.monthlyRates90 && !['OPEN','REOPENED'].includes(finance.competences[managedCompetence]?.status)) continue;
     if (!Number.isFinite(student.financeDueDay)) continue;
 
     const linkedRows = nextInvoices
@@ -457,12 +460,13 @@ export function reconcilePersonalFinance(
     if (linkedRows.length === 1) {
       const row = linkedRows[0];
       const invoice = row.invoice;
-      if (invoiceFrozen(student, invoice)) continue;
+      if (invoiceFrozen(student, invoice) || (student.monthlyRates90 && protected90(finance,invoice))) continue;
       nextInvoices[row.index] = {
         ...invoice,
         studentName: student.name.trim(),
         dueDay: Math.min(31, Math.max(1, Math.trunc(Number(student.financeDueDay)))),
-        expectedAmount: Number(student.monthlyAmount) || 0,
+        expectedAmount: student.monthlyRates90&&managedCompetence<student.monthlyRates90.changes[0].from
+          ? invoice.expectedAmount : Number(amount90) || 0,
         profileManaged: true,
         autoRenew: true,
         excludedFromTotals: false,
@@ -470,6 +474,8 @@ export function reconcilePersonalFinance(
       continue;
     }
 
+    if(student.monthlyRates90 && nextInvoices.some(i=>i.competence===managedCompetence&&
+      (i.studentId===student.id||(!i.studentId&&normalizePersonalName(i.studentName)===normalizePersonalName(student.name)))))continue;
     const startMonth = student.startDate?.slice(0, 7) || "";
     if (startMonth && managedCompetence < startMonth) continue;
 
@@ -479,7 +485,7 @@ export function reconcilePersonalFinance(
       studentId: student.id,
       studentName: student.name.trim(),
       dueDay: Math.min(31, Math.max(1, Math.trunc(Number(student.financeDueDay)))),
-      expectedAmount: Number(student.monthlyAmount) || 0,
+      expectedAmount: Number(amount90) || 0,
       payments: [],
       profileManaged: true,
       autoRenew: true,

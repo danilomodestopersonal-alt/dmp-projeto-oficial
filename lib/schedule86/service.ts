@@ -1,3 +1,5 @@
+import {prepare90,match90,read90,reserveFee90,storedFee90,finishFee90,type Change90} from '@/lib/financeiro/monthly90';
+import type {Fee90} from '@/lib/financeiro/rates90';
 import {finalCheck891,confirmedEmpty891} from './empty891';
 import {retired89} from '@/lib/calendar/retired89';
 import {cleanDates89} from './duplicates89';
@@ -84,7 +86,7 @@ export async function pending86(db:Reader) {
   const manual=special?manualFromRefusal863(j,await read(db,checkKey(j)),await roster(db)):undefined;
   const manualName=manual?j.plan.view.rows.find(r=>r.day===1&&r.start==='09:00')!.before[0]:j.plan.view.manualName;
   return {needsReview:needsReview86(j),check862:special&&!manual,...(manualName?{manualName}:{}),
-    operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
+    ...(j.plan.feeRef90?{hasFee90:true}:{}),operationId:id,digest:j.digest,command:j.plan.command,preview:publicPlan86(j.plan),completed:j.completed.length};
 }
 
 async function replaceable(db:Reader,id?:string,lock=false):Promise<Journal86|undefined>{
@@ -118,19 +120,23 @@ async function makePlan(db:Reader,command:ReturnType<typeof command86>,students:
   return plan;
 }
 
-export async function preview86(db:Reader, input:unknown, api:MaintenanceApi,replaceId?:string) {
+export async function preview86(db:Reader, input:unknown, api:MaintenanceApi,replaceId?:string,fee?:Change90) {
   const command = command86(input);
   const prior=await replaceable(db,replaceId);
   const students = await roster(db);
   verify(students);
   const plan=await makePlan(db,command,students,api,prior);
   if(plan.series862&&prior)await verifyReceipt(db,prior,plan.series862);
+  if(fee){
+    if(command.kind!=='student'||command.studentId!==fee.fee.studentId||replaceId)throw conflict();
+    plan.feeRef90=maintenanceHash(fee);
+  }
   return publicPlan86(plan);
 }
 
 // Caller holds the same session advisory lock as the other Google writers.
 // Never hold the student row lock across a network call.
-export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=>Promise<MaintenanceApi>, verifyOnly=false) {
+export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=>Promise<MaintenanceApi>, verifyOnly=false,feeInput?:Fee90) {
   const {operationId,digest} = approval, journalKey = key(operationId);
   const previous:Journal86|{refused:true}|undefined = await read(db,journalKey);
   if(previous && 'refused' in previous) throw conflict();
@@ -142,6 +148,11 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
     if(previous.operationId !== operationId || previous.digest !== digest ||
       maintenanceHash(previous.plan) !== digest || maintenanceHash(previous.plan.command) !== maintenanceHash(requested))
       throw new MaintenanceError('Esta confirmação pertence a outra operação. Confira a prévia.');
+    if(feeInput){
+      const receipt=await read(db,'dmp_monthly90:'+operationId);
+      if(!previous.plan.feeRef90||!receipt?.combined||receipt.digest!==digest||
+        maintenanceHash(receipt.change?.fee)!==maintenanceHash(feeInput))throw conflict();
+    }
     if(previous.done) return roster(db);
     if(needsReview86(previous))throw new MaintenanceError('A grade mudou. Atualize o DMP e use Revisar nova grade antes de continuar.');
   }
@@ -153,8 +164,13 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
   const command = previous?.plan.command || command86(approval.command);
   const students = await roster(db);
   verify(students,previous?.plan);
+  let fee:Change90|undefined;
+  if(previous?.plan.feeRef90)fee=await storedFee90(db,operationId,digest,previous.plan.feeRef90);
+  else if(feeInput)fee=prepare90(students,await read90(db,'finance_v1'),feeInput);
+  if(fee&&(command.kind!=='student'||command.studentId!==fee.fee.studentId||approval.replaceId))throw conflict();
   const api = await getApi();
   const plan = previous?.plan || await makePlan(db,command,students,api,prior);
+  if(fee&&!previous)plan.feeRef90=maintenanceHash(fee);
   if(maintenanceHash(plan) !== digest) throw conflict();
   if(plan.manual863&&plan.replaced){
     const source:Journal86|undefined=prior||await read(db,key(plan.replaced.id));
@@ -185,7 +201,13 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
   const save = async (j:Journal86) => {
     if(reserved) return store(db,journalKey,j);
     await transaction(db,async()=>{
-      verify(await roster(db,true),plan);
+      const f=fee?await read90(db,'finance_v1',true):null;
+      const locked=await roster(db,true);
+      verify(locked,plan);
+      if(fee){
+        match90(locked,f,fee);
+        await reserveFee90(db,operationId,digest,fee,true);
+      }
       const archived=await replaceable(db,approval.replaceId,true);
       if(archived&&maintenanceHash(binding86(archived))!==maintenanceHash(plan.replaced))throw conflict();
       // Archive the complete original journal in place. Switch the sole active
@@ -209,19 +231,27 @@ export async function synchronize86(db:PoolClient, approval:Approval, getApi:()=
     throw error;
   }
   return transaction(db,async()=>{
-    const fresh = await roster(db,true);
+    const f=fee?await read90(db,'finance_v1',true):null;
+    let fresh = await roster(db,true);
     verify(fresh,plan);
+    if(fee){
+      if(!reserved){
+        match90(fresh,f,fee);
+        await reserveFee90(db,operationId,digest,fee,true);
+      }
+      fresh=await finishFee90(db,fresh,f,operationId,digest,fee,true);
+    }
     if(await active(db) !== (reserved ? operationId : approval.replaceId)) throw busy();
     if(plan.links87){
       const stored=await read(db,linksKey,true)||[];
       const next=mergeLinks87(stored,plan);
       if(maintenanceHash(next)!==maintenanceHash(stored))await store(db,linksKey,next);
     }
-    if(!reserved && !updates.size) return fresh;
+    if(!reserved && !updates.size && !fee) return fresh;
     // An update with no Google steps still gets a backup in this transaction.
     if(!reserved) await store(db,journalKey,journal);
     let result = fresh;
-    if(updates.size) {
+    if(updates.size || fee) {
       const data = fresh.map(s => {
         const update = updates.get(s.id);
         return update ? {...s,trainingSchedule:update.trainingSchedule,weeklyFrequency:update.weeklyFrequency,

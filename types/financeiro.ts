@@ -1,3 +1,4 @@
+import type {ExpenseIcon90} from "../lib/financeiro/expense-icons90";
 import type {ExpenseSeriesChange} from "../lib/financeiro/expense-series";
 import type {PixMetadata} from "../lib/mercado-pago/pix-payer";
 
@@ -195,6 +196,7 @@ export type FinanceData = {
   dsReturns?: Record<string, DsReturnPayment[]>;
   dsOpeningBalances?: Record<string, number>;
   expenses: FinanceExpense[];
+  expenseIcons90?: Record<string,ExpenseIcon90>;
   expenseContinuations?: FinanceExpense[];
   expenseSeriesChanges?: ExpenseSeriesChange[];
   expenseSeriesStops?: Record<string,string>;

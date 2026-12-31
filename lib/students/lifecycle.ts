@@ -1,3 +1,4 @@
+import {rateAt90} from "@/lib/financeiro/rates90";
 import type {Student} from '@/types/models';
 import type {FinanceData,PersonalInvoice} from '@/types/financeiro';
 
@@ -30,5 +31,26 @@ export function pausedBillingPreserved(before:FinanceData,after:FinanceData,stud
 export function filterPausedGeneration(before:FinanceData,after:FinanceData,students:Student[]){
  const existing=new Set(before.personalInvoices.map(i=>i.id));
  const personalInvoices=after.personalInvoices.filter(i=>existing.has(i.id)||!i.studentId||!students.some(s=>s.id===i.studentId&&!billingAllowed(s,i.competence)));
- return personalInvoices.length===after.personalInvoices.length?after:{...after,personalInvoices};
+ // Only a newly generated competence may inherit a scheduled fee. Existing
+ // invoices (including paid, paused and cancelled months) are never regenerated.
+ for(const month of Object.keys(after.competences||{})){
+   if(before.competences?.[month]||after.competences[month].status!=='OPEN')continue;
+   for(const s of students){
+     if(!s.monthlyRates90||s.status!=='ACTIVE'||!s.financialActive||!s.financeDueDay||
+       !billingAllowed(s,month)||(s.startDate&&s.startDate.slice(0,7)>month))continue;
+     const amount=rateAt90(s,month);
+     if(amount===undefined)continue;
+     const linked=personalInvoices.filter(i=>i.competence===month&&i.studentId===s.id);
+     if(linked.length===1){
+       const row=linked[0];
+       if(!existing.has(row.id)&&!row.payments?.length&&!row.excludedFromTotals&&!row.cancellation?.active)
+         personalInvoices[personalInvoices.indexOf(row)]={...row,expectedAmount:amount,dueDay:s.financeDueDay};
+     }else if(!linked.length&&!personalInvoices.some(i=>i.competence===month&&!i.studentId&&
+       i.studentName.trim().toLowerCase()===s.name.trim().toLowerCase())){
+       personalInvoices.push({id:'monthly90-'+month+'-'+s.id,studentId:s.id,studentName:s.name.trim(),
+         competence:month,expectedAmount:amount,dueDay:s.financeDueDay,payments:[],profileManaged:true,autoRenew:true,excludedFromTotals:false});
+     }
+   }
+ }
+ return personalInvoices.length===after.personalInvoices.length&&personalInvoices.every((v,i)=>v===after.personalInvoices[i])?after:{...after,personalInvoices};
 }

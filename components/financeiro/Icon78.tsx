@@ -45,6 +45,16 @@ SOFTWARE.
 */
 import type {ReactNode} from "react";
 const paths:Record<string,ReactNode>={
+  // DMP P90. Drawn on the same 24 px grid as the finance icons.
+  Soccer90: <g strokeWidth={1.6}><rect x="1.5" y="4" width="21" height="16" rx="2"/><path d="M12 4v16M2 9h3v6H2m20-6h-3v6h3"/><circle cx="12" cy="12" r="3"/></g>,
+  House90: <path d="m2 11 10-9 10 9M4 10v10q0 1 1 1h5v-7h4v7h5q1 0 1-1V10"/>,
+  Paint90: <><rect x="3" y="3" width="15" height="6" rx="1.5"/><path d="M18 6h2q1 0 1 1v4q0 1-1 1h-8q-1 0-1 1v2"/><rect x="9" y="15" width="4" height="7" rx="1"/></>,
+  RoadBike90: <g strokeWidth={1.65}><circle cx="5" cy="16" r="3.7"/><circle cx="19" cy="16" r="3.7"/><path d="M5 16l4-7h7l-5 7H5m3-10 3 10M6 6h4m9 10L15 4h4"/></g>,
+  Scale90: <><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 9q5-4 10 0m-5 3 2-4m-6 8v1m8-1v1"/></>,
+  School90: <g strokeWidth={1.7}><path d="M18 6V4a1 1 0 0 0-1-1H5q-1 0-1 1v16q0 1 1 1h4M2 7h4m-4 5h4m-4 5h4M9 7h5m-5 4h2m1 10 1-4 7-8 2.5 2.5-7 8Z"/></g>,
+  Health90: <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Zm0 6v7m-3.5-3.5h7"/>,
+  CarShield90: <g strokeWidth={1.7}><path d="M12 18H3q-1 0-1-1v-5l3-6q.5-1 1.5-1H13q1 0 1.5 1l1 2M3 11h9m-7 3h2m-3 4v2m14-10 4 1.5v3q0 4-4 6.5-4-2.5-4-6.5v-3Z"/></g>,
+  Plane90: <path d="M20 3q-2 0-4 2l-4 4-8-1-2 2 7 3-3 4-3-.3-1.3 1.4 3.8 1.5 1.5 3 1.6-1.3-.3-2.8 4-3 3 7 2-2-1-8 4-4q2-2 2-4 0-1.5-2.3-1.5Z" strokeWidth={1.7}/>,
   Apple: <><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></>,
   ArrowDown: <><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></>,
   ArrowDownLeft: <><path d="M17 7 7 17"/><path d="M17 17H7V7"/></>,

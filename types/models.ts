@@ -117,6 +117,7 @@ export type Student = {
   trainingSchedule?: string;
   financialActive?: boolean;
   monthlyAmount?: number;
+  monthlyRates90?: import("@/lib/financeiro/rates90").Rates90;
   financeDueDay?: number;
   notes: string;
   notesUpdatedAt?: string;

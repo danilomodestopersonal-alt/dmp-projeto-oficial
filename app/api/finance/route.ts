@@ -1,3 +1,4 @@
+import {feeEdits90,ratesPreserved90} from "@/lib/financeiro/rates90";
 import {SEPTEMBER_MIGRATION_PLANS} from "@/lib/financeiro/personal-sync";
 import {aliasPairs} from "@/lib/financeiro/kids-sync";
 import {pausedBillingPreserved} from "@/lib/students/lifecycle";
@@ -93,6 +94,20 @@ export async function PUT(request: NextRequest) {
     }
 
     if (current.rows.length > 0) {
+      const edits=feeEdits90(current.rows[0].payload,body);
+      if(edits.length){
+        const op=(await client.query("SELECT payload FROM dmp_data WHERE id=$1",["dmp_schedule86_pending"])).rows[0]?.payload?.operationId;
+        const change=op&&(await client.query("SELECT payload FROM dmp_data WHERE id=$1",["dmp_monthly90:"+op])).rows[0]?.payload?.change;
+        if(change?.fee&&edits.some(i=>i.studentId===change.fee.studentId&&i.competence>=change.fee.from&&
+          (!change.view.until||i.competence<change.view.until))){
+          await client.query("ROLLBACK");
+          return NextResponse.json({ok:false,error:"Há uma alteração de mensalidade em andamento para este aluno. Atualize o Financeiro após a confirmação."},{status:409});
+        }
+      }
+      if (!ratesPreserved90(current.rows[0].payload,body,studentRows.rows[0]?.payload||[])) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ok:false,error:"A mensalidade mudou. Atualize o Financeiro para ver os valores do cadastro."},{status:409});
+      }
       if (!newMonthOpeningPreserved(current.rows[0].payload, body)) {
         await client.query("ROLLBACK");
         return NextResponse.json({error:"A partir de novembro, novos meses não transportam saldo DS automaticamente. Atualize o aplicativo e confira a competência."},{status:409});

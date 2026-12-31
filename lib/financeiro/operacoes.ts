@@ -1,3 +1,4 @@
+import {setIcon90,type IconChoice90} from "./expense-icons90";
 import {originalDsBalance as dsBalanceFor} from "./ds-settlement";
 import {editExpenseSeries,expenseSeriesValues,type ExpenseEditScope} from "./expense-series";
 import type {
@@ -33,7 +34,8 @@ export type FinanceCommand =
   | { type: "DS_OPENING_BALANCE_SET"; competence: string; balance: number; note: string }
   | { type: "RANKING_SET"; competence: string; amount: number }
   | { type: "EVENTS_SET"; competence: string; amount: number }
-  | { type: "EXPENSE_CREATE"; startCompetence?:string; competence: string; name: string; dueDay: number; expectedAmount: number; kind: FinanceExpenseKind; installmentCurrent?: number | null; installmentTotal?: number | null; note?: string; paymentLink?: string }
+  | { type: "EXPENSE_ICON"; expenseId:string; choice:IconChoice90 }
+  | { type: "EXPENSE_CREATE"; icon?:IconChoice90; startCompetence?:string; competence: string; name: string; dueDay: number; expectedAmount: number; kind: FinanceExpenseKind; installmentCurrent?: number | null; installmentTotal?: number | null; note?: string; paymentLink?: string }
   | { type: "EXPENSE_UPDATE"; scope?:ExpenseEditScope; id: string; name: string; dueDay: number; expectedAmount: number; kind: FinanceExpenseKind; installmentCurrent?: number | null; installmentTotal?: number | null; note?: string; paymentLink?: string }
   | { type: "EXPENSE_DELETE"; id: string; scope?:"CURRENT"|"CURRENT_AND_FUTURE" }
   | { type: "EXPENSE_PAYMENT_ADD"; expenseId: string; date: string; amount: number; note?: string }
@@ -318,6 +320,11 @@ export function applyFinanceCommand(data: FinanceData, command: FinanceCommand):
       return withHistory({ ...data, eventsByCompetence: { ...(data.eventsByCompetence || {}), [command.competence]: command.amount } }, historyEntry(command.competence, "EVENTS_UPDATED", "Valor de eventos atualizado.", command.amount));
     }
 
+    case "EXPENSE_ICON": {
+      const item = data.expenses.find(e=>e.id===command.expenseId);
+      return item?setIcon90(data,item,command.choice):data;
+    }
+
     case "EXPENSE_CREATE": {
       const start=command.startCompetence || command.competence;
       if(!isValidExpenseCompetence(start) || !Number.isInteger(command.dueDay) || command.dueDay<1 || command.dueDay>31) return data;
@@ -332,6 +339,7 @@ export function applyFinanceCommand(data: FinanceData, command: FinanceCommand):
       }
       if(!isCompetenceEditable(prepared,start)) return data;
       const expense:FinanceExpense={id:id("expense"),seriesId:id("expense-series"),startCompetence:start,competence:start,name:command.name.trim(),dueDay:command.dueDay,expectedAmount:command.expectedAmount,installmentCurrent:command.installmentCurrent??null,installmentTotal:command.installmentTotal??null,kind:command.kind,note:command.note?.trim()||undefined,paymentLink:command.paymentLink?.trim()||undefined,payments:[]};
+      if(command.icon)prepared=setIcon90(prepared,expense,command.icon);
       return withHistory({...prepared,currentCompetence:start,expenses:[...prepared.expenses,expense]},historyEntry(start,"EXPENSE_CREATED",`Despesa ${expense.name} criada com início em ${start}.`,expense.expectedAmount,expense.id));
     }
 

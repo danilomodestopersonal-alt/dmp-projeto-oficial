@@ -1,0 +1,102 @@
+{
+  "base": "489638dfa2b6647f654978720c934aa1589ad36d",
+  "baseTree": "32294120f4b98300f1572b469cb296bf2cf089d2",
+  "files": {
+    "app/api/data/route.ts": {
+      "before": "2f47e7b64e57afad5b9c90f75c479d6a8eb601b5ea62d1eab12a526b5a7a4eb4",
+      "after": "dacd1816e437ea23c10f80528cb1820c91c36d9ce359fc8f057fd62deb8ccc80"
+    },
+    "app/api/finance/pin/monthly/route.ts": {
+      "before": null,
+      "after": "4cfb412c49af719cd8e0239d0675d2051b80c08860c3b05680465f61e5aa16e1"
+    },
+    "app/api/finance/route.ts": {
+      "before": "567a69af358c3241d21f83ebd1b2748586e5e4cc5c537970ae9ab16c580bf1bc",
+      "after": "8b2d3edaf7c109e7f915a79e5fad06b59bf5c24ab7219a9d49664cedd695c708"
+    },
+    "app/api/students/lifecycle/route.ts": {
+      "before": "4118899aa73298aee12572422473c46cdd197f857d2769250c8474c9b29154b4",
+      "after": "c61714a1a250ff46a891f76501095e46a2bcd578ec1e63668165f92a4e4357f1"
+    },
+    "components/DmpApp.tsx": {
+      "before": "ca37f345a908c9c8d1f79b35e139bd960e5de60bdbc2e25d10cb532c992843cb",
+      "after": "b18360e98b3b3a0444a3518c859d7208f20ff66944cd359e2e0acdc72983ca9f"
+    },
+    "components/financeiro/ExpensePicker90.tsx": {
+      "before": null,
+      "after": "2693b8ade1852a3af1f9990f16bde8591cd0cc2fdd54f7b5cfbd07b37005fee1"
+    },
+    "components/financeiro/FinanceiroPage.tsx": {
+      "before": "984d04f3fea402226e7a11b152eeface87b32349cf664e1241726feca7fc7e4d",
+      "after": "ecb627030eb302dd9e0ba6af9576b8f2ddfc1b4392df981f16753e42b915ef1e"
+    },
+    "components/financeiro/Icon78.tsx": {
+      "before": "3bd3bf53804458d1dabb4182b3daadbf91b16d92c45d38de17675b05f4508ad3",
+      "after": "68a246ee4b878f430e4f783b4e6b009666ad383ef962201c04068369477440c1"
+    },
+    "components/financeiro/Manage78.module.css": {
+      "before": "8a2b62bc0c5135e6b98ebc38acddc6a64360ba1ffa7ae6576357d4389279010a",
+      "after": "bdac3dce375a27c3b769a31110a04a96bfd206be1f428eca82fcd1b5a0bb3755"
+    },
+    "components/financeiro/Manage78.tsx": {
+      "before": "7c641fffbee1db3b104fe34a390d9c71a938a1c8c3f82f109cacc9a4961b91fc",
+      "after": "4168677d21822c00c900f206accfceff53b13233c40ce805d53e96f549677422"
+    },
+    "components/students/Monthly90.tsx": {
+      "before": null,
+      "after": "a7e793a58c0d8a311d5d5b8e6f69813c8a710317b092dceae80de3c3cf2fd915"
+    },
+    "components/students/Schedule86.module.css": {
+      "before": "5a73f6d6aa4b5ba4f22c6595339733c3089b7149700392441bebf67504e21421",
+      "after": "e9cce9b6bf49ca675afe84341b3b0997382e1309f5aeabd0cda2fc958ab7c002"
+    },
+    "components/students/Schedule86.tsx": {
+      "before": "7fc34149baf7c3d9cf491370bdebf9985b8a2d74631852053bad0a41753717bc",
+      "after": "d098aa8c58075c5a9080c0b14c6b2f3323ce799b8f17b552b60a2abb636a3422"
+    },
+    "components/students/StudentLifecycle.tsx": {
+      "before": "a4f22a60184d37c52231ea92bb7bef2ea7374009d51cbb499e91ebdeb7113ebc",
+      "after": "6cac6779178ef8270b74732dce3652337bf91b4bc05478a98810e4b5c8a67603"
+    },
+    "lib/financeiro/expense-icons90.ts": {
+      "before": null,
+      "after": "6f3b457b65b602c68de7e958a6bac67feb98b4a9a63512528f6bfda75aa56988"
+    },
+    "lib/financeiro/monthly90.ts": {
+      "before": null,
+      "after": "ff8fb77cf4c424a468620c78b3cf403dc2ac2360452333b6a715583f693520a2"
+    },
+    "lib/financeiro/operacoes.ts": {
+      "before": "ca690f20e79b90940a38618c822c94668b1e3296ae4b64dba35983b1cf485127",
+      "after": "10b0539484486d52eb8261ed4b2efad00950e1f425ef017db35ddbb6e3e884f1"
+    },
+    "lib/financeiro/personal-sync-core.ts": {
+      "before": "0dccaf041290833e0224a39291d806346a74680be62cc12237c242d2ba50aeeb",
+      "after": "de9806e493e4e273140e795b37563ce8e0d8cdee1a7ddab876849276fc7fc3bf"
+    },
+    "lib/financeiro/rates90.ts": {
+      "before": null,
+      "after": "57a83133a1a20e4f2be93fc0fd826680190868a1fc9fe9b89d1721d56d21f1a2"
+    },
+    "lib/schedule86/plan.ts": {
+      "before": "1329b9f85c7d00b214d51a11353918e1f85da944b43cda0c1c0849dfe54bb410",
+      "after": "7cf92d947ae3dfd00b753049ba475f3a11a979e5160e12de831857fa65774c24"
+    },
+    "lib/schedule86/service.ts": {
+      "before": "ac60ff114654c0b7a2f1dc66f96ea7e37538db9142ea366894476e74c0e068e8",
+      "after": "e59e3884369f6ff540dc12ea207fc24a091d4be6242d870e147f279c77811c59"
+    },
+    "lib/students/lifecycle.ts": {
+      "before": "9b17559df2b02572c3d7532760f0acfd47408ffc0f7ecaa17c61f0abb09b95a7",
+      "after": "c7f42492242db4611d669230e76ff7067f69f3e1f420d3730019d036aa877475"
+    },
+    "types/financeiro.ts": {
+      "before": "c88f7ffa80ca7d85161c9ed52e736ecf44319a85770b8b5052d51481885e8da1",
+      "after": "8ae4d4e8170a3ff8c27c199125b3faeb4c70fbf717986f743b53b754df4e4d28"
+    },
+    "types/models.ts": {
+      "before": "7ec0b9e2574c5a8a4584ba9643b6e505e23db1df958382b9236749430455fbde",
+      "after": "cfd8b3fccd6a6cc764f9ef4f2e20a2f8bd410acff7b6fc22155c06fd8157b65a"
+    }
+  }
+}

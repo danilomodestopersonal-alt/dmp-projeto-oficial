@@ -139,6 +139,30 @@ export async function PUT(request: NextRequest) {
       await client.query("ROLLBACK");
       return NextResponse.json({ok:false,error:"Os dados mudaram em outro dispositivo. Gravação bloqueada; confira antes de atualizar."},{status:409});
     }
+    // The reviewed fee timeline is owned by the monthly editor. Saving a
+    // note, photo or another field may not drop it or change its last rate.
+    const oldById90=new Map<string,Student>((previous||[]).map((s:Student)=>[s.id,s]));
+    const altered90=(body as Student[]).filter(s=>{
+      const old=oldById90.get(s.id);
+      return !!old&&(old.monthlyAmount!==s.monthlyAmount||old.financeDueDay!==s.financeDueDay||
+        old.financialActive!==s.financialActive||old.startDate!==s.startDate);
+    });
+    if((body as Student[]).some(s=>{
+      const old=oldById90.get(s.id);
+      return canonicalRoster([s.monthlyRates90])!==canonicalRoster([old?.monthlyRates90])||
+        (old?.monthlyRates90&&s.monthlyAmount!==old.monthlyAmount);
+    })){
+      await client.query("ROLLBACK");
+      return NextResponse.json({ok:false,error:"Use Editar ao lado dos horários para mudar a mensalidade e o mês de início."},{status:409});
+    }
+    if(altered90.length){
+      const op=(await client.query("SELECT payload FROM dmp_data WHERE id = $1",["dmp_schedule86_pending"])).rows[0]?.payload?.operationId;
+      const pending=op&&(await client.query("SELECT payload FROM dmp_data WHERE id = $1",["dmp_schedule86:"+op])).rows[0]?.payload?.plan;
+      if(pending?.feeRef90&&altered90.some(s=>s.id===pending.command.studentId)){
+        await client.query("ROLLBACK");
+        return NextResponse.json({ok:false,error:"Aguarde a confirmação da mensalidade deste aluno."},{status:409});
+      }
+    }
     // The schedule API reserves the roster under the same row lock before
     // touching Google. Other changes (e.g. attendance) can still be saved.
     const schedule = scheduleGuard(Array.isArray(previous) ? previous : [], body);

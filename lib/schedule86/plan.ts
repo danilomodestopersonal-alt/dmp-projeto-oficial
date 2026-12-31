@@ -9,7 +9,7 @@ import {readSlots86,describe86,days86,hourLater87,validSlots86,type Slot86,type 
 type Event86=Record<string,any>;
 export type Step86={kind:'patch'|'insert';id:string;before?:Event86;body:Event86;exceptions?:{id:string;etag:string;status?:string;original?:number}[]};
 export type Plan86={
-  command:Command86;revision:string;
+  command:Command86;revision:string; feeRef90?:string;
   // Server-only identity of each resulting series, including untouched groups
   // in scope. Never merge Google changes on a title or a person's name.
   links87?:{id:string;day:number;start:string;ids:string[];anchor88?:string}[];
