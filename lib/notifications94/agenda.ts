@@ -53,7 +53,7 @@ export function projectAgenda94(day: string, students: Student[], google: Calend
 // Old event IDs disambiguate legacy series. Only request the fields used by the
 // attendance and roster projections. Do not bring payment, health or photo data
 // into the background job. Query after Google so a newly saved record wins.
-const rosterSQL = `SELECT (
+export const rosterSQL = (tomorrow=false) => `SELECT (
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'id', s->'id', 'name', s->'name', 'status', s->'status',
     'sessions', CASE WHEN jsonb_typeof(s->'sessions') = 'array' THEN (
@@ -63,7 +63,7 @@ const rosterSQL = `SELECT (
           THEN jsonb_build_object('id', r->'calendarEvent'->'id') END
       )), '[]'::jsonb)
       FROM jsonb_array_elements(s->'sessions') r
-      WHERE r->>'date' = $1 OR r->'calendarEvent'->>'id' IS NOT NULL
+      WHERE r->>'date' = $1 ${tomorrow ? "OR r->>'date' = $2 " : ""}OR r->'calendarEvent'->>'id' IS NOT NULL
     ) END
   )), '[]'::jsonb) FROM jsonb_array_elements(d.payload) s
 ) AS payload FROM dmp_data d WHERE d.id = 'students'`;
@@ -73,6 +73,6 @@ export async function agenda94(day: string, googleCipher: string): Promise<Agend
   // A fresh, paginated Google read with roster inheritance and retired-series
   // handling. Errors must be propagated, never translated to "no lessons".
   const events = await dailyGoogle(decryptGoogle(googleCipher), day);
-  const { rows } = await pool.query<{ payload: Student[] }>(rosterSQL, [day]);
+  const { rows } = await pool.query<{ payload: Student[] }>(rosterSQL(), [day]);
   return projectAgenda94(day, rows[0]?.payload, events);
 }

@@ -4,6 +4,7 @@ import type { Preferences94 as Prefs94 } from "@/lib/notifications94/policy";
 export type { Prefs94 };
 
 export type State94 = {
+  todoist?: boolean;
   publicKey: string;
   connected: boolean;
   active: boolean;

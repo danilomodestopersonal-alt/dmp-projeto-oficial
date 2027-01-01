@@ -402,7 +402,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
         const payload = await response.clone().json().catch(() => null);
         if (payload?.message === "Sessão inválida. Entre novamente no DMP.") {
           redirecting = true;
-          const login=new URL("/login",window.location.origin);if(widgetTarget(window.location.search))login.searchParams.set("next",window.location.pathname+window.location.search);window.location.replace(login.pathname+login.search);
+          const login=new URL("/login",window.location.origin);if(widgetTarget(window.location.search)||window.location.search==="?lembretes=1")login.searchParams.set("next",window.location.pathname+window.location.search);window.location.replace(login.pathname+login.search);
         }
       }
       return response;
@@ -420,6 +420,9 @@ const [cloudWritable, setCloudWritable] = useState(false);
     const saved=restoredNavigation(window.history.state?.dmpFinancePending?{...window.history.state,view:"finance"}:window.history.state,params.get("home")==="1"||Boolean(widgetTarget(params.toString())));
     if(params.get("home")==="1")window.history.replaceState(null,"","/app");
     async function restore(){
+      if (params.size===1 && params.get("lembretes")==="1") {
+        setView("today");setNavigationReady(true);return;
+      }
       const filter=params.get("avisosFinanceiros");
       if (params.size===1 && filter && ["1","financeSummary",...financeKinds96].includes(filter)) {
         setFinanceFilter96(filter==="1" ? "all" : filter as FinanceKind96|"financeSummary");
@@ -457,6 +460,40 @@ const [cloudWritable, setCloudWritable] = useState(false);
     if(navigationReady&&studentsLoaded&&view==="student"&&!students.some(s=>s.id===selectedStudentId)){setSelectedStudentId(null);setView("today");}
   },[navigationReady,studentsLoaded,students,view,selectedStudentId]);
 
+
+  // Navigate once to the existing dated task list without opening the editor.
+  useEffect(()=>{
+    if(!navigationReady || window.location.search!=="?lembretes=1")return;
+    const consume=()=>window.history.replaceState(window.history.state,"","/app");
+    if(view!=="today"){consume();return;}
+    if(!notesLoaded83 || !studentsLoaded)return;
+    // Agenda and summary cards can expand after the first paint. Follow
+    // that layout only during startup, yielding immediately to any user input.
+    const events=new AbortController();
+    let frame=0;
+    const align=()=>{
+      window.cancelAnimationFrame(frame);
+      frame=window.requestAnimationFrame(()=>{
+        const target=document.querySelector('section[aria-label="Compromissos com data"]') ||
+          document.getElementById("todoist-notes-panel");
+        target?.scrollIntoView({block:"start",behavior:"instant"});
+      });
+    };
+    const observer=typeof ResizeObserver==="function"?new ResizeObserver(align):null;
+    document.querySelectorAll(".home-scroll74, .home-scroll74 > *").forEach(el=>observer?.observe(el));
+    const stop=()=>{
+      events.abort();
+      observer?.disconnect();
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+    const timer=window.setTimeout(stop,4000);
+    for(const name of ["pointerdown","touchstart","keydown","wheel"])
+      window.addEventListener(name,stop,{passive:true,capture:true,signal:events.signal});
+    consume();
+    align();
+    return stop;
+  },[navigationReady,view,notesLoaded83,studentsLoaded]);
 
   // Histórico real de navegação: cada tela do DMP vira uma etapa do botão/gesto Voltar.
   useEffect(() => {

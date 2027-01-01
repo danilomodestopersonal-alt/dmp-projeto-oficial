@@ -19,11 +19,25 @@ const copy94 = {
   billDue: ["Contas a vencer", "Abra o Financeiro para conferir os prazos."],
   billLate: ["Contas a conferir", "Abra o Financeiro para ver as pendências."],
   weekly: ["Sua semana no Financeiro", "Confira o resumo dos últimos sete dias."],
+  personal: ["Próxima aula de Personal", "Toque para abrir a agenda."],
+  kids: ["Próxima aula de Tênis Kids", "Toque para abrir a agenda."],
+  appointment: ["Compromisso próximo", "Confira a agenda no DMP."],
+  tomorrow: ["Agenda de amanhã", "Toque para conferir os horários."],
+  taskTimed: ["Lembrete com horário", "Toque para abrir os lembretes no DMP."],
+  tasks: ["Lembretes pendentes", "Confira suas tarefas no DMP."],
   test: ["Aviso de teste", "O DMP conseguiu avisar você neste aparelho."]
 };
 const validKind95 = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(copy94,value);
 const home94 = "/app?home=1";
 function target94(kind, day) {
+  if (kind==="taskTimed" || kind==="tasks") return "/app?lembretes=1";
+  if (["personal","kids","appointment","tomorrow"].includes(kind)) {
+    if (typeof day!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return home94;
+    const ms=Date.parse(day+"T12:00:00Z");
+    if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0,10)!==day) return home94;
+    const date=kind==="tomorrow" ? new Date(ms+86400000).toISOString().slice(0,10) : day;
+    return "/app?widget=agenda&date="+date;
+  }
   if (["financeSummary","feeDue","feeLate","received","billDue","billLate","weekly"].includes(kind))
     return "/app?avisosFinanceiros=" + kind;
   if (validKind95(kind) && !["test","first","pending"].includes(kind)) return "/app/avisos?tipo=" + kind;
@@ -43,8 +57,9 @@ self.addEventListener("push", event => {
     if (local.slice(0,10) !== day || +local.slice(11,13) < 5 || +local.slice(11,13) >= 21) return;
   }
   const [title,body] = copy94[kind];
+  const distinct=["personal","kids","appointment","taskTimed"].includes(kind) ? "-"+info.until : "";
   event.waitUntil(self.registration.showNotification("DMP · " + title, {
-    body, icon:"/icon-192.png", tag:"dmp94-" + kind + "-" + day, data:{kind,day}
+    body, icon:"/icon-192.png", tag:"dmp94-" + kind + "-" + day + distinct, data:{kind,day}
   }));
 });
 self.addEventListener("notificationclick", event => {

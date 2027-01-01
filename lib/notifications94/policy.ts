@@ -1,7 +1,7 @@
 // Time decisions use the DMP agenda's zone, independent of the server and phone.
 export type Preferences94 = {
   first: boolean; pending: boolean; before: number; after: number;
-  days: number[]; pauseUntil: string; students?: StudentPrefs95; finance?: FinancePrefs96;
+  days: number[]; pauseUntil: string; students?: StudentPrefs95; finance?: FinancePrefs96; extras?: Extras97;
 };
 export const defaults94: Preferences94 = {
   first: false, pending: false, before: 30, after: 30, days: [0,1,2,3,4,5,6], pauseUntil: ""
@@ -29,6 +29,11 @@ export function preferences94(p: unknown): Preferences94 | null {
     const finance=financePrefs96((p as Preferences94).finance);
     if (!finance || (finance.weekly && !days.includes(finance.weekday))) return null;
     base.finance=finance;
+  }
+  if (Object.hasOwn(p,"extras")) {
+    const extras=extras97((p as Preferences94).extras);
+    if (!extras) return null;
+    base.extras=extras;
   }
   return base;
 }
@@ -101,7 +106,7 @@ export function studentPrefs95(input:unknown):StudentPrefs95|null {
   return normalized;
 }
 export const selected95 = (p?: StudentPrefs95) => p ? studentKinds95.filter(k=>p[k]) : [];
-export const enabled95 = (p:Preferences94) => p.first || p.pending || !!selected95(p.students).length || !!selected96(p.finance).length;
+export const enabled95 = (p:Preferences94) => needsGoogle97(p) || standalone97(p);
 export function allowed95(p:Preferences94, now:number) {
   const c = clock94(now);
   return enabled95(p) && c.day > p.pauseUntil && p.days.includes(c.weekday) && c.hour >= 5 && c.hour < 21;
@@ -152,4 +157,80 @@ export function financeWindow96(p:Preferences94, day:string, now:number) {
   const c=clock94(now);
   if (!p.finance || !allowed95(p,now) || day!==c.day || !scheduled96(p.finance,c.weekday).length) return null;
   return localWindow96(p.finance.time,now);
+}
+
+// P97 is optional so previously saved subscriptions retain their exact behavior.
+const switches97=["personal","kids","appointment","tomorrow","taskTimed","taskToday","taskLate"] as const;
+export type Extras97=Record<typeof switches97[number],boolean> & {
+  lessonLead:number; appointmentLead:number; taskLead:number; tomorrowTime:string; taskTime:string;
+};
+export type Start97={kind:"personal"|"kids"|"appointment";at:number};
+export type Kind97=Start97["kind"]|"tomorrow"|"taskTimed"|"tasks";
+export const defaults97:Extras97={
+  personal:false,kids:false,appointment:false,tomorrow:false,taskTimed:false,taskToday:false,taskLate:false,
+  lessonLead:15,appointmentLead:30,taskLead:10,tomorrowTime:"19:00",taskTime:"07:00"
+};
+export function extras97(input:unknown):Extras97|null {
+  if (!input || typeof input!=="object" || Array.isArray(input)) return null;
+  const p=input as Extras97;
+  const {lessonLead,appointmentLead,taskLead,tomorrowTime,taskTime}=p;
+  const leads=[5,10,15,30,45,60];
+  if (switches97.some(k=>typeof p[k]!=="boolean") ||
+      !leads.includes(lessonLead) || !leads.includes(appointmentLead) ||
+      !(taskLead===0 || leads.includes(taskLead)) ||
+      ![tomorrowTime,taskTime].every(t=>typeof t==="string" && /^(0[5-9]|1\d|20):[0-5]\d$/.test(t))) return null;
+  const normalized={...defaults97,lessonLead,appointmentLead,taskLead,tomorrowTime,taskTime};
+  for (const k of switches97) normalized[k]=p[k];
+  return normalized;
+}
+export const needsGoogle97=(p:Preferences94)=>p.first || p.pending ||
+  !!(p.extras?.personal || p.extras?.kids || p.extras?.appointment || p.extras?.tomorrow);
+export const needsTasks97=(p:Preferences94)=>!!(p.extras?.taskToday || p.extras?.taskLate || p.extras?.taskTimed);
+export const standalone97=(p:Preferences94)=>!!selected95(p.students).length || !!selected96(p.finance).length || needsTasks97(p);
+export function withoutGoogle97(p:Preferences94):Preferences94 {
+  return {...p, first:false, pending:false, ...(p.extras ? {
+    extras:{...p.extras,personal:false,kids:false,appointment:false,tomorrow:false}
+  } : {})};
+}
+
+// One daily reservation for each digest. Wake at the chosen local minute even
+// between agenda refreshes. Do not contact a provider just to wait for a digest.
+export function windows97(p:Preferences94,day:string,now:number,done:string[]) {
+  const x=p.extras;
+  if (!x || !allowed95(p,now) || day!==clock94(now).day) return {};
+  return {
+    tomorrow:x.tomorrow && !done.includes("tomorrow") ? localWindow96(x.tomorrowTime,now) : null,
+    tasks:(x.taskToday || x.taskLate) && !done.includes("tasks") ? localWindow96(x.taskTime,now) : null
+  };
+}
+
+// Group by category and actual start minute, never by the interval occupied by
+// an event or by a person's name. A move to another minute is a new start.
+export function starts97(p:Preferences94, day:string, now:number, done:string[],
+    items:(Start97 | {kind:"taskTimed";at:number})[],first:number|null=null) {
+  const sends:{key:string;kind:Kind97;until:number}[]=[];
+  let next=Infinity;
+  const x=p.extras;
+  if (!x || !allowed95(p,now) || day!==clock94(now).day) return {next,sends};
+  const seen=new Set(done);
+  for (const {kind,at} of items) {
+    if (!x[kind] || !Number.isFinite(at) || clock94(at).day!==day) continue;
+    const minute=Math.floor(at/minute94);
+    const key=kind+":"+minute;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (kind==="personal" && p.first && first!==null && minute===Math.floor(first/minute94)) {
+      const early=first-p.before*minute94;
+      // A first reminder suppressed by quiet hours must not suppress a valid later one.
+      if (clock94(early).day===day && allowed94(p,early)) continue;
+    }
+    const lead=kind==="taskTimed"?x.taskLead:kind==="appointment"?x.appointmentLead:x.lessonLead;
+    const due=(minute-lead)*minute94;
+    if (clock94(due).day!==day || !allowed95(p,due)) continue;
+    if (now<due) {next=Math.min(next,due);continue;}
+    const quiet=clock94(due).hour===20 ? (Math.floor(due/3600000)+1)*3600000 : Infinity;
+    const until=Math.min(due+5*minute94,lead ? at : Infinity,quiet);
+    if (now<until) sends.push({key,kind,until});
+  }
+  return {next,sends};
 }

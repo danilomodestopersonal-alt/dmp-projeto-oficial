@@ -2,9 +2,12 @@ import { GoogleRefreshError } from "@/lib/google-calendar";
 import { pool } from "@/lib/db";
 import { decryptGoogle } from "@/lib/widget/devices";
 import { agenda94 } from "./agenda";
+import { agenda97 } from "./agenda97";
+import { reminders97 } from "./reminders97";
 import {
   allowed95, clock94, minute94, plan94, preferences94, selected95, studentWindow95,
-  financeWindow96, scheduled96, selected96, type FinanceKind96, type Kind94, type StudentKind95
+  financeWindow96, scheduled96, type FinanceKind96, type Kind94, type StudentKind95,
+  starts97, windows97, standalone97, withoutGoogle97, needsGoogle97, type Kind97
 } from "./policy";
 import { studentDataSQL95, students95 } from "./students95";
 import { finance96, sql96 } from "./finance96";
@@ -44,13 +47,13 @@ async function process94(row:Work94, day:string) {
   }
   let warning = row.warning === uncertain ? uncertain : "";
   const studentFailure = "Não foi possível conferir os avisos dos alunos. Consulte a lista de hoje no DMP.";
-  const send = async (kind:Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary",until:number) => {
+  const send = async (kind:Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary" | Kind97,until:number,key:string=kind) => {
     const sub=subscription94(JSON.parse(decryptGoogle(row.subscription_cipher)));
     if (!sub || destination94(sub)!==row.destination) throw Error("Inscrição inválida.");
     const keys=await signing94();
     const current=Date.now();
     if (current>=until || !allowed95(p,current) || day!==clock94(current).day ||
-        !await reserve94(row.revision,day,kind)) return true;
+        !await reserve94(row.revision,day,key)) return true;
     const result=await transmit94(sub,keys,kind,until);
     if (result==="expired") {
       await pool.query("DELETE FROM dmp_push94 WHERE revision=$1",[row.revision]);
@@ -98,21 +101,75 @@ async function process94(row:Work94, day:string) {
       next=Math.min(next,Date.now()+minute94);
     }
   }
-  if ((p.first && !row.done.includes("first")) || (p.pending && !row.done.includes("pending"))) {
+  const x=p.extras;
+  const windows=windows97(p,day,now,row.done);
+  const daily=windows.tasks, preview=windows.tomorrow;
+  const wantTasks=!!daily && daily.due<=now;
+  const wantTomorrow=!!preview && preview.due<=now;
+  if (daily && !wantTasks) next=Math.min(next,daily.due);
+  if (preview && !wantTomorrow) next=Math.min(next,preview.due);
+
+  // Re-read the live sources when a start is due. Only minute/category keys
+  // survive the tick. Never queue a cached title, assignment or task.
+  const agendaTimers=!!(x?.personal || x?.kids || x?.appointment);
+  if (agendaTimers || x?.taskTimed) {
+    const interval=5*minute94;
+    next=Math.min(next,(Math.floor(now/interval)+1)*interval);
+  }
+  const needBase=(p.first && !row.done.includes("first")) || (p.pending && !row.done.includes("pending"));
+  const wantGrid=agendaTimers || wantTomorrow;
+  // Start both reads concurrently. A failure in one source leaves the other active.
+  const tasks=x && (x.taskTimed || wantTasks) ? reminders97(day).catch(()=>null) : null;
+  const agenda=wantGrid ? agenda97(day,row.google_cipher,wantTomorrow,
+    !!x?.kids || wantTomorrow,!!x?.appointment || wantTomorrow).then(value=>({value}),error=>({error})) : null;
+  if (tasks && x) {
     try {
-      const data=await agenda94(day,row.google_cipher);
+      const list=await tasks;
+      if (!list) throw Error("Lembretes indisponíveis.");
+      const timed=starts97(p,day,Date.now(),row.done,list.starts.map(at=>({kind:"taskTimed",at})));
+      next=Math.min(next,timed.next);
+      const digest=wantTasks && daily && ((list.today && x.taskToday) || (list.late && x.taskLate));
+      // A single notification opens the same task board if both timers coincide.
+      if (digest && daily && !await send("tasks",daily.until)) return;
+      for (const {key,kind,until} of timed.sends) {
+        if (digest && daily && Date.now()<daily.until) {
+          await reserve94(row.revision,day,key);
+        } else if (!await send(kind,until,key)) return;
+      }
+    } catch {
+      if (!warning) warning="Não foi possível conferir os lembretes. Confira a conexão do Todoist.";
+      next=Math.min(next,Date.now()+minute94);
+    }
+  }
+
+  if (needBase || agenda) {
+    try {
+      const result=agenda ? await agenda : null;
+      if (result && "error" in result) throw result.error;
+      const grid=result?.value;
+      const data=grid ? grid.today : await agenda94(day,row.google_cipher);
       const plan=plan94(p,day,data,Date.now());
       next=Math.min(next,plan.next);
       for (const {kind,until} of plan.sends) {
         if (!row.done.includes(kind) && !await send(kind,until)) return;
       }
+      if (grid) {
+        if (grid.kidsError || grid.appointmentsError) {
+          if (!warning) warning="Há horários do DMP que ainda não puderam ser conferidos. Consulte a agenda.";
+          next=Math.min(next,Date.now()+minute94);
+        }
+        const timed=starts97(p,day,Date.now(),row.done,grid.starts,data.first);
+        next=Math.min(next,timed.next);
+        for (const {kind,key,until} of timed.sends) if (!await send(kind,until,key)) return;
+        if (wantTomorrow && preview && grid.tomorrow && !await send("tomorrow",preview.until)) return;
+      }
     } catch (e) {
       if (e instanceof GoogleRefreshError && e.reauth) {
         // Drop the revoked grant. Standalone student reminders have no Google dependency.
-        if (selected95(p.students).length || selected96(p.finance).length) {
+        if (standalone97(p)) {
           await pool.query(`UPDATE dmp_push94 SET google_cipher='', prefs=$2::jsonb,
             next_check=$3,warning=$4 WHERE revision=$1`,
-            [row.revision,JSON.stringify({...p,first:false,pending:false}),new Date(next),
+            [row.revision,JSON.stringify(withoutGoogle97(p)),new Date(next),
               "Avisos da agenda desligados. Reconecte o Google Agenda e escolha os avisos de aula novamente."]);
         } else {
           await pool.query(`UPDATE dmp_push94 SET next_check='infinity',google_cipher='',
@@ -125,7 +182,7 @@ async function process94(row:Work94, day:string) {
       if (!warning) warning=failure;
     }
   }
-  if (!warning && !p.first && !p.pending && row.warning.startsWith("Avisos da agenda desligados.")) warning=row.warning;
+  if (!warning && !needsGoogle97(p) && row.warning.startsWith("Avisos da agenda desligados.")) warning=row.warning;
   await update(next,warning);
 }
 

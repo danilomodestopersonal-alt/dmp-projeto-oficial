@@ -1,0 +1,62 @@
+{
+  "base": "02b64770c359fc4b930779ff2170cf940c68337f",
+  "baseTree": "7504311d24d54bb4cf2c17c89aa1eb4c7b683b14",
+  "files": {
+    "app/api/settings/notifications/route.ts": {
+      "before": "13c7cb00b9a3301eb86b330ecf04d395230ad46fe4b0e7a9b96d61a24bb6ab00",
+      "after": "3a1bbcc0f47020e6d5b227a0da945ffc87f2df10aa74ef37d7fd1750649e602a"
+    },
+    "components/DmpApp.tsx": {
+      "before": "9ab420d3edc3e8b31027d8a98db18b6a6232e9e04ccec08eda4b32184302751e",
+      "after": "73ff39512ff8a08f23d06293545dce2a9c9fc129f58a30bf0ba53fde5c8de7f8"
+    },
+    "components/settings/Notifications94.module.css": {
+      "before": "96c00dff7bb29cda86ee837ac193a21da8a2818cb292f0e7b1b218093c722dc1",
+      "after": "11885e1a4c14a36a0bfcea5f7cc568bd7d896bf0db951f083fe722ce32f5e44e"
+    },
+    "components/settings/Notifications94.tsx": {
+      "before": "36ea5addc6cc33604eefa8ad89e3842d64bb04dcb3eafd1d7655412110c8b4f8",
+      "after": "ed6af6eb09f1571027dfb017996afc6d0d01c6a97d8af8eb8a6baf09d193330c"
+    },
+    "components/settings/notificationClient94.ts": {
+      "before": "d8fdbd006578d484f4a0a2963f7822a7b3de4b46a5d67f19da98a68f61c4d751",
+      "after": "00387e3057e08dcf9898b576abf79dc73a6de8c21484211c17dca28d5cf96af2"
+    },
+    "lib/notifications94/agenda.ts": {
+      "before": "01045aeebf9ea0ae0ce6bd4da85fe2950d4e9cd16950fff3389ecce351a04030",
+      "after": "f7468a58044cadec204261c23e4a5bbd75ef8cb1704e2e06b450fa296d3229fe"
+    },
+    "lib/notifications94/agenda97.ts": {
+      "before": null,
+      "after": "867328014f8e9362230ea2817b6e538786f8ea937aa0dbe4bf77ed89d40d2347"
+    },
+    "lib/notifications94/disconnect.ts": {
+      "before": "222f700e851a1803de5b270e2dc25862ca3718dcdec09a82aece7516cb5c1fbe",
+      "after": "8b64e131f1c813b4fbff0ac68a6af04a32e3ba25a91d4c58e8d01a599e824b8d"
+    },
+    "lib/notifications94/policy.ts": {
+      "before": "adb1007e4330859f0222002558f46754db93bf26b129ddfd0c671993e69be8b8",
+      "after": "90b2448572eaac995f9f096f28da1c44453291a6744a469eb824a7679dfab10f"
+    },
+    "lib/notifications94/push.ts": {
+      "before": "d80dd0a1d3c2a74fe2ba26bdc6640abb24c379b2d2aeba572df937fa77c29ff5",
+      "after": "7f8c9b18e4537abb3f822e97659f69b48aab993c7654e307160fd1c046664ffc"
+    },
+    "lib/notifications94/reminders97.ts": {
+      "before": null,
+      "after": "f250037dc9b4b3c5bf1c5c037d8efb33a5a22c8dd1d2dd301fa549ecf6b9e373"
+    },
+    "lib/notifications94/worker.ts": {
+      "before": "7e46b0aa0f09a06653c674baad945a7a70217e95b01058ae22a47bdd4cffb07f",
+      "after": "15dae91ecd268c398cb51667fec028bdfd28a4f0bda5ccc79c63c7647fd4de22"
+    },
+    "lib/widget/links.ts": {
+      "before": "594840753e2edb102c84e28befed9daa48bcf78c0950d1f1f061b4cc7d208fa6",
+      "after": "8b805b20ba4c216f6b772561295ae248dabe4091d2466811aabe1e287a05eb28"
+    },
+    "public/dmp-push94.js": {
+      "before": "61fd52bddf4a1660bdc1a1bb69b41642ded0e29144b5ebf9d0fed37ddbad1232",
+      "after": "68e946201159ee524727ca4e3243c8dd70bd5eac5aef66ee0551fd529cfe9807"
+    }
+  }
+}

@@ -46,8 +46,18 @@
 .issue, .success, .warning { padding: 11px 13px; border-radius: 11px; font-weight: 600 }
 .issue { color: #902e18; background: #fff1ec }
 .warning { color: #71460f; background: #fff6de }
-.columns, .categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
-.categories { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.columns, .categories, .planner, .agendaGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+.planner { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
+.planner h4 { margin: 12px 0 0; color: #407268; font-weight: 750; font-size: 13px; line-height: 1.4 }
+.planner .tasks h4 { color: #8d482a }
+.planner .tasks .heading { background: #fff2e9 }
+.planner .tasks .heading svg { color: #b74f24 }
+.planner .row input { width: 132px; background: #f8fbf8; font-weight: 650 }
+.planner .row select { font-size: 15px }
+.planner .row .timing { margin-block: 4px }
+.agendaGrid { column-gap: 28px }
+.agendaGrid > div { min-width: 0 }
+.agenda + .row { border-top: 1px solid #e0e9e2 }
 .category { min-width: 0; border: 1px solid #d9e4db; border-radius: 14px; padding: 0 14px 6px }
 .category .heading {
   margin: 0 -14px;
@@ -62,10 +72,10 @@
   background: #edf5f1;
 }
 .heading svg { flex: none; color: #0b6553 }
-.category:nth-child(2) .heading { background: #f0f7df }
-.category:nth-child(2) .heading svg { color: #547419 }
-.category:nth-child(3) .heading { background: #edf5fc }
-.category:nth-child(3) .heading svg { color: #1a6191 }
+.categories > .category:first-child .heading { background: #f0f7df }
+.categories > .category:first-child .heading svg { color: #547419 }
+.categories > .category:last-child .heading { background: #edf5fc }
+.categories > .category:last-child .heading svg { color: #1a6191 }
 .finance .head {
   margin-inline: -14px;
   padding: 3px 14px;
@@ -142,21 +152,17 @@
 .actions .stop { margin-right: auto; color: #923521; border-color: #e1c8bc }
 .actions .stop:hover:enabled { background: #fff4ef }
 @container (max-width: 860px) {
-  .categories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .planner { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .financeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .financeGrid .schedule { grid-column: 1 / -1 }
-  .category:first-child { grid-column: 1 / -1 }
-  .agenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px }
-  .agenda .row { border-top: 0 }
   .actions { justify-content: flex-start }
 }
 @container (max-width: 640px) {
-  .categories, .columns { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .categories, .columns, .agendaGrid { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .financeGrid { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0 }
   .financeGrid > div + div:not(.schedule) { border-top: 1px solid #e0e9e2 }
   .finance .head { padding-block: 2px }
-  .agenda { display: block }
-  .agenda .row + .row { border-top: 1px solid #e0e9e2 }
+  .agendaGrid > div + div { border-top: 1px solid #d9e4db }
   .actions { display: grid; grid-template-columns: minmax(0, 1fr) }
   .actions button { width: 100% }
   .actions .stop { order: 1 }

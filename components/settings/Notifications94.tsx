@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { permission94, request94, subscribe94, currentSubscription94, type Prefs94, type State94 } from "./notificationClient94";
-import { defaults95, studentKinds95, type StudentKind95, type StudentPrefs95,
-  defaults96, selected96, type FinanceKind96, type FinancePrefs96 } from "@/lib/notifications94/policy";
+import { defaults95, type StudentKind95, type StudentPrefs95,
+  defaults96, type FinanceKind96, type FinancePrefs96,
+  defaults97, enabled95, needsGoogle97, needsTasks97, type Extras97 } from "@/lib/notifications94/policy";
 import sections from "./SettingsSections.module.css";
 import styles from "./Notifications94.module.css";
 
@@ -27,6 +28,13 @@ const financeLabels: Record<FinanceKind96, string> = {
   feeDue: "Mensalidades a vencer", feeLate: "Mensalidades atrasadas", received: "Pagamentos recebidos",
   billDue: "Contas a vencer", billLate: "Contas vencidas", weekly: "Resumo semanal"
 };
+const eventLabels = {
+  personal: "Aulas de Personal", kids: "Aulas de Tênis Kids", appointment: "Compromissos",
+  tomorrow: "Agenda de amanhã", taskTimed: "Tarefas com horário", taskToday: "Tarefas de hoje",
+  taskLate: "Tarefas atrasadas"
+};
+type EventKind97 = keyof typeof eventLabels;
+const leadMinutes = [5, 10, 15, 30, 45, 60];
 const validTime = (time: string) => /^(0[5-9]|1[0-9]|20):[0-5][0-9]$/.test(time);
 const leadDays = [1, 3, 7, 14];
 function heading(title: string, path: string) {
@@ -86,18 +94,19 @@ function Manager() {
 
   const blocked = permission === "denied" || permission === "unsupported";
   const students = draft.students ?? defaults95;
-  const selected = studentKinds95.filter(kind => students[kind]);
   const finance = draft.finance ?? defaults96;
-  const selectedFinance = selected96(finance).length > 0;
-  const needsAgenda = draft.first || draft.pending;
-  const enabled = needsAgenda || !!selected.length || selectedFinance;
+  const extras = draft.extras ?? defaults97;
+  const needsAgenda = needsGoogle97(draft);
+  const blockedTasks = needsTasks97(draft) && saved.todoist === false;
+  const enabled = enabled95(draft);
   const badTime = !validTime(students.time);
   const badFinanceTime = !validTime(finance.time);
   const badWeeklyDay = finance.weekly && !draft.days.includes(finance.weekday);
-  const needsConnection = (saved.prefs.first || saved.prefs.pending) && !saved.connected;
+  const needsConnection = needsGoogle97(saved.prefs) && !saved.connected;
   const staleDate = !!draft.pauseUntil && draft.pauseUntil < today();
   const canSave = !busy && enabled && !!draft.days.length && !staleDate && !blocked && !badTime &&
-    !badFinanceTime && !badWeeklyDay && (!needsAgenda || saved.connected);
+    !badFinanceTime && !badWeeklyDay && (!needsAgenda || saved.connected) &&
+    !blockedTasks && validTime(extras.tomorrowTime) && validTime(extras.taskTime);
   const pause = saved.prefs.pauseUntil >= today();
   const status = !saved.active ? "Desligadas" : blocked ? "Bloqueadas" :
     needsConnection ? "Conecte a agenda" :
@@ -150,12 +159,20 @@ function Manager() {
   function changeFinance(changes: Partial<FinancePrefs96>) {
     update({ finance: { ...finance, ...changes } });
   }
-  function toggle(key: StudentKind95 | FinanceKind96 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
+  function changeExtras(changes: Partial<Extras97>) {
+    const next = { ...extras, ...changes };
+    // Never let an incomplete time block saving other categories once its switch is off.
+    if (!next.tomorrow && !validTime(next.tomorrowTime)) next.tomorrowTime = defaults97.tomorrowTime;
+    if (!next.taskToday && !next.taskLate && !validTime(next.taskTime)) next.taskTime = defaults97.taskTime;
+    update({ extras: next });
+  }
+  function toggle(key: StudentKind95 | FinanceKind96 | EventKind97 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
     const agenda = key === "first" || key === "pending";
     return <button type="button" aria-label={title} role="switch" aria-checked={checked}
       disabled={!!busy} className={styles.switch} data-toggle94={agenda ? key : undefined}
       data-toggle95={Object.hasOwn(labels, key) ? key : undefined}
-      data-toggle96={Object.hasOwn(financeLabels, key) ? key : undefined} onClick={onClick}>
+      data-toggle96={Object.hasOwn(financeLabels, key) ? key : undefined}
+      data-toggle97={Object.hasOwn(eventLabels, key) ? key : undefined} onClick={onClick}>
       <strong>{title}</strong><span aria-hidden="true" />
     </button>;
   }
@@ -198,6 +215,28 @@ function Manager() {
       {students[kind] && kind === "dueAssessment" && period("leadAssessment", leadDays, "Antecedência da avaliação")}
     </div>;
   }
+  function eventToggle(key: EventKind97) {
+    return toggle(key, eventLabels[key], extras[key], () => changeExtras({ [key]: !extras[key] }));
+  }
+  function advance(key: "taskLead" | "lessonLead" | "appointmentLead", title: string) {
+    const times = key === "taskLead" ? [0, ...leadMinutes] : leadMinutes;
+    return <label className={styles.timing}>{title}
+      <select data-rule97={key} value={extras[key]} disabled={!!busy}
+        onChange={e => changeExtras({[key]: Number(e.target.value)})}>
+        {times.map(n => <option value={n} key={n}>{n ? n + " min antes" : "Na hora"}</option>)}
+      </select>
+    </label>;
+  }
+  function schedule(key: "taskTime" | "tomorrowTime", title: string) {
+    const invalid = !validTime(extras[key]);
+    return <>
+      <label className={styles.timing}>{title}
+        <input type="time" data-rule97={key} min="05:00" max="20:59" value={extras[key]}
+          disabled={!!busy} aria-invalid={invalid} onChange={e => changeExtras({[key]: e.target.value})} />
+      </label>
+      {invalid && <p className={styles.issue} role="alert">Escolha um horário entre 05h00 e 20h59.</p>}
+    </>;
+  }
   function financeItem(kind: FinanceKind96) {
     return <div className={styles.row}>
       {toggle(kind, financeLabels[kind], finance[kind], () => changeFinance({ [kind]: !finance[kind] }))}
@@ -221,7 +260,7 @@ function Manager() {
         <div className={styles.title}><h2>Central de notificações</h2>
           <span className={saved.active && !needsConnection && !pause && !blocked ? styles.on : styles.off}>{status}</span>
         </div>
-        <p>Escolha o que receber neste aparelho. Os nomes dos alunos ficam dentro do DMP.</p>
+        <p>Escolha o que receber neste aparelho. Nomes, valores e textos das tarefas ficam dentro do DMP.</p>
       </div>
       <a href="/app/avisos" target="_blank" rel="noopener noreferrer" aria-label="Ver avisos de hoje em outra aba">
         Ver avisos de hoje
@@ -233,13 +272,65 @@ function Manager() {
       ? "O navegador bloqueou os avisos. Permita as notificações nas configurações deste site e reabra esta seção."
       : "Este navegador não oferece notificações. Abra o DMP no Chrome atualizado, fora da janela anônima."}</p>}
     {saved.warning && <p className={styles.warning}>{saved.warning}</p>}
-    <div className={styles.categories}>
-      <article className={styles.category}>
+    <div className={styles.planner} data-planner97="">
+      <article className={styles.category} aria-label="Agenda">
         {heading("Agenda", "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2")}
-        <div className={styles.agenda}>{reminder(true)}{reminder(false)}</div>
-        <p className={styles.note}>Somente em dias de aula de Personal. O segundo aviso só chega se faltar registrar presença.</p>
-        {!saved.connected && <p className={styles.warning}>Conecte o Google Agenda para usar estes dois avisos. Os outros funcionam sem ele.</p>}
+        <div className={styles.agendaGrid}>
+          <div>
+            <h4>Hoje e amanhã</h4>
+            <div className={styles.agenda}>
+              {reminder(true)}{reminder(false)}
+              <p>Os dois avisos consideram só aulas de Personal. O segundo só chega se faltar registrar presença.</p>
+            </div>
+            <div className={styles.row}>
+              {eventToggle("tomorrow")}
+              {extras.tomorrow && <>
+                {schedule("tomorrowTime", "Receber hoje às")}
+                <p>Inclui as aulas e os compromissos de amanhã, até os de dia inteiro.</p>
+              </>}
+            </div>
+          </div>
+          <div>
+            <h4>Antes de começar</h4>
+            <div className={styles.row}>
+              {eventToggle("personal")}
+              {eventToggle("kids")}
+              {(extras.personal || extras.kids) && <>
+                {advance("lessonLead", "Aulas")}
+                {extras.personal && draft.first && <p>Se “Início do dia” cobrir a primeira aula, o DMP evita repetir o aviso.</p>}
+              </>}
+            </div>
+            <div className={styles.row}>
+              {eventToggle("appointment")}
+              {extras.appointment && advance("appointmentLead", "Compromissos")}
+            </div>
+            <p>Um aviso por tipo e horário de início. Para tarefas do Todoist, use Lembretes.</p>
+          </div>
+        </div>
+        {!saved.connected && <p className={styles.warning}>Conecte o Google Agenda para usar os avisos desta seção. Os demais funcionam sem ele.</p>}
       </article>
+      <article className={styles.category + " " + styles.tasks} aria-label="Lembretes">
+        {heading("Lembretes", "M18 9a6 6 0 0 0-12 0c0 5-2.5 6-2.5 7.5 0 .9 1 1 1.6 1h13.8c.6 0 1.6-.1 1.6-1C20.5 15 18 14 18 9ZM10 20a2.3 2.3 0 0 0 4 0M12 2v1")}
+        <h4>Caixa de entrada do Todoist</h4>
+        <div className={styles.row}>
+          {eventToggle("taskTimed")}
+          {extras.taskTimed && advance("taskLead", "Avisar")}
+        </div>
+        <div className={styles.row}>
+          {eventToggle("taskToday")}
+          {eventToggle("taskLate")}
+          {(extras.taskToday || extras.taskLate) && <>
+            {schedule("taskTime", "Resumo diário às")}
+            <p>{extras.taskToday && extras.taskLate ? "Um único aviso reúne as duas listas." : "Só se houver tarefas pendentes."}</p>
+          </>}
+        </div>
+        <p>Atrasadas são as tarefas que venceram antes de hoje. As concluídas ou sem data ficam de fora.</p>
+        {saved.todoist === false && <p className={styles.warning} role={blockedTasks ? "alert" : undefined}>
+          Todoist indisponível.{blockedTasks && " Desligue os lembretes para salvar as outras opções."}
+        </p>}
+      </article>
+    </div>
+    <div className={styles.categories}>
       <article className={styles.category}>
         {heading("Alunos e treinos", "M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M16 4a4 4 0 0 1 0 7m2 3a4 4 0 0 1 3 4v2")}
         {item("renew")}{item("missingPlan")}{item("absences")}{item("birthday")}
@@ -270,7 +361,7 @@ function Manager() {
         </div>
         {badTime && <p className={styles.issue} role="alert">Escolha um horário entre 05h00 e 20h59.</p>}
         <p>{students.mode === "summary" ? "Os avisos selecionados chegam juntos, se houver algo a conferir." :
-          "Cada tipo reúne todos os alunos que precisam da sua atenção."} A agenda segue os horários das aulas.</p>
+          "Cada tipo reúne todos os alunos que precisam da sua atenção."}</p>
       </div>
       <div className={styles.schedule}>
         <strong>Dias de envio para todos os avisos</strong>
