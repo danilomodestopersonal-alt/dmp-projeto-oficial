@@ -35,7 +35,7 @@ export async function POST(request:NextRequest){
     if(needsPasswordUpgrade(row.passwordHash)){
       await db.query("UPDATE dmp_data SET payload=payload||$2::jsonb,updated_at=NOW() WHERE id=$1",[DATA_ID,JSON.stringify({passwordHash:await hashPassword(password)})]);
     }
-    const token=await createSession(db);
+    const token=await createSession(db,request.cookies.get("dmp_session")?.value);
     if(keys.protected){
       grant93(keys,hash93(token));
       await saveKeys93(db,keys);

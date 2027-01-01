@@ -1,0 +1,116 @@
+.wrapper {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
+  color: #486258;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.wrapper h2, .wrapper p { margin: 0 }
+.wrapper h2 { font-size: 18px; color: #143e34 }
+.wrapper strong, .pause label { color: #143e34; font-size: 15px; font-weight: 750 }
+.wrapper button, .wrapper select, .wrapper input {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 13px;
+  color: #16493f;
+  background: #fff;
+  border: 1px solid #c9d8d0;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: normal;
+}
+.wrapper select, .wrapper input { cursor: pointer; font-size: 16px; padding: 8px }
+.wrapper :is(button, select, input):focus-visible { outline: 3px solid #377765; outline-offset: 2px }
+.wrapper button:disabled { opacity: .52; cursor: default }
+.wrapper button:hover:enabled { background-color: #ebf5ed }
+.head > div, .timing, .pause, .pause label, .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.head p { margin-top: 5px }
+.on, .off { padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 13px }
+.on, .success { background: #e7f7eb; color: #125238 }
+.off { background: #eef2ef; color: #425e54 }
+.issue, .success, .warning { padding: 11px 13px; border-radius: 11px; font-weight: 600 }
+.issue { color: #902e18; background: #fff1ec }
+.warning { color: #71460f; background: #fff6de }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px }
+.options { display: grid; gap: 10px }
+.reminder {
+  border: 1px solid #d9e4db;
+  border-radius: 13px;
+  padding: 5px 14px 12px;
+  display: grid;
+  gap: 5px;
+}
+.reminder:has([aria-checked=true]) { border-color: #85b9a4; background: #f3faf5 }
+.wrapper .switch {
+  width: 100%;
+  padding: 6px 0;
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  border: 0;
+  background: transparent;
+}
+.switch span { display: block; padding: 3px; width: 44px; height: 26px; background: #74877f; border-radius: 24px }
+.switch span::after { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: white }
+.switch[aria-checked=true] span { background: #10634d }
+.switch[aria-checked=true] span::after { margin-left: auto; background: #dcfa86 }
+.timing { font-weight: 550; color: #274d41 }
+.reminder p { font-size: 13px }
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  background: #f3f7f4;
+  border-radius: 13px;
+  padding: 16px;
+}
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 476px }
+.days button { padding: 6px 0; font-size: 13px }
+.days [aria-pressed=true] { background: #d9f4bb; border-color: #a1cb7e; color: #174833 }
+.days [aria-pressed=true]:hover:enabled { background: #c3e9a3 }
+.pause { border-top: 1px solid #d4e4da; padding-top: 14px; margin-top: 6px }
+.pause input { width: 162px; font-weight: 550 }
+.access { font-size: 13px; max-width: 100ch }
+.actions { justify-content: flex-end }
+.actions .main { color: #fff; border-color: transparent; background: #135545 }
+.actions .main:hover:enabled { background: #093d32 }
+.actions .stop { margin-right: auto; color: #923521; border-color: #e1c8bc }
+.actions .stop:hover:enabled { background: #fff4ef }
+@container (max-width: 800px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .actions { justify-content: flex-start }
+}
+@container (max-width: 620px) {
+  .options { grid-template-columns: minmax(0, 1fr) }
+  .actions { display: grid; grid-template-columns: minmax(0, 1fr) }
+  .actions button { width: 100% }
+  .actions .stop { order: 1 }
+  .schedule { gap: 8px; padding: 12px }
+  .pause { padding-top: 10px; margin-top: 2px }
+}
+@container (max-width: 342px) {
+  .days { gap: 3px }
+  .reminder { padding-inline: 10px }
+}
+@media (max-width: 620px) { .wrapper { padding: 12px; gap: 12px } }
+@container (max-width: 298px) {
+  .days button span { display: none }
+  .switch svg { display: none }
+  .wrapper .switch { grid-template-columns: minmax(0, 1fr) auto }
+}

@@ -21,13 +21,15 @@
     "pg": "^8.22.0",
     "react": "19.0.9",
     "react-dom": "19.0.9",
-    "tesseract.js": "7.0.0"
+    "tesseract.js": "7.0.0",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@types/node": "22.13.10",
     "@types/pg": "^8.20.4",
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",
+    "@types/web-push": "3.6.4",
     "typescript": "5.8.2"
   },
   "overrides": {

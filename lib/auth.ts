@@ -20,12 +20,16 @@ export async function ensureSessionTable(){
 }
 // Called with the credential row locked by login/change-access. Expired
 // tokens are removed on issuance, not on every authenticated read.
-export async function createSession(client?:Queryable){
+export async function createSession(client?:Queryable, previous?:string){
   if(!client)await ensureSessionTable();
   const db=client||pool;
   const token=randomBytes(32).toString("hex");
   await db.query("DELETE FROM dmp_sessions WHERE expires_at <= NOW()");
   await db.query("INSERT INTO dmp_sessions (token_hash,expires_at) VALUES ($1,NOW()+INTERVAL '7 days')",[hashToken(token)]);
+  // A successful re-login replaces this browser's cookie. Retire only
+  // that former session and the alerts bound to it, in the same transaction.
+  if (client && tokenFormat(previous))
+    await db.query("DELETE FROM dmp_sessions WHERE token_hash = $1",[hashToken(previous)]);
   return token;
 }
 export async function isValidSessionToken(token:string|undefined|null,client?:Queryable){

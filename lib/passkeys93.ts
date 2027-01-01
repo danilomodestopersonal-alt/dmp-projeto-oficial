@@ -160,7 +160,7 @@ export async function keyAction93(req: NextRequest, settings:boolean) {
     const s=readKeys93(owner);
     const stamp=stampOf(owner,s);
     if(pending&&pending.stamp!==stamp) fail(409,retry);
-    const response=await perform(db,owner,s,stamp,binding,body,action,pending);
+    const response=await perform(db,owner,s,stamp,binding,body,action,pending,req.cookies.get("dmp_session")?.value);
     await db.query("COMMIT");
     if(!settings) response.cookies.set(COOKIE,action==="loginStart"?secret:"",{
       httpOnly:true,secure:true,sameSite:"strict",path:"/api/auth/passkeys",maxAge:action==="loginStart"?180:0
@@ -173,11 +173,11 @@ export async function keyAction93(req: NextRequest, settings:boolean) {
 }
 
 async function perform(db:PoolClient,owner:Owner93,s:Keys93,stamp:string,binding:string,
-                       body:Input,action:string,p?:Pending) {
+                       body:Input,action:string,p?:Pending,previous?:string) {
   if(action==="loginStart") return ok(await ask(db,"loginFinish",binding,{stamp}));
   if(action==="loginFinish") {
     await assertion(s.keys,s.handle,p!.challenge!,body,true);
-    const token=await createSession(db);
+    const token=await createSession(db,previous);
     grant93(s,hash93(token));
     await saveKeys93(db,s);
     const reply=ok();
