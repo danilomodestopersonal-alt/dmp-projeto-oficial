@@ -9,7 +9,7 @@ async function prepare(){
   )`).then(()=>{}).catch(error=>{ready=undefined;throw error;});
   await ready;
 }
-export async function reserveAuthAttempt(scope:"login"|"change-access"){
+export async function reserveAuthAttempt(scope:"login"|"change-access"|"revoke-sessions"){
   await prepare();
   const result=await pool.query(`INSERT INTO dmp_auth_attempts(scope,attempts,expires_at)
     VALUES($1,1,NOW()+INTERVAL '60 seconds')

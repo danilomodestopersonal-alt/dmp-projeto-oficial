@@ -1,0 +1,111 @@
+.panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: #173f35;
+  border: 1px solid #d6e1d9;
+  border-radius: 14px;
+  background: #fff;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.panel h2, .panel p, .panel dl, .panel dd, .panel ul { margin: 0 }
+.panel button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 14px;
+  border-radius: 11px;
+  border: 1px solid #c9d8d0;
+  color: #16493f;
+  background: white;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: normal;
+}
+.panel button:hover:enabled { background: #eff6f3 }
+.panel button:focus-visible, .form input:focus-visible { outline: 3px solid #337767; outline-offset: 2px }
+.panel button:disabled, .panel button[aria-disabled=true] { opacity: .55; cursor: default }
+.panel .toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  text-align: left;
+}
+.toggle svg { flex: none }
+.toggle[aria-expanded=true] svg { transform: rotate(180deg) }
+.body {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 0 18px 18px;
+  color: #486258;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.tools, .identity, .form > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tools, .body ul, .form { width: 100% }
+.tools p { flex: 1 1 400px }
+.body ul { padding: 0; list-style: none }
+.body li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) 96px;
+  align-items: center;
+  border-top: 1px solid #dfebe5;
+  padding: 14px 0;
+  gap: 14px;
+}
+.body li:last-child { border-bottom: 1px solid #dfebe5 }
+.identity { gap: 6px 10px; color: #173f35; font-size: 15px }
+.identity span {
+  padding: 4px 9px;
+  border-radius: 30px;
+  color: #11573e;
+  background: #e3f5e9;
+  font-size: 13px;
+  font-weight: 700;
+}
+.body dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+.body dt { font-size: 13px }
+.body dd { color: #213d34; font-weight: 600 }
+.panel .end { color: #923521; border-color: #e1c8bc }
+.panel .end:hover:enabled { background: #fff4ef }
+.form {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: #f5f8f6;
+  border-radius: 12px;
+}
+.form strong, .form label { color: #173f35; font-weight: 700 }
+.form input { display: block; margin-top: 6px; font-size: 16px; max-width: 360px }
+.panel .confirm { color: #fff; background: #953827; border-color: transparent }
+.panel .confirm:hover:enabled { background: #7a2b1c }
+.error, .success { width: 100%; padding: 12px; border-radius: 10px; font-weight: 600 }
+.error { color: #912e1b; background: #fff1ec }
+.success { color: #165939; background: #eaf7ef }
+@container (min-width: 501px) and (max-width: 809px) {
+  .body li { grid-template-columns: minmax(0, 1fr) 96px }
+  .body dl { grid-column: 1 / -1; grid-row: 2 }
+  .body li > .end { grid-column: 2; grid-row: 1 }
+}
+@container (max-width: 500px) {
+  .panel .toggle { padding: 12px }
+  .body { padding: 0 12px 14px }
+  .body li { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .body dl { grid-template-columns: 1fr; gap: 6px }
+  .body dl div { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px }
+  .body button { width: 100% }
+  .form { padding: 10px }
+}

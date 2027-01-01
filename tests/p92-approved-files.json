@@ -1,0 +1,38 @@
+{
+  "base": "b910f939b0c7687480abfdc8def038b9eea5b04e",
+  "baseTree": "6e5ac72cfd1989b14d80b826fdfe4e3a1516f720",
+  "files": {
+    "app/api/settings/sessions/route.ts": {
+      "before": null,
+      "after": "0e482a0424ba0b6195d6ee16a48b8496a9911f199450e7ef680e295314fa951d"
+    },
+    "app/api/settings/sessions/seen/route.ts": {
+      "before": null,
+      "after": "8793d8a3c7275cc80f26b5120f2289fc0361b57777ab53d08774bb99be964d63"
+    },
+    "components/DmpApp.tsx": {
+      "before": "b18360e98b3b3a0444a3518c859d7208f20ff66944cd359e2e0acdc72983ca9f",
+      "after": "db09a2a13f3ed9104caeec93d73566cd1d2d822fd13d56e9eb920ca81802bb26"
+    },
+    "components/settings/Sessions92.module.css": {
+      "before": null,
+      "after": "786151796ec2519128302a002478b5c3291b060c01fda23e007eff6682325853"
+    },
+    "components/settings/Sessions92.tsx": {
+      "before": null,
+      "after": "8e1b4db4d46e1d5accd814b5b76941dd6c6a59e473036f29ef5d14b596398977"
+    },
+    "components/settings/useSessionPresence92.ts": {
+      "before": null,
+      "after": "88505149d22e365bdb46f2aba60141f2412088d39cab98bbd798bdea69c3feb7"
+    },
+    "lib/auth-attempts.ts": {
+      "before": "6c8c31d7ba540e03e6300c7b050d96c3905547e3ad71b460691fadfd44072e0e",
+      "after": "1cfb08bb5bb42e67f9da630c628bbafc894c42e4a0df6f178b69d9f189ec0d62"
+    },
+    "lib/sessions92.ts": {
+      "before": null,
+      "after": "77473ca745d280e37aead77df9e6efc927f392305aa10a67e16413cf5a513c3d"
+    }
+  }
+}
