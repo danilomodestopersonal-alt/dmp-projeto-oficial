@@ -1,7 +1,7 @@
 // Time decisions use the DMP agenda's zone, independent of the server and phone.
 export type Preferences94 = {
   first: boolean; pending: boolean; before: number; after: number;
-  days: number[]; pauseUntil: string; students?: StudentPrefs95;
+  days: number[]; pauseUntil: string; students?: StudentPrefs95; finance?: FinancePrefs96;
 };
 export const defaults94: Preferences94 = {
   first: false, pending: false, before: 30, after: 30, days: [0,1,2,3,4,5,6], pauseUntil: ""
@@ -19,10 +19,18 @@ export function preferences94(p: unknown): Preferences94 | null {
     const time = Date.parse(pauseUntil + "T12:00:00Z");
     if (!Number.isFinite(time) || new Date(time).toISOString().slice(0,10) !== pauseUntil) return null;
   }
-  const base={first, pending, before, after, days:[...days], pauseUntil};
-  if (!Object.hasOwn(p,"students")) return base;
-  const students=studentPrefs95((p as Preferences94).students);
-  return students ? {...base,students} : null;
+  const base:Preferences94={first, pending, before, after, days:[...days], pauseUntil};
+  if (Object.hasOwn(p,"students")) {
+    const students=studentPrefs95((p as Preferences94).students);
+    if (!students) return null;
+    base.students=students;
+  }
+  if (Object.hasOwn(p,"finance")) {
+    const finance=financePrefs96((p as Preferences94).finance);
+    if (!finance || (finance.weekly && !days.includes(finance.weekday))) return null;
+    base.finance=finance;
+  }
+  return base;
 }
 const zone = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
@@ -93,7 +101,7 @@ export function studentPrefs95(input:unknown):StudentPrefs95|null {
   return normalized;
 }
 export const selected95 = (p?: StudentPrefs95) => p ? studentKinds95.filter(k=>p[k]) : [];
-export const enabled95 = (p:Preferences94) => p.first || p.pending || !!selected95(p.students).length;
+export const enabled95 = (p:Preferences94) => p.first || p.pending || !!selected95(p.students).length || !!selected96(p.finance).length;
 export function allowed95(p:Preferences94, now:number) {
   const c = clock94(now);
   return enabled95(p) && c.day > p.pauseUntil && p.days.includes(c.weekday) && c.hour >= 5 && c.hour < 21;
@@ -104,10 +112,44 @@ export function allowed95(p:Preferences94, now:number) {
 export function studentWindow95(p: Preferences94, day:string, now:number) {
   const s=p.students;
   if (!s || !selected95(s).length || !allowed95(p,now) || day !== clock94(now).day) return null;
+  return localWindow96(s.time,now);
+}
+function localWindow96(time:string,now:number) {
   const local=zone.format(new Date(now));
-  const [h,m] = s.time.split(":").map(Number);
+  const [h,m] = time.split(":").map(Number);
   const start=Math.floor(now/minute94)*minute94 - (Number(local.slice(11,13))*60+Number(local.slice(14,16)))*minute94;
   const due=start+(h*60+m)*minute94;
   const until=Math.min(start+21*60*minute94,due+5*minute94);
   return now<until ? {due,until} : null;
+}
+
+// Financial reminders are opt-in per browser. No balances or identities in preferences.
+export const financeKinds96=["feeDue","feeLate","received","billDue","billLate","weekly"] as const;
+export type FinanceKind96=typeof financeKinds96[number];
+export type FinancePrefs96=Record<FinanceKind96,boolean> & {
+  time:string; mode:"summary"|"separate"; lead:number; weekday:number;
+};
+export const defaults96:FinancePrefs96={
+  feeDue:false,feeLate:false,received:false,billDue:false,billLate:false,weekly:false,
+  time:"18:00",mode:"summary",lead:3,weekday:5
+};
+export function financePrefs96(input:unknown):FinancePrefs96|null {
+  if (!input || typeof input!=="object" || Array.isArray(input)) return null;
+  const p=input as FinancePrefs96;
+  const {time,mode,lead,weekday}=p;
+  if (financeKinds96.some(k=>typeof p[k]!=="boolean") ||
+      typeof time!=="string" || !/^(0[5-9]|1\d|20):[0-5]\d$/.test(time) ||
+      !["summary","separate"].includes(mode) || ![0,1,3,5,7].includes(lead) ||
+      !Number.isInteger(weekday) || weekday<0 || weekday>6) return null;
+  const result:FinancePrefs96={...defaults96,time,mode,lead,weekday};
+  for (const k of financeKinds96) result[k]=p[k];
+  return result;
+}
+export const selected96=(p?:FinancePrefs96)=>p ? financeKinds96.filter(k=>p[k]) : [];
+export const scheduled96=(p:FinancePrefs96,weekday:number)=>
+  selected96(p).filter(k=>k!=="weekly" || p.weekday===weekday);
+export function financeWindow96(p:Preferences94, day:string, now:number) {
+  const c=clock94(now);
+  if (!p.finance || !allowed95(p,now) || day!==c.day || !scheduled96(p.finance,c.weekday).length) return null;
+  return localWindow96(p.finance.time,now);
 }

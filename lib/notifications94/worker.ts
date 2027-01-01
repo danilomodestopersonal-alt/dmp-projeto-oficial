@@ -4,9 +4,11 @@ import { decryptGoogle } from "@/lib/widget/devices";
 import { agenda94 } from "./agenda";
 import {
   allowed95, clock94, minute94, plan94, preferences94, selected95, studentWindow95,
-  type Kind94, type StudentKind95
+  financeWindow96, scheduled96, selected96, type FinanceKind96, type Kind94, type StudentKind95
 } from "./policy";
 import { studentDataSQL95, students95 } from "./students95";
+import { finance96, sql96 } from "./finance96";
+import type { FinanceData } from "@/types/financeiro";
 import type { Student } from "@/types/models";
 import { destination94, subscription94, transmit94 } from "./push";
 import { ready94, signing94 } from "./store";
@@ -42,7 +44,7 @@ async function process94(row:Work94, day:string) {
   }
   let warning = row.warning === uncertain ? uncertain : "";
   const studentFailure = "Não foi possível conferir os avisos dos alunos. Consulte a lista de hoje no DMP.";
-  const send = async (kind:Kind94 | StudentKind95 | "summary",until:number) => {
+  const send = async (kind:Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary",until:number) => {
     const sub=subscription94(JSON.parse(decryptGoogle(row.subscription_cipher)));
     if (!sub || destination94(sub)!==row.destination) throw Error("Inscrição inválida.");
     const keys=await signing94();
@@ -76,6 +78,26 @@ async function process94(row:Work94, day:string) {
       next=Math.min(next,Date.now()+minute94);
     }
   }
+  // Check only saved entries, and only during the selected local window.
+  // The daily lock is independent of the agenda and student notices.
+  const window96=!row.done.includes("financeDay") && financeWindow96(p,day,now);
+  if (window96 && p.finance) {
+    if (window96.due>now) next=Math.min(next,window96.due);
+    else try {
+      const {rows}=await pool.query<{payload:FinanceData}>(sql96);
+      if (!rows[0]?.payload) throw Error("Financeiro indisponível.");
+      const report=finance96(rows[0].payload,day,p.finance.lead);
+      const found=new Set(report.items.map(i=>i.kind));
+      const kinds=scheduled96(p.finance,clock94(now).weekday).filter(k=>k==="weekly" || found.has(k));
+      if (kinds.length && Date.now()<window96.until && await reserve94(row.revision,day,"financeDay")) {
+        const batch:Array<FinanceKind96|"financeSummary">=p.finance.mode==="summary" ? ["financeSummary"] : kinds;
+        for (const kind of batch) if (!await send(kind,window96.until)) return;
+      }
+    } catch {
+      warning="Não foi possível conferir os avisos financeiros. Consulte o Financeiro no DMP.";
+      next=Math.min(next,Date.now()+minute94);
+    }
+  }
   if ((p.first && !row.done.includes("first")) || (p.pending && !row.done.includes("pending"))) {
     try {
       const data=await agenda94(day,row.google_cipher);
@@ -87,7 +109,7 @@ async function process94(row:Work94, day:string) {
     } catch (e) {
       if (e instanceof GoogleRefreshError && e.reauth) {
         // Drop the revoked grant. Standalone student reminders have no Google dependency.
-        if (selected95(p.students).length) {
+        if (selected95(p.students).length || selected96(p.finance).length) {
           await pool.query(`UPDATE dmp_push94 SET google_cipher='', prefs=$2::jsonb,
             next_check=$3,warning=$4 WHERE revision=$1`,
             [row.revision,JSON.stringify({...p,first:false,pending:false}),new Date(next),

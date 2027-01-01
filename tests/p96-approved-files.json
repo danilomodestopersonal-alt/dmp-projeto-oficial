@@ -1,0 +1,58 @@
+{
+  "base": "e6db15f8de6807b963ca70460c087979f7efca0f",
+  "baseTree": "fa8bc34669b4f570f9c05a0caaaf20e9e70f628d",
+  "files": {
+    "app/api/finance/pin/alerts/route.ts": {
+      "before": null,
+      "after": "3275866742a504e4d5fd1293aa563544741c43c9098d0d57f086687052a338d8"
+    },
+    "components/DmpApp.tsx": {
+      "before": "4c69cb8528b83c83697810eb83cb34bae2e8a31d65730f357a175a54950d89be",
+      "after": "9ab420d3edc3e8b31027d8a98db18b6a6232e9e04ccec08eda4b32184302751e"
+    },
+    "components/financeiro/FinanceAlerts96.module.css": {
+      "before": null,
+      "after": "62bec4cd827edc955045139bd5540d192a8cdbaa480d686dc3b222293995240a"
+    },
+    "components/financeiro/FinanceAlerts96.tsx": {
+      "before": null,
+      "after": "e9bc0ef397f453bea4efa24ef02e4bb8b3f342da8933569d5da6b45dce9ec662"
+    },
+    "components/settings/Notifications94.module.css": {
+      "before": "156976257ebe36166239ec6ee7904752968f565923a776fcddaa85fef102ca33",
+      "after": "96c00dff7bb29cda86ee837ac193a21da8a2818cb292f0e7b1b218093c722dc1"
+    },
+    "components/settings/Notifications94.tsx": {
+      "before": "8d7bc17e17afa0c8c1ab99cf116369adbd2aad7adbe9e1648c45b42d149d25e1",
+      "after": "36ea5addc6cc33604eefa8ad89e3842d64bb04dcb3eafd1d7655412110c8b4f8"
+    },
+    "lib/notifications94/disconnect.ts": {
+      "before": "00b362db3a068fce381a3cf4dc542bcdb77f24699168b3471837d2498ad89c15",
+      "after": "222f700e851a1803de5b270e2dc25862ca3718dcdec09a82aece7516cb5c1fbe"
+    },
+    "lib/notifications94/finance96.ts": {
+      "before": null,
+      "after": "b250d54a70f8c8a0d4dd09e4e5f7e77581c2f6b949508ed0c3351fedaf1e28cb"
+    },
+    "lib/notifications94/policy.ts": {
+      "before": "d7118dad72b940fc678f556c44c3868c76adcd18ebabbd9748903277b7ae6af1",
+      "after": "adb1007e4330859f0222002558f46754db93bf26b129ddfd0c671993e69be8b8"
+    },
+    "lib/notifications94/push.ts": {
+      "before": "2f0ee97f079389930555f9c85a4f5cdae1c82e17a2bce6692c012f3e73985c65",
+      "after": "d80dd0a1d3c2a74fe2ba26bdc6640abb24c379b2d2aeba572df937fa77c29ff5"
+    },
+    "lib/notifications94/worker.ts": {
+      "before": "395cbb1bc54891bf19bb589b0dc40489e30adc3377e1d39b35559e795f956b39",
+      "after": "7e46b0aa0f09a06653c674baad945a7a70217e95b01058ae22a47bdd4cffb07f"
+    },
+    "lib/widget/links.ts": {
+      "before": "b985182155afd88526798d5001fd5d76fa19dcc48b42d0dc13ea3a8fdcf3c78e",
+      "after": "594840753e2edb102c84e28befed9daa48bcf78c0950d1f1f061b4cc7d208fa6"
+    },
+    "public/dmp-push94.js": {
+      "before": "c2e75e8f02ebc58d3fdf0aa5372c36b0cdcaa00315bde0d8cdb9662f4a0263c3",
+      "after": "61fd52bddf4a1660bdc1a1bb69b41642ded0e29144b5ebf9d0fed37ddbad1232"
+    }
+  }
+}

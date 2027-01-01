@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { permission94, request94, subscribe94, currentSubscription94, type Prefs94, type State94 } from "./notificationClient94";
-import { defaults95, studentKinds95, type StudentKind95, type StudentPrefs95 } from "@/lib/notifications94/policy";
+import { defaults95, studentKinds95, type StudentKind95, type StudentPrefs95,
+  defaults96, selected96, type FinanceKind96, type FinancePrefs96 } from "@/lib/notifications94/policy";
 import sections from "./SettingsSections.module.css";
 import styles from "./Notifications94.module.css";
 
@@ -22,6 +23,11 @@ const labels: Record<StudentKind95, string> = {
   birthday: "Aniversariantes do dia", dueAssessment: "Próximas do vencimento",
   lateAssessment: "Avaliações atrasadas", missingAssessment: "Alunos sem avaliação"
 };
+const financeLabels: Record<FinanceKind96, string> = {
+  feeDue: "Mensalidades a vencer", feeLate: "Mensalidades atrasadas", received: "Pagamentos recebidos",
+  billDue: "Contas a vencer", billLate: "Contas vencidas", weekly: "Resumo semanal"
+};
+const validTime = (time: string) => /^(0[5-9]|1[0-9]|20):[0-5][0-9]$/.test(time);
 const leadDays = [1, 3, 7, 14];
 function heading(title: string, path: string) {
   return <h3 className={styles.heading}>
@@ -81,12 +87,17 @@ function Manager() {
   const blocked = permission === "denied" || permission === "unsupported";
   const students = draft.students ?? defaults95;
   const selected = studentKinds95.filter(kind => students[kind]);
+  const finance = draft.finance ?? defaults96;
+  const selectedFinance = selected96(finance).length > 0;
   const needsAgenda = draft.first || draft.pending;
-  const enabled = needsAgenda || !!selected.length;
-  const badTime = !/^(0[5-9]|1[0-9]|20):[0-5][0-9]$/.test(students.time);
+  const enabled = needsAgenda || !!selected.length || selectedFinance;
+  const badTime = !validTime(students.time);
+  const badFinanceTime = !validTime(finance.time);
+  const badWeeklyDay = finance.weekly && !draft.days.includes(finance.weekday);
   const needsConnection = (saved.prefs.first || saved.prefs.pending) && !saved.connected;
   const staleDate = !!draft.pauseUntil && draft.pauseUntil < today();
-  const canSave = !busy && enabled && !!draft.days.length && !staleDate && !blocked && !badTime && (!needsAgenda || saved.connected);
+  const canSave = !busy && enabled && !!draft.days.length && !staleDate && !blocked && !badTime &&
+    !badFinanceTime && !badWeeklyDay && (!needsAgenda || saved.connected);
   const pause = saved.prefs.pauseUntil >= today();
   const status = !saved.active ? "Desligadas" : blocked ? "Bloqueadas" :
     needsConnection ? "Conecte a agenda" :
@@ -136,11 +147,15 @@ function Manager() {
   function changeStudent(changes: Partial<StudentPrefs95>) {
     update({ students: { ...students, ...changes } });
   }
-  function toggle(key: StudentKind95 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
+  function changeFinance(changes: Partial<FinancePrefs96>) {
+    update({ finance: { ...finance, ...changes } });
+  }
+  function toggle(key: StudentKind95 | FinanceKind96 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
     const agenda = key === "first" || key === "pending";
     return <button type="button" aria-label={title} role="switch" aria-checked={checked}
       disabled={!!busy} className={styles.switch} data-toggle94={agenda ? key : undefined}
-      data-toggle95={agenda ? undefined : key} onClick={onClick}>
+      data-toggle95={Object.hasOwn(labels, key) ? key : undefined}
+      data-toggle96={Object.hasOwn(financeLabels, key) ? key : undefined} onClick={onClick}>
       <strong>{title}</strong><span aria-hidden="true" />
     </button>;
   }
@@ -181,6 +196,22 @@ function Manager() {
         <p>Só contam faltas registradas.</p>
       </>}
       {students[kind] && kind === "dueAssessment" && period("leadAssessment", leadDays, "Antecedência da avaliação")}
+    </div>;
+  }
+  function financeItem(kind: FinanceKind96) {
+    return <div className={styles.row}>
+      {toggle(kind, financeLabels[kind], finance[kind], () => changeFinance({ [kind]: !finance[kind] }))}
+      {finance[kind] && kind === "received" && <p>Inclui os pagamentos confirmados hoje até o horário do aviso.</p>}
+      {finance[kind] && kind === "weekly" && <>
+        <label className={styles.timing}>Dia do resumo
+          <select aria-label="Dia do resumo financeiro" data-rule96="weekday" value={finance.weekday}
+            disabled={!!busy} aria-invalid={badWeeklyDay} onChange={e => changeFinance({weekday: Number(e.target.value)})}>
+            {order.map(day => <option key={day} value={day}>{days[day]}</option>)}
+          </select>
+        </label>
+        {badWeeklyDay ? <p className={styles.issue} role="alert">Escolha um dia de envio ativo ou marque {days[finance.weekday].toLowerCase()} nos dias de envio acima.</p>
+          : <p>Reúne os últimos 7 dias, incluindo o dia do envio.</p>}
+      </>}
     </div>;
   }
 
@@ -263,6 +294,48 @@ function Manager() {
           draft.pauseUntil && <p>Os avisos voltam no dia seguinte à data escolhida.</p>}
       </div>
     </div>
+    <article className={styles.category + " " + styles.finance} aria-label="Financeiro" data-finance96="">
+      <div className={styles.head}>
+        {heading("Financeiro", "M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v-4M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4")}
+        <a href="/app?avisosFinanceiros=1" target="_blank" rel="noopener noreferrer" aria-label="Ver resumo financeiro em outra aba">
+          Ver resumo financeiro
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12L12 4M4 4h8v8" /></svg>
+        </a>
+      </div>
+      <div className={styles.financeGrid}>
+        <div>{financeItem("feeDue")}{financeItem("feeLate")}{financeItem("received")}</div>
+        <div>{financeItem("billDue")}{financeItem("billLate")}{financeItem("weekly")}</div>
+        <div className={styles.schedule}>
+          <strong>Envio do Financeiro</strong>
+          <div className={styles.delivery}>
+            <label>Horário
+              <input type="time" aria-label="Horário do Financeiro" data-rule96="time" value={finance.time} min="05:00" max="20:59"
+                disabled={!!busy} aria-invalid={badFinanceTime} onChange={e => changeFinance({time: e.target.value})} />
+            </label>
+            <label>Formato
+              <select aria-label="Formato do Financeiro" data-rule96="mode" value={finance.mode} disabled={!!busy}
+                onChange={e => changeFinance({mode: e.target.value === "summary" ? "summary" : "separate"})}>
+                <option value="summary">Um resumo diário</option>
+                <option value="separate">Um aviso por tipo</option>
+              </select>
+            </label>
+          </div>
+          {badFinanceTime && <p className={styles.issue} role="alert">Escolha um horário entre 05h00 e 20h59.</p>}
+          {(finance.feeDue || finance.billDue) && <label className={styles.lead}>
+            Antecedência para contas e mensalidades
+            <select aria-label="Antecedência para contas e mensalidades" data-rule96="lead" value={finance.lead}
+              disabled={!!busy} onChange={e => changeFinance({lead: Number(e.target.value)})}>
+              {[0, 1, 3, 5, 7].map(n => <option key={n} value={n}>
+                {n === 0 ? "Só hoje" : n === 1 ? "Hoje e amanhã" : "Hoje e mais " + n + " dias"}
+              </option>)}
+            </select>
+          </label>}
+          <p>Os dias de envio e a pausa são os mesmos dos outros avisos. Funciona sem o Google Agenda.</p>
+        </div>
+      </div>
+      <p className={styles.privacy}>Só você recebe estes avisos. Os alunos não recebem mensagens. Nomes e valores aparecem apenas dentro do Financeiro.</p>
+    </article>
     <p className={styles.access}>{needsAgenda && "Para os avisos da agenda, o DMP guarda uma autorização criptografada do Google. "}
       Os avisos param ao sair ou quando a sessão termina{saved.active ? " em " + expiry(saved.expiresAt) : ""}.
       {saved.active && !enabled && " Para parar todos, toque em Desligar avisos neste aparelho."}

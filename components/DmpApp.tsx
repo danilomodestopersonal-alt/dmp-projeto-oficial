@@ -125,6 +125,8 @@ import consultationStyles from "@/components/assessments/RecordsConsultation.mod
 import AssessmentInsights from "@/components/assessments/AssessmentInsights";
 import HomeStudentActions from "@/components/HomeStudentActions";
 import { rosterWriteHeaders } from "@/lib/students/revision";
+import {FinanceAlerts96} from "@/components/financeiro/FinanceAlerts96";
+import {financeKinds96,type FinanceKind96} from "@/lib/notifications94/policy";
 import FinanceiroPage from "@/components/financeiro/FinanceiroPage";
 import RoutineToday from "@/components/routine/RoutineToday";
 import PerformancePage from "@/components/performance/PerformancePage";
@@ -322,6 +324,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const [historyPeriod, setHistoryPeriod] = useState<"ALL"|"30"|"90"|"YEAR">("ALL");
   const [workoutsOnly, setWorkoutsOnly] = useState(false);
   const [showGoogleEventForm, setShowGoogleEventForm] = useState(false);
+  const [financeFilter96,setFinanceFilter96]=useState<FinanceKind96|"financeSummary"|"all"|null>(null);
   const [showFinancePin, setShowFinancePin] = useState(false);
   const [financePin, setFinancePin] = useState("");
   const [financePinError, setFinancePinError] = useState("");
@@ -417,6 +420,13 @@ const [cloudWritable, setCloudWritable] = useState(false);
     const saved=restoredNavigation(window.history.state?.dmpFinancePending?{...window.history.state,view:"finance"}:window.history.state,params.get("home")==="1"||Boolean(widgetTarget(params.toString())));
     if(params.get("home")==="1")window.history.replaceState(null,"","/app");
     async function restore(){
+      const filter=params.get("avisosFinanceiros");
+      if (params.size===1 && filter && ["1","financeSummary",...financeKinds96].includes(filter)) {
+        setFinanceFilter96(filter==="1" ? "all" : filter as FinanceKind96|"financeSummary");
+        setNavigationReady(true);
+        void navigateMain("finance");
+        return;
+      }
       if(params.get("avisos")==="1" && !params.has("widget")){
         setView("settings");setNavigationReady(true);return;
       }
@@ -470,13 +480,14 @@ const [cloudWritable, setCloudWritable] = useState(false);
   useEffect(() => {
     const restoreCurrent=()=>window.history.pushState({...window.history.state,dmpNav:true,view,tab,selectedStudentId},"",window.location.href);
     const onPopState=(event:PopStateEvent)=>{
-      if(showFinancePin){setShowFinancePin(false);restoreCurrent();return;}
+      if(showFinancePin){clearAlerts96();setShowFinancePin(false);restoreCurrent();return;}
       if(showStudentForm){setShowStudentForm(false);restoreCurrent();return;}
       if(showEditStudentForm){setShowEditStudentForm(false);restoreCurrent();return;}
       if(showAssessmentForm){setShowAssessmentForm(false);restoreCurrent();return;}
       if(showGoogleEventForm){setShowGoogleEventForm(false);restoreCurrent();return;}
       if(view==="workout-editor"&&!confirm("Voltar sem salvar? Alterações feitas nesta montagem podem ser perdidas.")){restoreCurrent();return;}
       const state=event.state;
+      if(financeFilter96 && state?.view!=="finance")clearAlerts96();
       if(state?.dmpNav){
         browserBackRestoring.current=true;
         setSelectedStudentId(state.selectedStudentId||null);
@@ -495,7 +506,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
     };
     window.addEventListener("popstate",onPopState);
     return()=>window.removeEventListener("popstate",onPopState);
-  },[view,tab,selectedStudentId,showFinancePin,showStudentForm,showEditStudentForm,showAssessmentForm,showGoogleEventForm]);
+  },[view,tab,selectedStudentId,showFinancePin,financeFilter96,showStudentForm,showEditStudentForm,showAssessmentForm,showGoogleEventForm]);
 
 
   useEffect(()=>{
@@ -1699,7 +1710,18 @@ fetch("/api/google/status")
     return until > Date.now();
   }
 
+  function clearAlerts96() {
+    setFinanceFilter96(null);
+    if(new URLSearchParams(window.location.search).has("avisosFinanceiros"))
+      window.history.replaceState(window.history.state,"","/app");
+  }
+  function lockAlerts96() {
+    financeAttempt.current++;
+    sessionStorage.removeItem(FINANCE_UNLOCK_KEY);
+    setFinancePin("");setFinancePinError("");setView("today");setShowFinancePin(true);
+  }
   async function navigateMain(target: View) {
+    if(target!=="finance" && financeFilter96)clearAlerts96();
     const attempt=++financeAttempt.current;
     if(target==="finance"){
       try{
@@ -2110,7 +2132,9 @@ fetch("/api/google/status")
 })() : null}
 
           {view === "agenda" ? <><header className="dashboard-topbar agenda-mobile-heading"><div><p className="dashboard-eyebrow">Agenda de trabalho</p><h1>Agenda</h1><p>Seus compromissos do Google Calendar dentro do DMP.</p></div></header><section className="dashboard-content"><AbsenceSyncPanel {...absenceSync} students={students} events={calendarEvents} onRetry={absenceSync.retry}/>{calendarWarning}<CalendarAgenda previewWeek={canPreviewWeek} phoneLayout={!wideWorkspace} correctMobile={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} desktop={wideWorkspace?{scroll:weekScroll,compact:compactWeek,toggle:()=>setCompactWeek(v=>!v),correct:next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}}:undefined} widgetOccurrence={widgetAgendaOccurrence} onWidgetAbsence={registerAbsence} status={calendarStatus} events={mergedAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} range={calendarRange} anchor={calendarAnchor} onRange={next=>{setCalendarRange(next);try{localStorage.setItem("dmp.agenda.view",next);}catch{}}} onAnchor={setCalendarAnchor} onOpenStudent={wideWorkspace?id=>student52(id):openStudent} onStartStudent={startStudentFlow} onOpenKids={openKidsCalendarEvent} onStatusChange={setCalendarStatus} onRefresh={()=>void refreshCalendarAutomatic(true)} onNewEvent={()=>setShowGoogleEventForm(true)} /></section></> : null}
-          {view === "finance" ? <FinanceiroPage wideWorkspace={wideWorkspace} students={students} onStudentsChange={acceptExternalStudents} /> : null}
+          {view === "finance" ? financeFilter96 ?
+            <FinanceAlerts96 filter={financeFilter96} onClose={()=>{clearAlerts96();setView("today");void navigateMain("finance");}} onLocked={lockAlerts96} /> :
+            <FinanceiroPage wideWorkspace={wideWorkspace} students={students} onStudentsChange={acceptExternalStudents} /> : null}
           {view === "reports" ? <>{!wideWorkspace&&<EvolutionReport students={students}/>}<PersonalReportsPage desktop={wideWorkspace?{month:reportMonth,choose:setReportMonth,query:ranking,set:setRanking}:undefined} students={students} calendarEvents={calendarEvents} onStudent={wideWorkspace?id=>student52(id):openStudent} /></> : null}
           {view === "kids" ? <KidsPage goAgenda={day=>{setCalendarAnchor(day);setView("agenda")}} key={kidsEntryKey} openRequest={kidsLessonRequest} openStudentId={kidsStudentRequest} onBack={()=>{setKidsLessonRequest(null);setKidsStudentRequest(null);setView("today");}} /> : null}
           {view === "performance" ? <PerformancePage wideWorkspace={wideWorkspace} openActivityId={selectedPerformanceActivityId} /> : null}
@@ -2118,7 +2142,7 @@ fetch("/api/google/status")
           {view === "settings" ? <SettingsCenter logout={logout} onTrustRevoked={()=>{financeAttempt.current++;setFinanceTrust(false);sessionStorage.removeItem(FINANCE_UNLOCK_KEY);setFinancePin("");setFinancePinError("");}} /> : null}
           {view === "weather" ? <WeatherPage onBack={()=>setView("today")} /> : null}
         </div>
-        {showFinancePin ? <FinancePinModal trust={financeTrust} onTrustChange={setFinanceTrust} pin={financePin} error={financePinError} busy={financeBusy} onChange={value => { const next=value.replace(/\D/g, "").slice(0,4);setFinancePin(next);setFinancePinError("");if(next.length===4)void unlockFinance(undefined,next,financeTrust); }} onClose={() => { financeAttempt.current++;setFinanceTrust(false);setShowFinancePin(false); setFinancePin(""); setFinancePinError(""); }} onSubmit={event => void unlockFinance(event,financePin,financeTrust)} /> : null}
+        {showFinancePin ? <FinancePinModal trust={financeTrust} onTrustChange={setFinanceTrust} pin={financePin} error={financePinError} busy={financeBusy} onChange={value => { const next=value.replace(/\D/g, "").slice(0,4);setFinancePin(next);setFinancePinError("");if(next.length===4)void unlockFinance(undefined,next,financeTrust); }} onClose={() => { clearAlerts96();financeAttempt.current++;setFinanceTrust(false);setShowFinancePin(false); setFinancePin(""); setFinancePinError(""); }} onSubmit={event => void unlockFinance(event,financePin,financeTrust)} /> : null}
         {showStudentForm ? <StudentForm title="Novo aluno" onClose={() => setShowStudentForm(false)} onSave={createStudent} /> : null}
         {showGoogleEventForm ? <GoogleEventForm students={students} onClose={()=>setShowGoogleEventForm(false)} onSaved={()=>{setShowGoogleEventForm(false);void refreshCalendarAutomatic(true);}} /> : null}
       </main>

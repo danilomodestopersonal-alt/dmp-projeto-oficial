@@ -1,0 +1,78 @@
+.page {
+  container-type: inline-size;
+  width: min(100%, 1160px);
+  margin: 0 auto;
+  padding: 8px clamp(12px, 3vw, 30px) 40px;
+  color: #143c33;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.page :is(h1, h2, p, dl, dd, ul) { margin: 0 }
+.page :is(button, select) { min-height: 44px; font: inherit; font-weight: 700; cursor: pointer }
+.page :is(button, select):focus-visible { outline: 3px solid #769b28; outline-offset: 2px }
+.page button { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: #075947 }
+.page button:hover { text-decoration: underline; text-underline-offset: 4px }
+.page .back { margin-bottom: 6px }
+.heading, .filters, .weekHeading, .groupHeading, .group li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.heading { padding: clamp(17px, 3vw, 28px); border-radius: 20px; background: #0d4338 }
+.heading p { color: #dbf99a; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase }
+.heading h1 { margin-top: 6px; color: white; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.04em }
+.heading button {
+  flex: none;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  color: #114535;
+  background: #d8f988;
+  border-radius: 14px;
+}
+.heading button:disabled { opacity: .6; cursor: default }
+.heading button:hover:enabled { background: #ebffbe }
+.filters { margin: 15px 0; flex-wrap: wrap }
+.filters label { display: flex; gap: 10px; align-items: center; min-width: 0; font-weight: 700 }
+.filters select { max-width: 100%; min-width: 0; color: inherit; padding: 0 10px; background: white; border: 1px solid #bbcec6; border-radius: 12px }
+.filters p { flex: 1 1 200px; color: #48645c; font-size: 14px }
+.filters button, .message button { text-decoration: underline; text-underline-offset: 4px }
+.group, .week, .page .message { background: white; border: 1px solid #dbe6df; border-radius: 18px; overflow: hidden }
+.page .message { margin-top: 16px; padding: 16px }
+.week { margin-bottom: 16px; padding: 18px }
+.weekHeading { flex-wrap: wrap; gap: 5px 14px }
+.page h2 { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 750; letter-spacing: -.015em; color: inherit }
+.page svg { flex: none }
+.weekHeading span, .week dt, .group span { display: block; font-size: 14px; color: #48645c }
+.week dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px }
+.week dl div { padding: 14px; border-radius: 12px; background: #f2f6f3 }
+.week dd { font-size: clamp(18px, 2.5vw, 24px); font-weight: 750; letter-spacing: -.03em }
+.week dl div:last-child { background: #e5f5d6 }
+.week dl div[data-negative="true"] { background: #ffede7; color: #8a321b }
+.columns { columns: 2; column-gap: 16px }
+.columns:has(.group:only-child) { columns: 1 }
+.group { break-inside: avoid; margin-bottom: 16px }
+.groupHeading, .group li { padding: 15px 18px; flex-wrap: wrap; row-gap: 5px }
+.groupHeading { background: #e6f2ed }
+.group[data-late="true"] .groupHeading { background: #fff1e5; color: #803d19 }
+.groupHeading > strong { font-size: 18px }
+.group ul { padding: 0; list-style: none }
+.group li { border-top: 1px solid #e5ede8 }
+.group li div { flex: 1 1 160px; min-width: 0 }
+.group span { margin-top: 4px }
+@container (max-width: 830px) {
+  .columns { columns: 1 }
+  .filters select { font-size: 16px }
+}
+@container (max-width: 540px) {
+  .filters { gap: 5px 12px }
+  .filters label { width: 100% }
+  .filters select { flex: 1 }
+  .week, .groupHeading, .group li { padding: 13px }
+  .week dl { grid-template-columns: 1fr; gap: 6px; margin-top: 12px }
+  .week dl div { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 9px 11px }
+  .groupHeading > div { width: 100% }
+}

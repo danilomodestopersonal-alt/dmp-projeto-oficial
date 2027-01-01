@@ -12,11 +12,20 @@ const copy94 = {
   dueAssessment: ["Avaliações próximas", "Toque para conferir os prazos."],
   lateAssessment: ["Avaliações atrasadas", "Toque para conferir os prazos."],
   missingAssessment: ["Alunos sem avaliação", "Toque para conferir os cadastros."],
+  financeSummary: ["Resumo financeiro", "Abra o DMP para conferir os avisos de hoje."],
+  feeDue: ["Vencimentos próximos", "Confira as mensalidades no Financeiro."],
+  feeLate: ["Mensalidades a conferir", "Abra o Financeiro para ver as pendências."],
+  received: ["Recebimentos do dia", "Confira os registros no Financeiro."],
+  billDue: ["Contas a vencer", "Abra o Financeiro para conferir os prazos."],
+  billLate: ["Contas a conferir", "Abra o Financeiro para ver as pendências."],
+  weekly: ["Sua semana no Financeiro", "Confira o resumo dos últimos sete dias."],
   test: ["Aviso de teste", "O DMP conseguiu avisar você neste aparelho."]
 };
 const validKind95 = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(copy94,value);
 const home94 = "/app?home=1";
 function target94(kind, day) {
+  if (["financeSummary","feeDue","feeLate","received","billDue","billLate","weekly"].includes(kind))
+    return "/app?avisosFinanceiros=" + kind;
   if (validKind95(kind) && !["test","first","pending"].includes(kind)) return "/app/avisos?tipo=" + kind;
   return kind === "pending" && /^\d{4}-\d{2}-\d{2}$/.test(day)
     ? "/app/widget?widget=remaining&date=" + day : home94;

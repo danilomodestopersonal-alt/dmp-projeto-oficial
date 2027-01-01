@@ -66,6 +66,28 @@
 .category:nth-child(2) .heading svg { color: #547419 }
 .category:nth-child(3) .heading { background: #edf5fc }
 .category:nth-child(3) .heading svg { color: #1a6191 }
+.finance .head {
+  margin-inline: -14px;
+  padding: 3px 14px;
+  border-radius: 13px 13px 0 0;
+  background: #f3f0ff;
+  gap: 0 12px;
+}
+.finance .head .heading { background: transparent; padding-block: 10px }
+.finance .head svg { color: #6850bc }
+.finance .head a { color: #4e3692; background: transparent; padding-inline: 0 }
+.finance .head a:hover { text-decoration: underline; text-underline-offset: 3px }
+.financeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 28px;
+  margin-block: 8px;
+}
+.financeGrid > div { min-width: 0 }
+.financeGrid .schedule { align-self: start; padding: 12px }
+.financeGrid .schedule p { margin: 0 }
+.financeGrid .delivery label + label { flex-basis: 180px }
+.finance .privacy { border-top: 1px solid #e0e9e2; padding-top: 10px }
 .row { padding: 6px 0 }
 .row + .row, .validity { border-top: 1px solid #e0e9e2 }
 .validity { padding: 11px 0 4px }
@@ -94,7 +116,7 @@
 .timing select { background: #f8fbf8; font-weight: 650 }
 .schedule p { font-size: 13px }
 .delivery { gap: 12px }
-.delivery label { display: grid; min-width: 0; gap: 5px; font-size: 13px; font-weight: 600; color: #21473c }
+.delivery label, .lead { display: grid; min-width: 0; gap: 5px; font-size: 13px; font-weight: 600; color: #21473c }
 .delivery input { width: 136px }
 .delivery select { width: 100% }
 .delivery label + label { flex: 1 1 195px }
@@ -121,6 +143,8 @@
 .actions .stop:hover:enabled { background: #fff4ef }
 @container (max-width: 860px) {
   .categories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .financeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .financeGrid .schedule { grid-column: 1 / -1 }
   .category:first-child { grid-column: 1 / -1 }
   .agenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px }
   .agenda .row { border-top: 0 }
@@ -128,6 +152,9 @@
 }
 @container (max-width: 640px) {
   .categories, .columns { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .financeGrid { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0 }
+  .financeGrid > div + div:not(.schedule) { border-top: 1px solid #e0e9e2 }
+  .finance .head { padding-block: 2px }
   .agenda { display: block }
   .agenda .row + .row { border-top: 1px solid #e0e9e2 }
   .actions { display: grid; grid-template-columns: minmax(0, 1fr) }
@@ -140,6 +167,7 @@
   .days { gap: 3px }
   .category { padding-inline: 10px }
   .category .heading { margin-inline: -10px; padding-inline: 10px }
+  .finance .head { margin-inline: -10px; padding-inline: 10px }
   .wrapper .heading { font-size: 15px }
 }
 @media (max-width: 620px) { .wrapper { padding: 12px; gap: 12px } }
