@@ -26,4 +26,7 @@ export function widgetTarget(search:string):WidgetEntry|null{
  }
  return target;
 }
-export function widgetReturn(value:string|null){if(!value||!(value.startsWith("/app?")||value.startsWith("/app/widget?")||value.startsWith("/app/widget-action?"))||value.length>1024)return "/app";try{const u=new URL(value,"https://dmp.invalid");return u.origin==="https://dmp.invalid"&&["/app","/app/widget","/app/widget-action"].includes(u.pathname)&&widgetTarget(u.search)?u.pathname+u.search:"/app";}catch{return "/app";}}
+export function widgetReturn(value:string|null){
+ if(value==="/app?avisos=1" || value==="/app/avisos" ||
+    (value && /^\/app\/avisos\?tipo=(summary|renew|missingPlan|absences|birthday|dueAssessment|lateAssessment|missingAssessment)$/.test(value)))return value;
+ if(!value||!(value.startsWith("/app?")||value.startsWith("/app/widget?")||value.startsWith("/app/widget-action?"))||value.length>1024)return "/app";try{const u=new URL(value,"https://dmp.invalid");return u.origin==="https://dmp.invalid"&&["/app","/app/widget","/app/widget-action"].includes(u.pathname)&&widgetTarget(u.search)?u.pathname+u.search:"/app";}catch{return "/app";}}

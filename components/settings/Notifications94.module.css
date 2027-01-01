@@ -27,15 +27,18 @@
   white-space: normal;
 }
 .wrapper select, .wrapper input { cursor: pointer; font-size: 16px; padding: 8px }
-.wrapper :is(button, select, input):focus-visible { outline: 3px solid #377765; outline-offset: 2px }
+.wrapper :is(button, select, input, a):focus-visible { outline: 3px solid #377765; outline-offset: 2px }
 .wrapper button:disabled { opacity: .52; cursor: default }
 .wrapper button:hover:enabled { background-color: #ebf5ed }
-.head > div, .timing, .pause, .pause label, .actions {
+.head, .title, .timing, .delivery, .pause, .pause label, .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
+.head { justify-content: space-between; gap: 10px }
+.head a { color: #0e5746; background: #eef7f1; font-size: 14px; font-weight: 750; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; border-radius: 11px; padding: 10px 14px; min-height: 44px }
+.head a:hover { background: #e1f3e8 }
 .head p { margin-top: 5px }
 .on, .off { padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 13px }
 .on, .success { background: #e7f7eb; color: #125238 }
@@ -43,38 +46,63 @@
 .issue, .success, .warning { padding: 11px 13px; border-radius: 11px; font-weight: 600 }
 .issue { color: #902e18; background: #fff1ec }
 .warning { color: #71460f; background: #fff6de }
-.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px }
-.options { display: grid; gap: 10px }
-.reminder {
-  border: 1px solid #d9e4db;
-  border-radius: 13px;
-  padding: 5px 14px 12px;
-  display: grid;
-  gap: 5px;
+.columns, .categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+.categories { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.category { min-width: 0; border: 1px solid #d9e4db; border-radius: 14px; padding: 0 14px 6px }
+.category .heading {
+  margin: 0 -14px;
+  padding: 13px 14px;
+  color: #103b31;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  line-height: 1.25;
+  border-radius: 13px 13px 0 0;
+  background: #edf5f1;
 }
-.reminder:has([aria-checked=true]) { border-color: #85b9a4; background: #f3faf5 }
+.heading svg { flex: none; color: #0b6553 }
+.category:nth-child(2) .heading { background: #f0f7df }
+.category:nth-child(2) .heading svg { color: #547419 }
+.category:nth-child(3) .heading { background: #edf5fc }
+.category:nth-child(3) .heading svg { color: #1a6191 }
+.row { padding: 6px 0 }
+.row + .row, .validity { border-top: 1px solid #e0e9e2 }
+.validity { padding: 11px 0 4px }
+.category p { margin: 5px 0; font-size: 13px }
+.category .note { margin: 8px 0 }
 .wrapper .switch {
   width: 100%;
-  padding: 6px 0;
+  padding: 5px 0;
   display: grid;
   align-items: center;
-  gap: 10px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
   text-align: left;
   border: 0;
+  border-radius: 8px;
   background: transparent;
 }
+.switch strong { font-size: 14px; line-height: 1.35; font-weight: 650 }
 .switch span { display: block; padding: 3px; width: 44px; height: 26px; background: #74877f; border-radius: 24px }
 .switch span::after { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: white }
 .switch[aria-checked=true] span { background: #10634d }
 .switch[aria-checked=true] span::after { margin-left: auto; background: #dcfa86 }
-.timing { font-weight: 550; color: #274d41 }
-.reminder p { font-size: 13px }
+.timing { font-size: 13px; font-weight: 550; color: #36584e; margin-bottom: 4px }
+.row .timing, .validity .timing { justify-content: space-between }
+.agenda .row .timing { justify-content: flex-start }
+.timing select { background: #f8fbf8; font-weight: 650 }
+.schedule p { font-size: 13px }
+.delivery { gap: 12px }
+.delivery label { display: grid; min-width: 0; gap: 5px; font-size: 13px; font-weight: 600; color: #21473c }
+.delivery input { width: 136px }
+.delivery select { width: 100% }
+.delivery label + label { flex: 1 1 195px }
 .schedule {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 12px;
+  gap: 9px;
   background: #f3f7f4;
   border-radius: 13px;
   padding: 16px;
@@ -83,21 +111,25 @@
 .days button { padding: 6px 0; font-size: 13px }
 .days [aria-pressed=true] { background: #d9f4bb; border-color: #a1cb7e; color: #174833 }
 .days [aria-pressed=true]:hover:enabled { background: #c3e9a3 }
-.pause { border-top: 1px solid #d4e4da; padding-top: 14px; margin-top: 6px }
+.pause { border-top: 1px solid #d4e4da; padding-top: 10px; margin-top: 1px }
 .pause input { width: 162px; font-weight: 550 }
-.access { font-size: 13px; max-width: 100ch }
+.access { font-size: 13px; max-width: 124ch }
 .actions { justify-content: flex-end }
 .actions .main { color: #fff; border-color: transparent; background: #135545 }
 .actions .main:hover:enabled { background: #093d32 }
 .actions .stop { margin-right: auto; color: #923521; border-color: #e1c8bc }
 .actions .stop:hover:enabled { background: #fff4ef }
-@container (max-width: 800px) {
-  .columns { grid-template-columns: minmax(0, 1fr); gap: 12px }
-  .options { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+@container (max-width: 860px) {
+  .categories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .category:first-child { grid-column: 1 / -1 }
+  .agenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px }
+  .agenda .row { border-top: 0 }
   .actions { justify-content: flex-start }
 }
-@container (max-width: 620px) {
-  .options { grid-template-columns: minmax(0, 1fr) }
+@container (max-width: 640px) {
+  .categories, .columns { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .agenda { display: block }
+  .agenda .row + .row { border-top: 1px solid #e0e9e2 }
   .actions { display: grid; grid-template-columns: minmax(0, 1fr) }
   .actions button { width: 100% }
   .actions .stop { order: 1 }
@@ -106,11 +138,9 @@
 }
 @container (max-width: 342px) {
   .days { gap: 3px }
-  .reminder { padding-inline: 10px }
+  .category { padding-inline: 10px }
+  .category .heading { margin-inline: -10px; padding-inline: 10px }
+  .wrapper .heading { font-size: 15px }
 }
 @media (max-width: 620px) { .wrapper { padding: 12px; gap: 12px } }
-@container (max-width: 298px) {
-  .days button span { display: none }
-  .switch svg { display: none }
-  .wrapper .switch { grid-template-columns: minmax(0, 1fr) auto }
-}
+@container (max-width: 298px) { .days button span { display: none } }

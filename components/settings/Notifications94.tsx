@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { permission94, request94, subscribe94, currentSubscription94, type Prefs94, type State94 } from "./notificationClient94";
+import { defaults95, studentKinds95, type StudentKind95, type StudentPrefs95 } from "@/lib/notifications94/policy";
 import sections from "./SettingsSections.module.css";
 import styles from "./Notifications94.module.css";
 
@@ -16,9 +17,28 @@ const describe = (e: unknown) => e instanceof Error ? e.message : "Não foi poss
 type Action = "save" | "test" | "disable";
 type Message = { error: boolean; text: string };
 
+const labels: Record<StudentKind95, string> = {
+  renew: "Treinos a renovar", missingPlan: "Alunos sem ficha", absences: "Faltas consecutivas",
+  birthday: "Aniversariantes do dia", dueAssessment: "Próximas do vencimento",
+  lateAssessment: "Avaliações atrasadas", missingAssessment: "Alunos sem avaliação"
+};
+const leadDays = [1, 3, 7, 14];
+function heading(title: string, path: string) {
+  return <h3 className={styles.heading}>
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+    {title}
+  </h3>;
+}
 export function Notifications94() {
   const [open, setOpen] = useState(false);
-  return <details className={sections.group} data-notifications94="" onToggle={e => setOpen(e.currentTarget.open)}>
+  const group = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!group.current || url.searchParams.get("avisos") !== "1") return;
+    group.current.open = true;
+  }, []);
+  return <details ref={group} className={sections.group} data-notifications94="" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>Notificações</summary>
     {open && <Manager />}
   </details>;
@@ -43,6 +63,15 @@ function Manager() {
     return () => { alive = false; };
   }, [attempt]);
 
+  useEffect(() => {
+    if (!saved && !notice) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("avisos") !== "1") return;
+    url.searchParams.delete("avisos");
+    window.history.replaceState(window.history.state, "", url.href);
+    document.querySelector("[data-notifications94]")?.scrollIntoView({ block: "start" });
+  }, [saved, notice]);
+
   if (!saved || !draft) return <div className={styles.wrapper}>
     {notice ? <><p className={styles.issue} role="alert">{notice.text}</p>
       <button type="button" onClick={() => { setNotice(null); setAttempt(value => value + 1); }}>Tentar novamente</button>
@@ -50,12 +79,17 @@ function Manager() {
   </div>;
 
   const blocked = permission === "denied" || permission === "unsupported";
-  const enabled = draft.first || draft.pending;
+  const students = draft.students ?? defaults95;
+  const selected = studentKinds95.filter(kind => students[kind]);
+  const needsAgenda = draft.first || draft.pending;
+  const enabled = needsAgenda || !!selected.length;
+  const badTime = !/^(0[5-9]|1[0-9]|20):[0-5][0-9]$/.test(students.time);
+  const needsConnection = (saved.prefs.first || saved.prefs.pending) && !saved.connected;
   const staleDate = !!draft.pauseUntil && draft.pauseUntil < today();
-  const canSave = !busy && enabled && !!draft.days.length && !staleDate && !blocked && saved.connected;
+  const canSave = !busy && enabled && !!draft.days.length && !staleDate && !blocked && !badTime && (!needsAgenda || saved.connected);
   const pause = saved.prefs.pauseUntil >= today();
   const status = !saved.active ? "Desligadas" : blocked ? "Bloqueadas" :
-    !saved.connected ? "Conecte a agenda" :
+    needsConnection ? "Conecte a agenda" :
     pause ? "Pausadas até " + saved.prefs.pauseUntil.split("-").reverse().slice(0, 2).join("/") : "Ligadas";
 
   function update(changes: Partial<Prefs94>) {
@@ -93,28 +127,30 @@ function Manager() {
       setSaved(result);
       if (action !== "test") setDraft(editable(result.prefs));
       setNotice({ error: false, text: action === "test"
-        ? "Teste enviado ao serviço de notificações. Confira se o aviso chegou. Suas preferências continuam iguais."
+        ? "Teste enviado. Confira as notificações deste aparelho. Suas preferências continuam iguais."
         : action === "disable" ? "Avisos desligados neste aparelho." : "Preferências salvas neste aparelho." });
     } catch (e) { setNotice({ error: true, text: describe(e) }); }
     finally { lock.current = false; setBusy(null); }
   }
 
+  function changeStudent(changes: Partial<StudentPrefs95>) {
+    update({ students: { ...students, ...changes } });
+  }
+  function toggle(key: StudentKind95 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
+    const agenda = key === "first" || key === "pending";
+    return <button type="button" aria-label={title} role="switch" aria-checked={checked}
+      disabled={!!busy} className={styles.switch} data-toggle94={agenda ? key : undefined}
+      data-toggle95={agenda ? undefined : key} onClick={onClick}>
+      <strong>{title}</strong><span aria-hidden="true" />
+    </button>;
+  }
   function reminder(first: boolean) {
     if (!draft) return null;
     const title = first ? "Início do dia" : "Pendências de presença";
-    const selected = first ? draft.first : draft.pending;
+    const checked = first ? draft.first : draft.pending;
     const when = first ? "antes da primeira aula" : "após a última aula";
-    return <article className={styles.reminder}>
-      <button type="button" aria-label={title} role="switch" aria-checked={selected}
-        disabled={!!busy} className={styles.switch} data-toggle94={first ? "first" : "pending"}
-        onClick={() => update(first ? { first: !selected } : { pending: !selected })}>
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          {first ? <path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4M3 7l3 3m15-3-3 3" /> :
-            <path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM9 14l2 2 4-5" />}
-        </svg>
-        <strong>{title}</strong><span aria-hidden="true" />
-      </button>
+    return <div className={styles.row}>
+      {toggle(first ? "first" : "pending", title, checked, () => update(first ? {first: !checked} : {pending: !checked}))}
       <label className={styles.timing}>
         <select aria-label={title + " · minutos " + when} disabled={!!busy} value={first ? draft.before : draft.after}
           onChange={e => update(first ? { before: Number(e.target.value) } : { after: Number(e.target.value) })}>
@@ -122,26 +158,91 @@ function Manager() {
         </select>
         {when}
       </label>
-      <p>{first ? "Somente nos dias com aula de Personal." : "Só se ainda faltar registrar alguma presença."}</p>
-    </article>;
+    </div>;
+  }
+  function period(field: "absenceCount" | "leadPlan" | "assessmentDays" | "leadAssessment",
+                  values: number[], title: string) {
+    return <label className={styles.timing}>{title}
+      <select aria-label={title} data-rule95={field} value={students[field]} disabled={!!busy}
+        onChange={e => changeStudent({ [field]: Number(e.target.value) })}>
+        {values.map(n => <option key={n} value={n}>{n} {field === "absenceCount" ? "faltas" : n === 1 ? "dia" : "dias"}</option>)}
+      </select>
+    </label>;
+  }
+  function item(kind: StudentKind95) {
+    return <div className={styles.row}>
+      {toggle(kind, labels[kind], students[kind], () => changeStudent({[kind]: !students[kind]}))}
+      {students[kind] && kind === "renew" && <>
+        {period("leadPlan", leadDays, "Antecedência do treino")}
+        <p>Também avisa quando restam até duas sessões.</p>
+      </>}
+      {students[kind] && kind === "absences" && <>
+        {period("absenceCount", [2,3,4,5], "A partir de")}
+        <p>Só contam faltas registradas.</p>
+      </>}
+      {students[kind] && kind === "dueAssessment" && period("leadAssessment", leadDays, "Antecedência da avaliação")}
+    </div>;
   }
 
   return <div className={styles.wrapper}>
     <header className={styles.head}>
-      <div><h2>Neste aparelho</h2>
-        <span className={saved.active && saved.connected && !pause && !blocked ? styles.on : styles.off}>{status}</span>
+      <div>
+        <div className={styles.title}><h2>Central de notificações</h2>
+          <span className={saved.active && !needsConnection && !pause && !blocked ? styles.on : styles.off}>{status}</span>
+        </div>
+        <p>Escolha o que receber neste aparelho. Os nomes dos alunos ficam dentro do DMP.</p>
       </div>
-      <p>Os avisos são só para você. Nenhum nome, valor ou dado de saúde aparece na notificação.</p>
+      <a href="/app/avisos" target="_blank" rel="noopener noreferrer" aria-label="Ver avisos de hoje em outra aba">
+        Ver avisos de hoje
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12L12 4M4 4h8v8" /></svg>
+      </a>
     </header>
     {blocked && <p role="alert" className={styles.warning}>{permission === "denied"
       ? "O navegador bloqueou os avisos. Permita as notificações nas configurações deste site e reabra esta seção."
       : "Este navegador não oferece notificações. Abra o DMP no Chrome atualizado, fora da janela anônima."}</p>}
-    {!saved.connected && <p className={styles.warning}>Conecte o Google Agenda na tela Agenda para ativar os avisos.{!blocked && " Você já pode fazer um teste."}</p>}
     {saved.warning && <p className={styles.warning}>{saved.warning}</p>}
+    <div className={styles.categories}>
+      <article className={styles.category}>
+        {heading("Agenda", "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2")}
+        <div className={styles.agenda}>{reminder(true)}{reminder(false)}</div>
+        <p className={styles.note}>Somente em dias de aula de Personal. O segundo aviso só chega se faltar registrar presença.</p>
+        {!saved.connected && <p className={styles.warning}>Conecte o Google Agenda para usar estes dois avisos. Os outros funcionam sem ele.</p>}
+      </article>
+      <article className={styles.category}>
+        {heading("Alunos e treinos", "M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M16 4a4 4 0 0 1 0 7m2 3a4 4 0 0 1 3 4v2")}
+        {item("renew")}{item("missingPlan")}{item("absences")}{item("birthday")}
+      </article>
+      <article className={styles.category}>
+        {heading("Avaliações físicas", "M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14h2l1-3 2 6 1-3h2")}
+        {item("dueAssessment")}{item("lateAssessment")}{item("missingAssessment")}
+        <div className={styles.validity}>
+          {period("assessmentDays", [30,45,60,90,120,180], "Intervalo entre avaliações")}
+          <p>Contado a partir da última avaliação.</p>
+        </div>
+      </article>
+    </div>
     <div className={styles.columns}>
-      <div className={styles.options}>{reminder(true)}{reminder(false)}</div>
       <div className={styles.schedule}>
-        <strong>Dias de envio</strong>
+        <strong>Envio de treinos, alunos e avaliações</strong>
+        <div className={styles.delivery}>
+          <label>Horário
+            <input type="time" value={students.time} min="05:00" max="20:59" disabled={!!busy} aria-invalid={badTime}
+              onChange={e => changeStudent({time:e.target.value})} />
+          </label>
+          <label>Formato
+            <select value={students.mode} disabled={!!busy} onChange={e => changeStudent({mode: e.target.value === "summary" ? "summary" : "separate"})}>
+              <option value="summary">Um resumo diário</option>
+              <option value="separate">Um aviso por tipo</option>
+            </select>
+          </label>
+        </div>
+        {badTime && <p className={styles.issue} role="alert">Escolha um horário entre 05h00 e 20h59.</p>}
+        <p>{students.mode === "summary" ? "Os avisos selecionados chegam juntos, se houver algo a conferir." :
+          "Cada tipo reúne todos os alunos que precisam da sua atenção."} A agenda segue os horários das aulas.</p>
+      </div>
+      <div className={styles.schedule}>
+        <strong>Dias de envio para todos os avisos</strong>
         <div className={styles.days} role="group" aria-label="Dias de envio">
           {order.map(day => {
             const chosen = draft.days.includes(day);
@@ -162,8 +263,10 @@ function Manager() {
           draft.pauseUntil && <p>Os avisos voltam no dia seguinte à data escolhida.</p>}
       </div>
     </div>
-    <p className={styles.access}>Ao ativar, o DMP guarda uma autorização criptografada para consultar o Google Agenda.
-      {" "}Os avisos param ao sair ou quando a sessão termina{saved.active ? " em " + expiry(saved.expiresAt) : ""}.</p>
+    <p className={styles.access}>{needsAgenda && "Para os avisos da agenda, o DMP guarda uma autorização criptografada do Google. "}
+      Os avisos param ao sair ou quando a sessão termina{saved.active ? " em " + expiry(saved.expiresAt) : ""}.
+      {saved.active && !enabled && " Para parar todos, toque em Desligar avisos neste aparelho."}
+      {needsAgenda && !saved.connected && " Para salvar sem o Google Agenda, desligue os avisos da agenda."}</p>
     {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.issue : styles.success}>{notice.text}</p>}
     <div className={styles.actions}>
       {(saved.active || hasLocal) && <button type="button" className={styles.stop} disabled={!!busy} data-action94="disable"

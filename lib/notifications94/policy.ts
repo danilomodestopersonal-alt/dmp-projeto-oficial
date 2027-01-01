@@ -1,7 +1,7 @@
 // Time decisions use the DMP agenda's zone, independent of the server and phone.
 export type Preferences94 = {
   first: boolean; pending: boolean; before: number; after: number;
-  days: number[]; pauseUntil: string;
+  days: number[]; pauseUntil: string; students?: StudentPrefs95;
 };
 export const defaults94: Preferences94 = {
   first: false, pending: false, before: 30, after: 30, days: [0,1,2,3,4,5,6], pauseUntil: ""
@@ -19,7 +19,10 @@ export function preferences94(p: unknown): Preferences94 | null {
     const time = Date.parse(pauseUntil + "T12:00:00Z");
     if (!Number.isFinite(time) || new Date(time).toISOString().slice(0,10) !== pauseUntil) return null;
   }
-  return {first, pending, before, after, days: [...days], pauseUntil};
+  const base={first, pending, before, after, days:[...days], pauseUntil};
+  if (!Object.hasOwn(p,"students")) return base;
+  const students=studentPrefs95((p as Preferences94).students);
+  return students ? {...base,students} : null;
 }
 const zone = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
@@ -58,4 +61,53 @@ export function plan94(p: Preferences94, day: string, data: Summary94, now: numb
   if (p.pending && data.last !== null && data.pending > 0)
     consider("pending", data.last + p.after * minute94, Infinity);
   return {sends, next};
+}
+
+// New subscriptions start silent. Leaving the field absent keeps P94 records
+// and their two independent lesson timers valid without any data migration.
+export const studentKinds95 = [
+  "renew", "missingPlan", "absences", "birthday",
+  "dueAssessment", "lateAssessment", "missingAssessment"
+] as const;
+export type StudentKind95 = typeof studentKinds95[number];
+export type StudentPrefs95 = Record<StudentKind95,boolean> & {
+  time:string; mode:"summary"|"separate"; leadPlan:number; leadAssessment:number;
+  absenceCount:number; assessmentDays:number;
+};
+export const defaults95:StudentPrefs95 = {
+  renew:false, missingPlan:false, absences:false, birthday:false,
+  dueAssessment:false, lateAssessment:false, missingAssessment:false,
+  time:"08:00", mode:"summary", leadPlan:7, leadAssessment:7, absenceCount:2, assessmentDays:60
+};
+export function studentPrefs95(input:unknown):StudentPrefs95|null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const p = input as StudentPrefs95;
+  if (studentKinds95.some(k=>typeof p[k] !== "boolean") ||
+      typeof p.time !== "string" || !/^(0[5-9]|1\d|20):[0-5]\d$/.test(p.time) ||
+      !["summary","separate"].includes(p.mode) ||
+      ![1,3,7,14].includes(p.leadPlan) || ![1,3,7,14].includes(p.leadAssessment) ||
+      ![2,3,4,5].includes(p.absenceCount) || ![30,45,60,90,120,180].includes(p.assessmentDays)) return null;
+  const {time,mode,leadPlan,leadAssessment,absenceCount,assessmentDays} = p;
+  const normalized:StudentPrefs95 = {...defaults95,time,mode,leadPlan,leadAssessment,absenceCount,assessmentDays};
+  for (const kind of studentKinds95) normalized[kind] = p[kind];
+  return normalized;
+}
+export const selected95 = (p?: StudentPrefs95) => p ? studentKinds95.filter(k=>p[k]) : [];
+export const enabled95 = (p:Preferences94) => p.first || p.pending || !!selected95(p.students).length;
+export function allowed95(p:Preferences94, now:number) {
+  const c = clock94(now);
+  return enabled95(p) && c.day > p.pauseUntil && p.days.includes(c.weekday) && c.hour >= 5 && c.hour < 21;
+}
+
+// Wake up at the selected local minute even when it falls between agenda checks.
+// Delayed runs have five minutes at most and may never cross 21:00 or midnight.
+export function studentWindow95(p: Preferences94, day:string, now:number) {
+  const s=p.students;
+  if (!s || !selected95(s).length || !allowed95(p,now) || day !== clock94(now).day) return null;
+  const local=zone.format(new Date(now));
+  const [h,m] = s.time.split(":").map(Number);
+  const start=Math.floor(now/minute94)*minute94 - (Number(local.slice(11,13))*60+Number(local.slice(14,16)))*minute94;
+  const due=start+(h*60+m)*minute94;
+  const until=Math.min(start+21*60*minute94,due+5*minute94);
+  return now<until ? {due,until} : null;
 }

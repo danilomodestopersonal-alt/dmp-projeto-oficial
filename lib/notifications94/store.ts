@@ -56,7 +56,7 @@ export async function signing94():Promise<VapidKeys> {
 }
 
 export async function status94(hash:string,connected:boolean) {
-  const row = (await pool.query(`SELECT s.expires_at, n.prefs, n.warning, (n.google_cipher='') AS reconnect FROM dmp_sessions s
+  const row = (await pool.query(`SELECT s.expires_at, n.prefs, n.warning, (n.subscription_cipher='') AS reconnect FROM dmp_sessions s
     LEFT JOIN dmp_push94 n ON n.token_hash=s.token_hash
     WHERE s.token_hash=$1 AND s.expires_at>NOW()`,[hash])).rows[0];
   if (!row) return null;
@@ -76,7 +76,7 @@ export async function enable94(hash:string, refresh:string, sub:PushSubscription
     await db.query("DELETE FROM dmp_push94 WHERE token_hash=$1 OR destination=$2",[hash,destination]);
     await db.query(`INSERT INTO dmp_push94(token_hash,destination,revision,subscription_cipher,google_cipher,prefs)
       VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
-      [hash,destination,randomUUID(),encryptGoogle(JSON.stringify(sub)),encryptGoogle(refresh),JSON.stringify(prefs)]);
+      [hash,destination,randomUUID(),encryptGoogle(JSON.stringify(sub)),refresh ? encryptGoogle(refresh) : "",JSON.stringify(prefs)]);
     await db.query("COMMIT");
     return true;
   } catch (e) {

@@ -45,7 +45,7 @@ export async function request94(input?: object): Promise<State94> {
 // The worker has its own scope and never controls /app. serviceWorker.ready
 // would wait for a controller associated with the current document instead.
 async function activated(registration: ServiceWorkerRegistration) {
-  const worker = registration.active || registration.installing || registration.waiting;
+  const worker = registration.installing || registration.waiting || registration.active;
   if (!worker) throw Error("Não foi possível preparar os avisos. Tente novamente.");
   if (worker.state === "activated") return;
   await new Promise<void>((resolve, reject) => {

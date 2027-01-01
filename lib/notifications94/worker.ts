@@ -2,19 +2,24 @@ import { GoogleRefreshError } from "@/lib/google-calendar";
 import { pool } from "@/lib/db";
 import { decryptGoogle } from "@/lib/widget/devices";
 import { agenda94 } from "./agenda";
-import { allowed94, clock94, minute94, plan94, preferences94, type Kind94 } from "./policy";
+import {
+  allowed95, clock94, minute94, plan94, preferences94, selected95, studentWindow95,
+  type Kind94, type StudentKind95
+} from "./policy";
+import { studentDataSQL95, students95 } from "./students95";
+import type { Student } from "@/types/models";
 import { destination94, subscription94, transmit94 } from "./push";
 import { ready94, signing94 } from "./store";
 
 type Work94 = {revision:string; google_cipher:string; subscription_cipher:string; destination:string;
-  prefs:unknown; done:Kind94[]; warning:string};
+  prefs:unknown; done:string[]; warning:string};
 const failure = "Agenda sem confirmação. O DMP vai conferir de novo. Se o aviso persistir, reconecte o Google Agenda e reative os avisos.";
 const uncertain = "O serviço não confirmou o último envio. Use o aviso de teste para conferir este aparelho.";
 
 // A short lease coordinates overlapping servers during deploys. Re-check the
 // session and the exact saved preference revision after reading the agenda.
 // Reserving BEFORE delivery favors skipping over duplicating an uncertain send.
-async function reserve94(revision:string, day:string, kind:Kind94) {
+async function reserve94(revision:string, day:string, kind:string) {
   return (await pool.query(`INSERT INTO dmp_push_log94(destination,day,kind)
     SELECT n.destination,$2::date,$3 FROM dmp_push94 n
     JOIN dmp_sessions s USING(token_hash)
@@ -27,41 +32,79 @@ async function process94(row:Work94, day:string) {
     "UPDATE dmp_push94 SET next_check=$2,warning=$3 WHERE revision=$1",
     [row.revision,new Date(next),warning]);
   const p = preferences94(row.prefs);
-  if (!p || !allowed94(p, Date.now()) || ((!p.first || row.done.includes("first")) &&
-      (!p.pending || row.done.includes("pending")))) {
-    // No agenda request while paused or when every enabled alert is done.
-    await pool.query("UPDATE dmp_push94 SET next_check=NOW()+INTERVAL '15 minutes' WHERE revision=$1",[row.revision]);
+  const now = Date.now();
+  const quarter = 15 * minute94;
+  let next = (Math.floor(now/quarter)+1)*quarter;
+  if (!p || !allowed95(p,now) || clock94(now).day !== day) {
+    // Anchor to the clock. A check at 20:59 must not postpone tomorrow's 05:00.
+    await update(next,row.warning);
     return;
   }
-  try {
-    const data = await agenda94(day, row.google_cipher);
-    const plan = plan94(p,day,data,Date.now());
-    for (const {kind,until} of plan.sends) {
-      if (row.done.includes(kind)) continue;
-      const sub = subscription94(JSON.parse(decryptGoogle(row.subscription_cipher)));
-      if (!sub || destination94(sub)!==row.destination) throw Error("Inscrição inválida.");
-      const keys = await signing94();
-      if (Date.now() >= until || !allowed94(p,Date.now()) || !await reserve94(row.revision,day,kind)) continue;
-      const result = await transmit94(sub,keys,kind,until);
-      if (result === "expired") {
-        await pool.query("DELETE FROM dmp_push94 WHERE revision=$1",[row.revision]);
+  let warning = row.warning === uncertain ? uncertain : "";
+  const studentFailure = "Não foi possível conferir os avisos dos alunos. Consulte a lista de hoje no DMP.";
+  const send = async (kind:Kind94 | StudentKind95 | "summary",until:number) => {
+    const sub=subscription94(JSON.parse(decryptGoogle(row.subscription_cipher)));
+    if (!sub || destination94(sub)!==row.destination) throw Error("Inscrição inválida.");
+    const keys=await signing94();
+    const current=Date.now();
+    if (current>=until || !allowed95(p,current) || day!==clock94(current).day ||
+        !await reserve94(row.revision,day,kind)) return true;
+    const result=await transmit94(sub,keys,kind,until);
+    if (result==="expired") {
+      await pool.query("DELETE FROM dmp_push94 WHERE revision=$1",[row.revision]);
+      return false;
+    }
+    if (result!=="accepted") warning=uncertain;
+    return true;
+  };
+
+  // One daily batch per browser, including when its delivery mode changes.
+  // Reserve each message separately as well, so logout or edits interrupt a batch.
+  const window95 = !row.done.includes("studentDay") && studentWindow95(p,day,now);
+  if (window95 && p.students) {
+    if (window95.due>now) next=Math.min(next,window95.due);
+    else try {
+      const {rows}=await pool.query<{payload:Student[]}>(studentDataSQL95);
+      const found=new Set(students95(rows[0]?.payload,day,p.students).map(item=>item.kind));
+      const kinds=selected95(p.students).filter(k=>found.has(k));
+      if (kinds.length && Date.now()<window95.until && await reserve94(row.revision,day,"studentDay")) {
+        const batch:Array<StudentKind95|"summary">=p.students.mode==="summary" ? ["summary"] : kinds;
+        for (const kind of batch) if (!await send(kind,window95.until)) return;
+      }
+    } catch {
+      warning=studentFailure;
+      next=Math.min(next,Date.now()+minute94);
+    }
+  }
+  if ((p.first && !row.done.includes("first")) || (p.pending && !row.done.includes("pending"))) {
+    try {
+      const data=await agenda94(day,row.google_cipher);
+      const plan=plan94(p,day,data,Date.now());
+      next=Math.min(next,plan.next);
+      for (const {kind,until} of plan.sends) {
+        if (!row.done.includes(kind) && !await send(kind,until)) return;
+      }
+    } catch (e) {
+      if (e instanceof GoogleRefreshError && e.reauth) {
+        // Drop the revoked grant. Standalone student reminders have no Google dependency.
+        if (selected95(p.students).length) {
+          await pool.query(`UPDATE dmp_push94 SET google_cipher='', prefs=$2::jsonb,
+            next_check=$3,warning=$4 WHERE revision=$1`,
+            [row.revision,JSON.stringify({...p,first:false,pending:false}),new Date(next),
+              "Avisos da agenda desligados. Reconecte o Google Agenda e escolha os avisos de aula novamente."]);
+        } else {
+          await pool.query(`UPDATE dmp_push94 SET next_check='infinity',google_cipher='',
+            subscription_cipher='',warning=$2 WHERE revision=$1`,
+            [row.revision,"Reconecte o Google Agenda e ative os avisos de novo neste aparelho."]);
+        }
         return;
       }
-      if (result !== "accepted") { await update(plan.next,uncertain); return; }
+      next=Math.min(next,Date.now()+(row.warning===failure ? 5 : 1)*minute94);
+      if (!warning) warning=failure;
     }
-    await update(plan.next,row.warning === uncertain ? uncertain : "");
-  } catch (e) {
-    // No event, student, key, token or push endpoint ever enters logs.
-    if (e instanceof GoogleRefreshError && e.reauth) {
-      // No repeat use of a revoked Google grant. Keep only the status until
-      // reconnection, explicit disable, or session expiry.
-      await pool.query(`UPDATE dmp_push94 SET next_check='infinity',google_cipher='',
-        subscription_cipher='',warning=$2 WHERE revision=$1`,
-        [row.revision,"Reconecte o Google Agenda e ative os avisos de novo neste aparelho."]);
-      return;
-    }
-    await update(Date.now() + (row.warning === failure ? 5 : 1) * minute94, failure);
   }
+  if (!warning && !p.first && !p.pending && row.warning.startsWith("Avisos da agenda desligados.")) warning=row.warning;
+  await update(next,warning);
 }
 
 let lastCleaned = -Infinity;

@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const token = await exchangeCode(request, code);
-    await disconnect94(request);
+    await disconnect94(request, true);
     const response = NextResponse.redirect(appRedirect(request, "connected"));
 
     response.cookies.delete("dmp_google_state");

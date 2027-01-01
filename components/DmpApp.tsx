@@ -417,6 +417,9 @@ const [cloudWritable, setCloudWritable] = useState(false);
     const saved=restoredNavigation(window.history.state?.dmpFinancePending?{...window.history.state,view:"finance"}:window.history.state,params.get("home")==="1"||Boolean(widgetTarget(params.toString())));
     if(params.get("home")==="1")window.history.replaceState(null,"","/app");
     async function restore(){
+      if(params.get("avisos")==="1" && !params.has("widget")){
+        setView("settings");setNavigationReady(true);return;
+      }
       if(saved){
         const q=window.history.state?.dmpQueries||{};
         if(typeof q.search==="string")setSearch(q.search);

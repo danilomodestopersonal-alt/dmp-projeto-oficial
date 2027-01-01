@@ -4,17 +4,27 @@ self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 const copy94 = {
   first: ["Sua agenda de hoje está pronta", "Toque para consultar a primeira aula."],
   pending: ["Presença para conferir", "Toque para revisar o que falta registrar."],
+  summary: ["Resumo do dia", "Toque para conferir os avisos dos seus alunos."],
+  renew: ["Treinos a renovar", "Toque para conferir as fichas."],
+  missingPlan: ["Alunos sem ficha", "Toque para conferir os cadastros."],
+  absences: ["Faltas consecutivas", "Toque para conferir os registros."],
+  birthday: ["Aniversários de hoje", "Toque para abrir a lista."],
+  dueAssessment: ["Avaliações próximas", "Toque para conferir os prazos."],
+  lateAssessment: ["Avaliações atrasadas", "Toque para conferir os prazos."],
+  missingAssessment: ["Alunos sem avaliação", "Toque para conferir os cadastros."],
   test: ["Aviso de teste", "O DMP conseguiu avisar você neste aparelho."]
 };
+const validKind95 = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(copy94,value);
 const home94 = "/app?home=1";
 function target94(kind, day) {
+  if (validKind95(kind) && !["test","first","pending"].includes(kind)) return "/app/avisos?tipo=" + kind;
   return kind === "pending" && /^\d{4}-\d{2}-\d{2}$/.test(day)
     ? "/app/widget?widget=remaining&date=" + day : home94;
 }
 self.addEventListener("push", event => {
   let info;
   try { info = event.data.json(); } catch { return; }
-  if (!info || !["first","pending","test"].includes(info.kind) ||
+  if (!info || !validKind95(info.kind) ||
       typeof info.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(info.day) ||
       !Number.isFinite(info.until) || info.until <= Date.now()) return;
   const {kind, day} = info;

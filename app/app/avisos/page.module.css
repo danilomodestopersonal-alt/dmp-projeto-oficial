@@ -1,0 +1,28 @@
+.page{max-width:1060px;margin:auto;min-height:100dvh;padding:20px clamp(14px,4vw,32px) 44px;color:#143c33}
+.page nav,.page header,.filter,.page h2,.page section a{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.page nav{margin-bottom:16px}
+.page nav a:last-child,.empty button{padding:12px 4px;color:#075947;font-size:14px;font-weight:750;text-decoration:underline;text-underline-offset:4px;background:none;border:none}
+.page header{background:#0d4338;color:white;border-radius:20px;padding:clamp(18px,4vw,32px)}
+.page header p{font-size:12px;letter-spacing:.06em;color:#dbf99a;font-weight:750;margin:0}
+.page h1{font-size:clamp(25px,5vw,35px);letter-spacing:-.04em;margin:9px 0}
+.page header span{font-size:15px;color:#edfbf4}
+.page header button{width:46px;height:46px;border:none;color:#114535;background:#d8f988;flex:none;border-radius:14px;display:grid;place-items:center}
+.page header button:hover{background:#ebffbe}
+.filter{margin:20px 0;gap:18px}
+.filter label{font-size:14px;display:flex;align-items:center;gap:10px;font-weight:700}
+.filter select{font:inherit;min-width:0;max-width:100%;height:46px;padding:0 12px;border:1px solid #bbcec6;border-radius:12px;color:inherit;background:white}
+.filter p,.page footer{font-size:14px;color:#48645c;margin:0;line-height:1.5}
+.grid{columns:2;column-gap:16px}
+.page section,.empty{break-inside:avoid;background:white;border:1px solid #dbe6df;border-radius:18px;overflow:hidden;margin:0 0 16px}
+.empty{padding:18px;line-height:1.6}
+.empty button{margin-left:10px}
+.page h2{font-size:17px;margin:0;padding:14px 18px;background:#e6f2ed;letter-spacing:-.015em}
+.page h2 span{font-size:14px;border-radius:9px;background:white;min-width:29px;text-align:center;padding:5px;color:#145444}
+.page section a{padding:15px 18px;color:inherit;text-decoration:none;border-top:1px solid #e5ede8;min-height:72px}
+.page section a:hover{background:#f8fcf6}
+.page section a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.page section a>span:last-child{color:#69877d;font-size:26px}
+.page small{display:block;color:#4d685f;font-size:14px;line-height:1.4;margin-top:3px}
+.initials{font-size:13px;display:grid;place-items:center;background:#edf5f0;border-radius:50%;width:40px;height:40px;font-weight:750}
+.page :is(a,select,button):focus-visible{outline:3px solid #769b28;outline-offset:-3px}
+@media(max-width:760px){.grid{columns:1}.filter{display:block}.filter select{flex:1}.filter p{margin-top:10px}.page section a{padding:13px}.page header p{font-size:11px}}

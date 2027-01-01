@@ -3,7 +3,7 @@ import { isAuthorized } from "@/lib/auth";
 import { reserveAuthAttempt } from "@/lib/auth-attempts";
 import { googleConfigured } from "@/lib/google-calendar";
 import { expired92, localPost92, reply92, sessionHash92 } from "@/lib/sessions92";
-import { preferences94 } from "@/lib/notifications94/policy";
+import { enabled95, preferences94 } from "@/lib/notifications94/policy";
 import { subscription94, transmit94 } from "@/lib/notifications94/push";
 import { enable94, ready94, signing94, status94 } from "@/lib/notifications94/store";
 import { disconnect94 } from "@/lib/notifications94/disconnect";
@@ -55,10 +55,11 @@ export async function POST(req:NextRequest) {
       return await snapshot(req,"Teste enviado. Confira as notificações deste aparelho.");
     }
     const prefs = preferences94(body.prefs);
-    if (!prefs || !(prefs.first || prefs.pending)) return bad();
-    const refresh = grant(req);
-    if (!refresh) return reply92({message:"Conecte o Google Agenda neste aparelho antes de ativar os avisos."},409);
-    if (!await enable94(hashOf(req),refresh,sub,prefs)) return expired92();
+    if (!prefs || !enabled95(prefs)) return bad();
+    const requiresAgenda = prefs.first || prefs.pending;
+    const refresh = requiresAgenda ? grant(req) : "";
+    if (requiresAgenda && !refresh) return reply92({message:"Conecte o Google Agenda neste aparelho antes de ativar os avisos."},409);
+    if (!await enable94(hashOf(req),refresh || "",sub,prefs)) return expired92();
     return await snapshot(req,"Preferências salvas neste aparelho.");
   } catch { return failed(); }
 }
