@@ -1,0 +1,95 @@
+.review {
+  min-width: 0;
+  border: 1px solid #cfe1d8;
+  border-radius: 15px;
+  color: #42645b;
+  background: #f2f8f4;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.bar, .buttons, .options, .label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bar { justify-content: space-between; gap: 12px; padding: 14px 16px }
+.number { display: grid; gap: 2px; flex: 1 1 240px }
+.number strong { font-size: 16px; color: #103f35 }
+.number span, .review .hint, .detail > p, .review .dirty { font-size: 13px }
+.buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.2;
+}
+.buttons svg { flex: none }
+.review .buttons [aria-expanded=true], .review .send, .review .options button:first-child {
+  background: #105544;
+  border-color: #105544;
+  color: #fff;
+}
+.review .buttons [aria-expanded=true]:enabled:hover, .review .send:enabled:hover, .review .options button:first-child:enabled:hover { background-color: #073d30 }
+.review .dirty { padding: 0 16px 12px; color: #77510d; font-weight: 600 }
+.detail, .watch {
+  border-top: 1px solid #d4e5dc;
+  border-radius: 0 0 15px 15px;
+  background: #fff;
+  padding: 16px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 22px;
+}
+.detail > p { color: #4a665c }
+.label { justify-content: space-between; gap: 3px }
+.label h4, .watch h3 { font-size: 15px; margin: 0; color: #0c4538; font-weight: 750 }
+.review .label button {
+  padding: 6px 3px;
+  font-size: 13px;
+  color: #11634b;
+  border: 0;
+  background: none;
+}
+.grid ul { margin: 0; padding: 0; list-style: none }
+.grid li {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px 10px;
+  flex-wrap: wrap;
+  padding: 7px 0;
+  border-top: 1px solid #e2ece7;
+}
+.grid li span { color: #244c41; font-weight: 600 }
+.grid small { color: #45675c; font-size: 13px }
+.watch { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px 18px; align-items: start; padding: 20px }
+.watch h3 { font-size: 17px }
+.art { display: block; width: 100%; max-width: 132px; height: auto }
+.watch p { max-width: 88ch; margin-top: 5px }
+.watch b { color: #164c3d }
+.watch .hint { color: #526e65; margin-top: 7px }
+.watch .send, .watch .again, .options { margin-top: 13px }
+.watch .error { color: #90341b; background: #fff2e8; padding: 9px; border-radius: 10px; font-weight: 600 }
+.guidance { margin-top: 8px }
+.guidance ol { margin: 6px 0; padding-left: 22px; max-width: 88ch }
+.guidance li { padding: 2px 0 }
+@container (max-width: 920px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container (max-width: 640px) {
+  .bar, .detail, .watch { padding: 12px }
+  .buttons { width: 100% }
+  .buttons button, .options button { flex: 1 1 110px; padding-inline: 6px }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 6px }
+  .watch { display: block }
+  .watch h3 { font-size: 16px; margin-top: 4px }
+  .art { float: right; width: 66px; margin: 0 0 6px 8px }
+  .watch .send, .watch .again, .options { width: 100%; clear: both }
+  .review .dirty { padding-inline: 12px }
+}
+@container (max-width: 320px) {
+  .buttons button { flex-basis: 100% }
+  .watch .art { width: 54px }
+}

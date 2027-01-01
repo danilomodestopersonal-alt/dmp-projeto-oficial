@@ -402,7 +402,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
         const payload = await response.clone().json().catch(() => null);
         if (payload?.message === "Sessão inválida. Entre novamente no DMP.") {
           redirecting = true;
-          const login=new URL("/login",window.location.origin);if(widgetTarget(window.location.search)||window.location.search==="?lembretes=1"||window.location.search==="?seguranca=1"||window.location.search==="?seguranca=chaves")login.searchParams.set("next",window.location.pathname+window.location.search);window.location.replace(login.pathname+login.search);
+          const login=new URL("/login",window.location.origin);if(widgetTarget(window.location.search)||window.location.search==="?avisos=1&teste=relogio"||window.location.search==="?lembretes=1"||window.location.search==="?seguranca=1"||window.location.search==="?seguranca=chaves")login.searchParams.set("next",window.location.pathname+window.location.search);window.location.replace(login.pathname+login.search);
         }
       }
       return response;

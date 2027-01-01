@@ -34,11 +34,13 @@ const copy94 = {
   securityDisabled: ["Proteção desativada", "Confira a proteção de novos acessos."],
   securityCodes: ["Códigos renovados", "Confira a proteção de novos acessos."],
   securityRecovery: ["Acesso por recuperação", "Um código foi usado para entrar no DMP."],
-  test: ["Aviso de teste", "O DMP conseguiu avisar você neste aparelho."]
+  test: ["Aviso de teste", "O DMP conseguiu avisar você neste aparelho."],
+  watchTest: ["Teste do relógio", "Confira este aviso no Galaxy Watch."]
 };
 const validKind95 = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(copy94,value);
 const home94 = "/app?home=1";
 function target94(kind, day) {
+  if (kind==="watchTest") return "/app?avisos=1&teste=relogio";
   if (validKind95(kind) && kind.startsWith("security"))
     return ["securityAccess","securityAttempts","securityPassword"].includes(kind) ? "/app?seguranca=1" : "/app?seguranca=chaves";
   if (kind==="taskTimed" || kind==="tasks") return "/app?lembretes=1";
@@ -62,14 +64,14 @@ self.addEventListener("push", event => {
       typeof info.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(info.day) ||
       !Number.isFinite(info.until) || info.until <= Date.now()) return;
   const {kind, day} = info;
-  if (kind !== "test") {
+  if (kind !== "test" && kind !== "watchTest") {
     const local = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo", year:"numeric",
       month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).format(new Date());
     const night=kind.startsWith("security") && info.night===true;
     if (local.slice(0,10) !== day || (!night && (+local.slice(11,13) < 5 || +local.slice(11,13) >= 21))) return;
   }
   const [title,body] = copy94[kind];
-  const distinct=kind.startsWith("security") || ["personal","kids","appointment","taskTimed"].includes(kind) ? "-"+info.until : "";
+  const distinct=kind.startsWith("security") || ["personal","kids","appointment","taskTimed","watchTest"].includes(kind) ? "-"+info.until : "";
   event.waitUntil(self.registration.showNotification("DMP · " + title, {
     body, icon:"/icon-192.png", tag:"dmp94-" + kind + "-" + day + distinct, data:{kind,day}
   }));

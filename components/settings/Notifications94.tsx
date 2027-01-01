@@ -6,6 +6,8 @@ import { defaults95, type StudentKind95, type StudentPrefs95,
   defaults96, type FinanceKind96, type FinancePrefs96,
   defaults97, enabled95, needsGoogle97, needsTasks97, type Extras97,
   defaults98, securityKinds98, type SecurityPrefs98 } from "@/lib/notifications94/policy";
+import { labels, financeLabels, securityLabels, eventLabels, type EventKind97 } from "@/lib/notifications94/review99";
+import { Review99 } from "./Review99";
 import sections from "./SettingsSections.module.css";
 import styles from "./Notifications94.module.css";
 
@@ -17,33 +19,9 @@ const editable = (p: Prefs94) => p.pauseUntil && p.pauseUntil < today() ? { ...p
 const expiry = (value: string) => new Date(value).toLocaleString("pt-BR", { timeZone: zone,
   day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const describe = (e: unknown) => e instanceof Error ? e.message : "Não foi possível confirmar. Reabra Notificações.";
-type Action = "save" | "test" | "disable";
+type Action = "save" | "test" | "disable" | "watchTest";
 type Message = { error: boolean; text: string };
 
-const labels: Record<StudentKind95, string> = {
-  renew: "Treinos a renovar", missingPlan: "Alunos sem ficha", absences: "Faltas consecutivas",
-  birthday: "Aniversariantes do dia", dueAssessment: "Próximas do vencimento",
-  lateAssessment: "Avaliações atrasadas", missingAssessment: "Alunos sem avaliação"
-};
-const financeLabels: Record<FinanceKind96, string> = {
-  feeDue: "Mensalidades a vencer", feeLate: "Mensalidades atrasadas", received: "Pagamentos recebidos",
-  billDue: "Contas a vencer", billLate: "Contas vencidas", weekly: "Resumo semanal"
-};
-const eventLabels = {
-  personal: "Aulas de Personal", kids: "Aulas de Tênis Kids", appointment: "Compromissos",
-  tomorrow: "Agenda de amanhã", taskTimed: "Tarefas com horário", taskToday: "Tarefas de hoje",
-  taskLate: "Tarefas atrasadas"
-};
-type EventKind97 = keyof typeof eventLabels;
-const securityLabels: Record<keyof SecurityPrefs98, [string, string]> = {
-  access: ["Novo navegador ou aparelho", "O DMP reconhece o navegador por um cookie. A primeira entrada gera um aviso. Limpar os cookies ou usar uma janela anônima pode gerar outro."],
-  attempts: ["Tentativas de entrada", "Avisa após 5 tentativas sem sucesso em até 10 minutos. No máximo um aviso a cada 30 minutos."],
-  key: ["Chaves de acesso", "Avisa quando alguém cadastra ou remove uma chave de acesso do DMP."],
-  password: ["Troca de senha", "Avisa quando a senha do DMP muda. Depois de entrar com a nova senha, reative os avisos."],
-  protection: ["Proteção de novos acessos", "Avisa quando alguém ativa ou desativa a exigência de chave para entrar ou gera novos códigos de recuperação para substituir os anteriores."],
-  recovery: ["Código de recuperação", "Avisa quando alguém entra com um código de recuperação. Se o aparelho for novo, o DMP envia só este aviso."],
-  overnight: ["Receber também das 21h às 5h", "Só para Segurança, no horário de Brasília. A pausa e os dias de envio continuam valendo."]
-};
 const leadMinutes = [5, 10, 15, 30, 45, 60];
 const validTime = (time: string) => /^(0[5-9]|1[0-9]|20):[0-5][0-9]$/.test(time);
 const leadDays = [1, 3, 7, 14];
@@ -69,6 +47,7 @@ export function Notifications94() {
 }
 
 function Manager() {
+  const [fromWatch] = useState(() => window.location.search === "?avisos=1&teste=relogio");
   const [saved, setSaved] = useState<State94 | null>(null);
   const [draft, setDraft] = useState<Prefs94 | null>(null);
   const [notice, setNotice] = useState<Message | null>(null);
@@ -92,9 +71,10 @@ function Manager() {
     const url = new URL(window.location.href);
     if (url.searchParams.get("avisos") !== "1") return;
     url.searchParams.delete("avisos");
+    if (fromWatch) url.searchParams.delete("teste");
     window.history.replaceState(window.history.state, "", url.href);
     document.querySelector("[data-notifications94]")?.scrollIntoView({ block: "start" });
-  }, [saved, notice]);
+  }, [saved, notice, fromWatch]);
 
   if (!saved || !draft) return <div className={styles.wrapper}>
     {notice ? <><p className={styles.issue} role="alert">{notice.text}</p>
@@ -157,11 +137,16 @@ function Manager() {
         result = await request94({ action, subscription, ...(action === "save" ? { prefs: draft } : {}) });
       }
       setSaved(result);
+      // Testing with the current browser never submits or discards a local edit.
+      if (action === "watchTest") return;
       if (action !== "test") setDraft(editable(result.prefs));
       setNotice({ error: false, text: action === "test"
         ? "Teste enviado. Confira as notificações deste aparelho. Suas preferências continuam iguais."
         : action === "disable" ? "Avisos desligados neste aparelho." : "Preferências salvas neste aparelho." });
-    } catch (e) { setNotice({ error: true, text: describe(e) }); }
+    } catch (e) {
+      if (action === "watchTest") throw e;
+      setNotice({ error: true, text: describe(e) });
+    }
     finally { lock.current = false; setBusy(null); }
   }
 
@@ -297,6 +282,8 @@ function Manager() {
       ? "O navegador bloqueou os avisos. Permita as notificações nas configurações deste site e reabra esta seção."
       : "Este navegador não oferece notificações. Abra o DMP no Chrome atualizado, fora da janela anônima."}</p>}
     {saved.warning && <p className={styles.warning}>{saved.warning}</p>}
+    <Review99 saved={saved} dirty={JSON.stringify(draft) !== JSON.stringify(editable(saved.prefs))}
+      busy={!!busy} blocked={blocked} fromWatch={fromWatch} send={() => perform("watchTest")} />
     <div className={styles.planner} data-planner97="">
       <article className={styles.category} aria-label="Agenda">
         {heading("Agenda", "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2")}

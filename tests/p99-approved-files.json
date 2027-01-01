@@ -1,0 +1,42 @@
+{
+  "base": "1531c9c15ce024e75216a76ac8b8f6b8b803bb5e",
+  "baseTree": "bfc1e9f793fc228f681bf1001cc2b748866aecae",
+  "files": {
+    "app/api/settings/notifications/route.ts": {
+      "before": "1645041e2e1ffd16bec33dc0df9c83d2ded132ef7db487aac28edd340ef34364",
+      "after": "1d159a111aaccfeedfd6898f1f66a131b00366d6cf18ed3319e209ebfa18f541"
+    },
+    "components/DmpApp.tsx": {
+      "before": "53c5d7ef7d3912e61e854badf664165d70c489c290a1444792c5671b3496c2cf",
+      "after": "885c786e543f3cd5a1e5fbd8cfaedc221ad49d5d2acf65756f60e4af631c1d5c"
+    },
+    "components/settings/Notifications94.tsx": {
+      "before": "d2a6c03f4b76782aafa0eb32a8ca6031cdd0ec47234b1b78c1925f1be57e3295",
+      "after": "dd98415596930b3f7d1ed28e17f1832fa978bbb8998858675d1dc8a88449aa46"
+    },
+    "components/settings/Review99.module.css": {
+      "before": null,
+      "after": "35a2813b64c0b78ad3583224bd6c3f26eafaec785a713bad77c141335b7ebf9d"
+    },
+    "components/settings/Review99.tsx": {
+      "before": null,
+      "after": "7ebc6025682a11ff5d3da3484735d0fdfac12b1735b874c301d4b0480b4193f9"
+    },
+    "lib/notifications94/push.ts": {
+      "before": "796af6317c7de2bf1ce462658138d26e9e4380a384ceb5b3cc9c4ddfb9fb46b2",
+      "after": "4c6031f5a6c16cf7f417becac26e275f1ecf81c69d10424c670dc75a746b457b"
+    },
+    "lib/notifications94/review99.ts": {
+      "before": null,
+      "after": "c653587550d6e3d09a939a22a1208033ce93fab7806f6e36a2e2513b1b67021c"
+    },
+    "lib/widget/links.ts": {
+      "before": "70cd302f173d441c4304be22285ff2bc9e7cd0a1ef0e046d4ad058f3c5ac9fad",
+      "after": "0db8211150333f9e7d0c307b344cbaed34a40fb7ede3a3d0680bc919da79321a"
+    },
+    "public/dmp-push94.js": {
+      "before": "cb71773709131237557c8b327efdeb5ac4d58e7db6e129b8e4be58e5b49fc898",
+      "after": "388b2c7b01e62f4ed82d9163e8bd95cf481b08a5a0761525135e0020874612b5"
+    }
+  }
+}

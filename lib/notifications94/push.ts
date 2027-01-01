@@ -26,7 +26,7 @@ export function subscription94(input:unknown): PushSubscription | null {
 }
 export const destination94 = (s: PushSubscription) => createHash("sha256").update(s.endpoint).digest("hex");
 export async function transmit94(
-  sub: PushSubscription, keys: VapidKeys, kind: Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary" | Kind97 | SecurityEvent98 | "test", limit: number, overnight=false
+  sub: PushSubscription, keys: VapidKeys, kind: Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary" | Kind97 | SecurityEvent98 | "test" | "watchTest", limit: number, overnight=false
 ): Promise<"accepted"|"expired"|"uncertain"|"late"> {
   const now = Date.now();
   const until = Math.min(limit, now + 2 * 60_000);
