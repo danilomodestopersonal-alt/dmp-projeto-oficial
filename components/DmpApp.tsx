@@ -402,7 +402,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
         const payload = await response.clone().json().catch(() => null);
         if (payload?.message === "Sessão inválida. Entre novamente no DMP.") {
           redirecting = true;
-          const login=new URL("/login",window.location.origin);if(widgetTarget(window.location.search)||window.location.search==="?lembretes=1")login.searchParams.set("next",window.location.pathname+window.location.search);window.location.replace(login.pathname+login.search);
+          const login=new URL("/login",window.location.origin);if(widgetTarget(window.location.search)||window.location.search==="?lembretes=1"||window.location.search==="?seguranca=1"||window.location.search==="?seguranca=chaves")login.searchParams.set("next",window.location.pathname+window.location.search);window.location.replace(login.pathname+login.search);
         }
       }
       return response;
@@ -420,6 +420,9 @@ const [cloudWritable, setCloudWritable] = useState(false);
     const saved=restoredNavigation(window.history.state?.dmpFinancePending?{...window.history.state,view:"finance"}:window.history.state,params.get("home")==="1"||Boolean(widgetTarget(params.toString())));
     if(params.get("home")==="1")window.history.replaceState(null,"","/app");
     async function restore(){
+      if (window.location.search==="?seguranca=1" || window.location.search==="?seguranca=chaves") {
+        setView("settings");setNavigationReady(true);return;
+      }
       if (params.size===1 && params.get("lembretes")==="1") {
         setView("today");setNavigationReady(true);return;
       }

@@ -98,6 +98,27 @@
 .financeGrid .schedule p { margin: 0 }
 .financeGrid .delivery label + label { flex-basis: 180px }
 .finance .privacy { border-top: 1px solid #e0e9e2; padding-top: 10px }
+.security .heading { background: #e5f5f5 }
+.security .heading svg { color: #147178 }
+.securityGrid, .securityFoot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 28px;
+}
+.securityItem { padding-block: 6px 10px }
+.securityItem:nth-child(n + 4) { border-top: 1px solid #e0e9e2 }
+.security .securityItem p, .security .overnight p { margin-top: 0 }
+.securityFoot {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  margin-bottom: 8px;
+  background: #f1f8f8;
+  padding: 6px 14px 10px;
+  border-radius: 12px;
+}
+.securityFoot > div + div { border-left: 1px solid #cee2e0; padding-left: 24px }
+.securityFoot strong { font-size: 14px }
+.securityFoot .switch:hover:enabled { background: #e2f1ef }
 .row { padding: 6px 0 }
 .row + .row, .validity { border-top: 1px solid #e0e9e2 }
 .validity { padding: 11px 0 4px }
@@ -157,11 +178,21 @@
   .financeGrid .schedule { grid-column: 1 / -1 }
   .actions { justify-content: flex-start }
 }
+@container (max-width: 962px) {
+  .securityGrid, .securityFoot { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .securityItem:nth-child(3) { border-top: 1px solid #e0e9e2 }
+  .securityFoot { padding-block: 12px }
+}
 @container (max-width: 640px) {
   .categories, .columns, .agendaGrid { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .financeGrid { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0 }
   .financeGrid > div + div:not(.schedule) { border-top: 1px solid #e0e9e2 }
   .finance .head { padding-block: 2px }
+  .securityGrid, .securityFoot { grid-template-columns: minmax(0, 1fr) }
+  .securityItem:nth-child(2) { border-top: 1px solid #e0e9e2 }
+  .securityItem { padding-block: 4px 7px }
+  .securityFoot { padding: 4px 12px 8px }
+  .securityFoot > div + div { margin-top: 7px; padding: 12px 0 0; border: 0; border-top: 1px solid #cee2e0 }
   .agendaGrid > div + div { border-top: 1px solid #d9e4db }
   .actions { display: grid; grid-template-columns: minmax(0, 1fr) }
   .actions button { width: 100% }

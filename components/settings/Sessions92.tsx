@@ -36,6 +36,17 @@ export function Sessions92() {
   const [open, setOpen] = useState(false);
   const id = useId();
   const header = useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(window.location.search!=="?seguranca=1")return;
+    const frame=window.requestAnimationFrame(()=>{
+      if(!header.current || window.location.search!=="?seguranca=1")return;
+      window.history.replaceState(window.history.state,"","/app");
+      setOpen(true);
+      header.current.focus({preventScroll:true});
+      header.current.scrollIntoView({block:"center",behavior:"instant"});
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[]);
   useEffect(() => {
     // Closing the parent disclosure must also discard its hidden confirmation form.
     const group = header.current?.closest("details");

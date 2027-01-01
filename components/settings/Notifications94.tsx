@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { permission94, request94, subscribe94, currentSubscription94, type Prefs94, type State94 } from "./notificationClient94";
 import { defaults95, type StudentKind95, type StudentPrefs95,
   defaults96, type FinanceKind96, type FinancePrefs96,
-  defaults97, enabled95, needsGoogle97, needsTasks97, type Extras97 } from "@/lib/notifications94/policy";
+  defaults97, enabled95, needsGoogle97, needsTasks97, type Extras97,
+  defaults98, securityKinds98, type SecurityPrefs98 } from "@/lib/notifications94/policy";
 import sections from "./SettingsSections.module.css";
 import styles from "./Notifications94.module.css";
 
@@ -34,6 +35,15 @@ const eventLabels = {
   taskLate: "Tarefas atrasadas"
 };
 type EventKind97 = keyof typeof eventLabels;
+const securityLabels: Record<keyof SecurityPrefs98, [string, string]> = {
+  access: ["Novo navegador ou aparelho", "O DMP reconhece o navegador por um cookie. A primeira entrada gera um aviso. Limpar os cookies ou usar uma janela anônima pode gerar outro."],
+  attempts: ["Tentativas de entrada", "Avisa após 5 tentativas sem sucesso em até 10 minutos. No máximo um aviso a cada 30 minutos."],
+  key: ["Chaves de acesso", "Avisa quando alguém cadastra ou remove uma chave de acesso do DMP."],
+  password: ["Troca de senha", "Avisa quando a senha do DMP muda. Depois de entrar com a nova senha, reative os avisos."],
+  protection: ["Proteção de novos acessos", "Avisa quando alguém ativa ou desativa a exigência de chave para entrar ou gera novos códigos de recuperação para substituir os anteriores."],
+  recovery: ["Código de recuperação", "Avisa quando alguém entra com um código de recuperação. Se o aparelho for novo, o DMP envia só este aviso."],
+  overnight: ["Receber também das 21h às 5h", "Só para Segurança, no horário de Brasília. A pausa e os dias de envio continuam valendo."]
+};
 const leadMinutes = [5, 10, 15, 30, 45, 60];
 const validTime = (time: string) => /^(0[5-9]|1[0-9]|20):[0-5][0-9]$/.test(time);
 const leadDays = [1, 3, 7, 14];
@@ -96,6 +106,8 @@ function Manager() {
   const students = draft.students ?? defaults95;
   const finance = draft.finance ?? defaults96;
   const extras = draft.extras ?? defaults97;
+  const security = draft.security ?? defaults98;
+  const hasSecurity = securityKinds98.some(key => security[key]);
   const needsAgenda = needsGoogle97(draft);
   const blockedTasks = needsTasks97(draft) && saved.todoist === false;
   const enabled = enabled95(draft);
@@ -166,15 +178,28 @@ function Manager() {
     if (!next.taskToday && !next.taskLate && !validTime(next.taskTime)) next.taskTime = defaults97.taskTime;
     update({ extras: next });
   }
-  function toggle(key: StudentKind95 | FinanceKind96 | EventKind97 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
+  function toggle(key: StudentKind95 | FinanceKind96 | EventKind97 | keyof SecurityPrefs98 | "first" | "pending", title: string, checked: boolean, onClick: () => void) {
     const agenda = key === "first" || key === "pending";
+    const secure = Object.hasOwn(securityLabels, key);
     return <button type="button" aria-label={title} role="switch" aria-checked={checked}
-      disabled={!!busy} className={styles.switch} data-toggle94={agenda ? key : undefined}
+      disabled={!!busy || (key === "overnight" && !hasSecurity)} className={styles.switch} data-toggle94={agenda ? key : undefined}
       data-toggle95={Object.hasOwn(labels, key) ? key : undefined}
       data-toggle96={Object.hasOwn(financeLabels, key) ? key : undefined}
-      data-toggle97={Object.hasOwn(eventLabels, key) ? key : undefined} onClick={onClick}>
+      data-toggle97={Object.hasOwn(eventLabels, key) ? key : undefined}
+      data-toggle98={secure ? key : undefined} aria-describedby={secure ? "security98-" + key : undefined} onClick={onClick}>
       <strong>{title}</strong><span aria-hidden="true" />
     </button>;
+  }
+  function securityItem(key: keyof SecurityPrefs98) {
+    const [title, detail] = securityLabels[key];
+    return <div key={key} className={key === "overnight" ? styles.overnight : styles.securityItem}>
+      {toggle(key, title, security[key], () => {
+        const next = { ...security, [key]: !security[key] };
+        if (!securityKinds98.some(kind => next[kind])) next.overnight = false;
+        update({ security: next });
+      })}
+      <p id={"security98-" + key}>{detail}</p>
+    </div>;
   }
   function reminder(first: boolean) {
     if (!draft) return null;
@@ -375,7 +400,7 @@ function Manager() {
           })}
         </div>
         {!draft.days.length && <p className={styles.issue} role="alert">Escolha pelo menos um dia para os avisos.</p>}
-        <p>Silêncio das 21h às 5h, no horário de Brasília.</p>
+        <p>Silêncio das 21h às 5h, no horário de Brasília.{hasSecurity && security.overnight && " Os avisos de segurança são a única exceção."}</p>
         <div className={styles.pause}>
           <label>Pausar até <input type="date" aria-label="Pausar até" value={draft.pauseUntil} min={today()} disabled={!!busy}
             onChange={e => update({ pauseUntil: e.target.value })} /></label>
@@ -426,6 +451,17 @@ function Manager() {
         </div>
       </div>
       <p className={styles.privacy}>Só você recebe estes avisos. Os alunos não recebem mensagens. Nomes e valores aparecem apenas dentro do Financeiro.</p>
+    </article>
+    <article className={styles.category + " " + styles.security} aria-label="Segurança" data-security98="">
+      {heading("Segurança", "M12 2 4 5v6c0 5 3.5 8.7 8 11 4.5-2.3 8-6 8-11V5L12 2ZM8.5 12l2.5 2.5 5-5")}
+      <div className={styles.securityGrid}>{securityKinds98.map(securityItem)}</div>
+      <div className={styles.securityFoot}>
+        {securityItem("overnight")}
+        <div>
+          <strong>Se a sessão terminar</strong>
+          <p>Trocar a senha, remover uma chave ou desativar a proteção pode encerrar sessões. Os aparelhos com o aviso ativo podem receber um último alerta. Se o DMP desconectar você, entre novamente e reative os avisos.</p>
+        </div>
+      </div>
     </article>
     <p className={styles.access}>{needsAgenda && "Para os avisos da agenda, o DMP guarda uma autorização criptografada do Google. "}
       Os avisos param ao sair ou quando a sessão termina{saved.active ? " em " + expiry(saved.expiresAt) : ""}.

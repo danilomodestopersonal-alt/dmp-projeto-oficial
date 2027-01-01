@@ -2,6 +2,7 @@
 export type Preferences94 = {
   first: boolean; pending: boolean; before: number; after: number;
   days: number[]; pauseUntil: string; students?: StudentPrefs95; finance?: FinancePrefs96; extras?: Extras97;
+  security?: SecurityPrefs98;
 };
 export const defaults94: Preferences94 = {
   first: false, pending: false, before: 30, after: 30, days: [0,1,2,3,4,5,6], pauseUntil: ""
@@ -34,6 +35,11 @@ export function preferences94(p: unknown): Preferences94 | null {
     const extras=extras97((p as Preferences94).extras);
     if (!extras) return null;
     base.extras=extras;
+  }
+  if (Object.hasOwn(p,"security")) {
+    const security=securityPrefs98((p as Preferences94).security);
+    if (!security) return null;
+    base.security=security;
   }
   return base;
 }
@@ -186,7 +192,8 @@ export function extras97(input:unknown):Extras97|null {
 export const needsGoogle97=(p:Preferences94)=>p.first || p.pending ||
   !!(p.extras?.personal || p.extras?.kids || p.extras?.appointment || p.extras?.tomorrow);
 export const needsTasks97=(p:Preferences94)=>!!(p.extras?.taskToday || p.extras?.taskLate || p.extras?.taskTimed);
-export const standalone97=(p:Preferences94)=>!!selected95(p.students).length || !!selected96(p.finance).length || needsTasks97(p);
+export const standalone97=(p:Preferences94)=>!!selected95(p.students).length || !!selected96(p.finance).length ||
+  needsTasks97(p) || securityKinds98.some(k=>p.security?.[k]);
 export function withoutGoogle97(p:Preferences94):Preferences94 {
   return {...p, first:false, pending:false, ...(p.extras ? {
     extras:{...p.extras,personal:false,kids:false,appointment:false,tomorrow:false}
@@ -233,4 +240,34 @@ export function starts97(p:Preferences94, day:string, now:number, done:string[],
     if (now<until) sends.push({key,kind,until});
   }
   return {next,sends};
+}
+
+// P98. Only account events may opt into night delivery. Dates and pauses
+// remain per subscription, and an older subscription never opts in implicitly.
+export const securityKinds98=["access","attempts","key","password","protection","recovery"] as const;
+export type SecurityPrefs98=Record<typeof securityKinds98[number] | "overnight",boolean>;
+export const defaults98:SecurityPrefs98={
+  access:false,attempts:false,key:false,password:false,protection:false,recovery:false,overnight:false
+};
+function securityPrefs98(value:unknown):SecurityPrefs98|null {
+  if (!value || typeof value!=="object" || Array.isArray(value)) return null;
+  const src=value as SecurityPrefs98;
+  const result={...defaults98};
+  for (const k of [...securityKinds98,"overnight"] as const) {
+    if (!Object.hasOwn(src,k) || typeof src[k]!=="boolean") return null;
+    result[k]=src[k];
+  }
+  if (!securityKinds98.some(k=>result[k])) result.overnight=false;
+  return result;
+}
+const switch98={
+  securityAccess:"access",securityAttempts:"attempts",securityPassword:"password",
+  securityKeyAdded:"key",securityKeyRemoved:"key",securityEnabled:"protection",
+  securityDisabled:"protection",securityCodes:"protection",securityRecovery:"recovery"
+} as const;
+export type SecurityEvent98=keyof typeof switch98;
+export function allowed98(p:Preferences94,event:SecurityEvent98,at:number) {
+  if (!Object.hasOwn(switch98,event) || !p.security?.[switch98[event]]) return false;
+  const {day,weekday,hour}=clock94(at);
+  return day>p.pauseUntil && p.days.includes(weekday) && (p.security.overnight || hour>=5 && hour<21);
 }

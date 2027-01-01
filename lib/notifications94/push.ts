@@ -1,6 +1,6 @@
 import { ECDH, createHash } from "node:crypto";
 import { sendNotification, type PushSubscription, type VapidKeys } from "web-push";
-import { clock94, type Kind94, type StudentKind95, type FinanceKind96, type Kind97 } from "./policy";
+import { clock94, type Kind94, type StudentKind95, type FinanceKind96, type Kind97, type SecurityEvent98 } from "./policy";
 
 // Only browser push services, never a caller-supplied destination or message.
 // Reject ambiguous URLs including credentials, non-default ports and redirects.
@@ -26,14 +26,16 @@ export function subscription94(input:unknown): PushSubscription | null {
 }
 export const destination94 = (s: PushSubscription) => createHash("sha256").update(s.endpoint).digest("hex");
 export async function transmit94(
-  sub: PushSubscription, keys: VapidKeys, kind: Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary" | Kind97 | "test", limit: number
+  sub: PushSubscription, keys: VapidKeys, kind: Kind94 | StudentKind95 | "summary" | FinanceKind96 | "financeSummary" | Kind97 | SecurityEvent98 | "test", limit: number, overnight=false
 ): Promise<"accepted"|"expired"|"uncertain"|"late"> {
   const now = Date.now();
   const until = Math.min(limit, now + 2 * 60_000);
   const ttl = Math.floor((until - now) / 1000);
   if (ttl < 1) return "late";
   try {
-    const receipt = await sendNotification(sub, JSON.stringify({kind, day:clock94(now).day, until}), {
+    const {day,hour}=clock94(now);
+    const night=overnight && kind.startsWith("security") && (hour<5 || hour>=21);
+    const receipt = await sendNotification(sub, JSON.stringify({kind,day,until,...(night?{night:true}:{})}), {
       TTL: ttl, timeout: 8000, urgency:"high", contentEncoding:"aes128gcm",
       vapidDetails: {...keys, subject:"https://dmp-projeto-oficial.onrender.com/"}
     });

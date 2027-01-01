@@ -7,6 +7,7 @@ import { enabled95, preferences94, needsGoogle97, needsTasks97 } from "@/lib/not
 import { subscription94, transmit94 } from "@/lib/notifications94/push";
 import { enable94, ready94, signing94, status94 } from "@/lib/notifications94/store";
 import { disconnect94 } from "@/lib/notifications94/disconnect";
+import { remember98 } from "@/lib/notifications94/security98";
 
 export const runtime = "nodejs";
 const failed = () => reply92({message:"Não foi possível conferir as notificações. Reabra esta seção."},503);
@@ -62,6 +63,8 @@ export async function POST(req:NextRequest) {
     const refresh = requiresAgenda ? grant(req) : "";
     if (requiresAgenda && !refresh) return reply92({message:"Conecte o Google Agenda neste aparelho antes de ativar os avisos."},409);
     if (!await enable94(hashOf(req),refresh || "",sub,prefs)) return expired92();
-    return await snapshot(req,"Preferências salvas neste aparelho.");
+    const saved=await snapshot(req,"Preferências salvas neste aparelho.");
+    if(saved.ok && prefs.security?.access) remember98(saved);
+    return saved;
   } catch { return failed(); }
 }

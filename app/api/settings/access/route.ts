@@ -3,6 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {pool} from "@/lib/db";
 import {isAuthorized,isValidSessionToken,ensureSessionTable,createSession,sessionCookieOptions} from "@/lib/auth";
 import {reserveAuthAttempt} from "@/lib/auth-attempts";
+import {alert98,snapshot98,type Snapshot98} from "@/lib/notifications94/security98";
 import type {PoolClient} from "pg";
 export const runtime="nodejs";
 const DATA_ID="access_v1";
@@ -15,6 +16,7 @@ export async function GET(request:NextRequest){
 }
 export async function PUT(request:NextRequest){
   let db:PoolClient|undefined;
+  let confirmed:Snapshot98|undefined;
   try{
     if(!await isAuthorized(request))return reply("Sessão inválida. Entre novamente no DMP.",401);
     const body=await request.json().catch(()=>null);
@@ -35,14 +37,19 @@ export async function PUT(request:NextRequest){
       await db.query("ROLLBACK");return reply("Senha atual inválida.",401);
     }
     await db.query("UPDATE dmp_data SET payload=payload||$2::jsonb,updated_at=NOW() WHERE id=$1",[DATA_ID,JSON.stringify({email,passwordHash:await hashPassword(newPassword)})]);
+    const pending=await snapshot98(db,"securityPassword");
     await db.query("DELETE FROM dmp_sessions");
     const token=await createSession(db);
     await db.query("COMMIT");
+    confirmed=pending;
     const response=NextResponse.json({ok:true,email},{headers:{"Cache-Control":"no-store"}});
     response.cookies.set("dmp_session",token,sessionCookieOptions);
     return response;
   }catch{
     if(db)await db.query("ROLLBACK").catch(()=>{});
     return reply("Não foi possível atualizar o acesso.",503);
-  }finally{db?.release();}
+  }finally{
+    db?.release();
+    if(confirmed)try{await alert98("securityPassword",confirmed);}catch{}
+  }
 }

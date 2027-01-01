@@ -27,6 +27,7 @@ export function widgetTarget(search:string):WidgetEntry|null{
  return target;
 }
 export function widgetReturn(value:string|null){
+ if(value==="/app?seguranca=1" || value==="/app?seguranca=chaves")return value;
  if(value && /^\/app\?avisosFinanceiros=(1|financeSummary|feeDue|feeLate|received|billDue|billLate|weekly)$/.test(value))return value;
  if(value==="/app?lembretes=1")return value;
  if(value==="/app?avisos=1" || value==="/app/avisos" ||

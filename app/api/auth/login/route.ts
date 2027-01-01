@@ -4,6 +4,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {pool} from "@/lib/db";
 import {browserMutationAllowed,createSession,ensureSessionTable,sessionCookieOptions} from "@/lib/auth";
 import {reserveAuthAttempt} from "@/lib/auth-attempts";
+import {denied98,login98} from "@/lib/notifications94/security98";
 import type {PoolClient} from "pg";
 export const runtime="nodejs";
 const DATA_ID="access_v1";
@@ -11,6 +12,7 @@ const reply=(message:string,status:number,headers:Record<string,string>={})=>Nex
 export async function POST(request:NextRequest){
   if(!browserMutationAllowed(request))return reply("Origem inválida.",403);
   let db:PoolClient|undefined;
+  let notify:(()=>Promise<void>)|undefined;
   try{
     const body=await request.json().catch(()=>null);
     if(!body||typeof body.email!=="string"||typeof body.password!=="string"||
@@ -24,11 +26,13 @@ export async function POST(request:NextRequest){
     const row=(await db.query("SELECT payload FROM dmp_data WHERE id = $1 FOR UPDATE",[DATA_ID])).rows[0]?.payload;
     if(!row?.email||typeof row.passwordHash!=="string"||!await verifyPassword(password,row.passwordHash)||email!==String(row.email).toLowerCase()){
       await db.query("ROLLBACK");
+      notify=denied98;
       return reply("E-mail ou senha inválidos.",401);
     }
     const keys=readKeys93(row);
     if(keys.protected && !recover93(keys,body.recoveryCode)){
       await db.query("ROLLBACK");
+      if(typeof body.recoveryCode==="string" && body.recoveryCode.trim())notify=denied98;
       const message=body.recoveryCode?"Código inválido ou já utilizado. Use outro código ou a chave de acesso.":"Use a chave de acesso ou informe um código de recuperação.";
       return NextResponse.json({message,recoveryRequired:true},{status:403,headers:{"Cache-Control":"private, no-store"}});
     }
@@ -43,10 +47,14 @@ export async function POST(request:NextRequest){
     await db.query("COMMIT");
     const response=NextResponse.json({user:{id:"dmp-user",name:"Danilo Modesto",email}},{headers:{"Cache-Control":"no-store"}});
     response.cookies.set("dmp_session",token,sessionCookieOptions);
+    notify=()=>login98(request,response,keys.protected);
     return response;
   }catch{
     if(db)await db.query("ROLLBACK").catch(()=>{});
     console.error("Falha ao concluir login.");
     return reply("Não foi possível entrar.",503);
-  }finally{db?.release();}
+  }finally{
+    db?.release();
+    if(notify)try{await notify();}catch{}
+  }
 }

@@ -10,6 +10,9 @@ import { ensureSessionTable, createSession, isAuthorized, sessionCookieOptions }
 import { reserveAuthAttempt } from "@/lib/auth-attempts";
 import { verifyPassword } from "@/lib/password";
 import {
+  alert98, denied98, login98, snapshot98, type SecurityEvent98, type Snapshot98
+} from "@/lib/notifications94/security98";
+import {
   codeDigest93, grant93, hash93, matches93, nonce93, publicState93, readKeys93, saveKeys93,
   type Key93, type Keys93, type Owner93
 } from "@/lib/key-state93";
@@ -131,6 +134,8 @@ const finishes=["loginFinish","registerFinish","confirmRegister","protectProve",
 
 export async function keyAction93(req: NextRequest, settings:boolean) {
   let db:PoolClient|undefined;
+  let loginFinish=false;
+  let afterRelease:(()=>Promise<unknown>)|undefined;
   try {
     const site=req.headers.get("sec-fetch-site");
     if(req.headers.get("origin")!==ORIGIN93 || (site&&site!=="same-origin") ||
@@ -160,20 +165,35 @@ export async function keyAction93(req: NextRequest, settings:boolean) {
     const s=readKeys93(owner);
     const stamp=stampOf(owner,s);
     if(pending&&pending.stamp!==stamp) fail(409,retry);
-    const response=await perform(db,owner,s,stamp,binding,body,action,pending,req.cookies.get("dmp_session")?.value);
+    loginFinish=action==="loginFinish";
+    const event:{kind?:SecurityEvent98;snapshot?:Snapshot98}={};
+    const response=await perform(db,owner,s,stamp,binding,body,action,
+      (kind,snapshot)=>{event.kind=kind;event.snapshot=snapshot;},pending,req.cookies.get("dmp_session")?.value);
     await db.query("COMMIT");
     if(!settings) response.cookies.set(COOKIE,action==="loginStart"?secret:"",{
       httpOnly:true,secure:true,sameSite:"strict",path:"/api/auth/passkeys",maxAge:action==="loginStart"?180:0
     });
+    if(loginFinish) afterRelease=()=>login98(req,response,false);
+    else if(event.kind){
+      const {kind,snapshot}=event;
+      afterRelease=()=>alert98(kind,snapshot);
+    }
     return response;
   }catch(e){
     if(db) await db.query("ROLLBACK").catch(()=>{});
+    if(loginFinish && e instanceof AccessError && e.status===403 && e.message===badKey)
+      afterRelease=()=>denied98();
     return errorResponse(e);
-  }finally{db?.release();}
+  }finally{
+    db?.release();
+    // A notification failure must never change the result of authentication.
+    if(afterRelease) try{await afterRelease();}catch{}
+  }
 }
 
 async function perform(db:PoolClient,owner:Owner93,s:Keys93,stamp:string,binding:string,
-                       body:Input,action:string,p?:Pending,previous?:string) {
+                       body:Input,action:string,record:(kind:SecurityEvent98,snapshot?:Snapshot98)=>void,
+                       p?:Pending,previous?:string) {
   if(action==="loginStart") return ok(await ask(db,"loginFinish",binding,{stamp}));
   if(action==="loginFinish") {
     await assertion(s.keys,s.handle,p!.challenge!,body,true);
@@ -227,6 +247,7 @@ async function perform(db:PoolClient,owner:Owner93,s:Keys93,stamp:string,binding
     s.revision=nonce93();
     grant93(s,binding);
     await saveKeys93(db,s);
+    record("securityKeyAdded");
     return ok();
   }
   if(action==="protectStart"){
@@ -242,9 +263,11 @@ async function perform(db:PoolClient,owner:Owner93,s:Keys93,stamp:string,binding
     const digests=codes.map(code=>codeDigest93(code)!);
     return ok({codes,flow:await issue(db,"protectConfirm",binding,{stamp,digests})});
   }
+  let kind:SecurityEvent98;
   if(action==="protectConfirm"){
     if(!s.keys.length || p?.digests?.length!==6 || !matches93(p.digests[0],body.code))
       fail(409,"Código diferente. Gere um novo conjunto de códigos.");
+    kind=s.protected?"securityCodes":"securityEnabled";
     s.recovery=p.digests;
     s.protected=true;
     grant93(s,binding);
@@ -252,14 +275,17 @@ async function perform(db:PoolClient,owner:Owner93,s:Keys93,stamp:string,binding
     const index=s.keys.findIndex(k=>k.id===body.id);
     if(index<0) fail(409,"Esta chave já não está na lista.");
     if(s.protected && s.keys.length===1) fail(409,"Cadastre outra chave ou desative a proteção antes de remover a última.");
+    kind="securityKeyRemoved";
     s.keys.splice(index,1);
   } else if(action==="disable"){
     if(!s.protected) fail(409,"A proteção já está desativada.");
+    kind="securityDisabled";
     s.protected=false;
     s.recovery=[];
     delete s.recent;
   } else fail(400,"Operação inválida.");
   s.revision=nonce93();
+  record(kind,await snapshot98(db,kind,binding));
   await revokeOthers(db,binding);
   await saveKeys93(db,s);
   return ok();
