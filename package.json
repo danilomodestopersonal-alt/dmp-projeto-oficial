@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@pdf-lib/fontkit": "1.1.1",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "next": "15.5.31",
     "pdf-lib": "1.17.1",
     "pdf-parse": "^2.4.5",

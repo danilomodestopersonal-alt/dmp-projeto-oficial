@@ -1,0 +1,49 @@
+.body { grid-template-columns: minmax(0, 1fr) }
+.heading, .actions, .body .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.heading, .body .row { width: 100%; justify-content: space-between }
+.body h3 { margin: 0; font-size: 16px; line-height: 1.35; color: #153e33 }
+.body strong { color: #193e35; font-weight: 750 }
+.enabled, .off { padding: 5px 10px; border-radius: 20px; font-size: 13px; font-weight: 700 }
+.enabled { background: #e2f5ea; color: #0e5a3e }
+.off { background: #eef2ef; color: #425e54 }
+.body .main { color: #fff; border-color: transparent; background: #135545 }
+.body .main:hover:enabled { background: #093d32 }
+.group, .form, .box { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 12px }
+.box, .warning { padding: 14px; border-radius: 12px }
+.box { background: #f3f7f4; gap: 8px }
+.warning { background: #fff6de; color: #71460f }
+.body .row > div { flex: 1 1 280px; min-width: 0 }
+.body .row p { font-size: 13px; margin-top: 3px }
+.form label { color: #193e35; font-weight: 700 }
+.form input { font-size: 16px; min-width: 0; display: block; max-width: 420px; margin-top: 5px }
+.form input:focus-visible { outline: 3px solid #337767; outline-offset: 2px }
+.form .check { display: flex; gap: 10px; min-height: 44px; align-items: center; cursor: pointer }
+.form .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #155b49 }
+.codes {
+  margin: 0;
+  padding: 12px;
+  display: grid;
+  gap: 8px 22px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  color: #21473c;
+  border-radius: 12px;
+  background: #f3f7f4;
+  list-style-position: inside;
+}
+.body .codes li, .body .codes li:last-child {
+  display: list-item;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+.codes code { font: 600 14px/1.65 ui-monospace, monospace; user-select: all }
+@container (max-width: 500px) {
+  .actions { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) }
+  .box, .warning { padding: 10px }
+  .codes { padding: 10px 8px }
+}

@@ -1,3 +1,4 @@
+import {readKeys93, recover93, grant93, hash93, saveKeys93} from "@/lib/key-state93";
 import {hashPassword,needsPasswordUpgrade,verifyPassword} from "@/lib/password";
 import {NextRequest,NextResponse} from "next/server";
 import {pool} from "@/lib/db";
@@ -25,10 +26,20 @@ export async function POST(request:NextRequest){
       await db.query("ROLLBACK");
       return reply("E-mail ou senha inválidos.",401);
     }
+    const keys=readKeys93(row);
+    if(keys.protected && !recover93(keys,body.recoveryCode)){
+      await db.query("ROLLBACK");
+      const message=body.recoveryCode?"Código inválido ou já utilizado. Use outro código ou a chave de acesso.":"Use a chave de acesso ou informe um código de recuperação.";
+      return NextResponse.json({message,recoveryRequired:true},{status:403,headers:{"Cache-Control":"private, no-store"}});
+    }
     if(needsPasswordUpgrade(row.passwordHash)){
       await db.query("UPDATE dmp_data SET payload=payload||$2::jsonb,updated_at=NOW() WHERE id=$1",[DATA_ID,JSON.stringify({passwordHash:await hashPassword(password)})]);
     }
     const token=await createSession(db);
+    if(keys.protected){
+      grant93(keys,hash93(token));
+      await saveKeys93(db,keys);
+    }
     await db.query("COMMIT");
     const response=NextResponse.json({user:{id:"dmp-user",name:"Danilo Modesto",email}},{headers:{"Cache-Control":"no-store"}});
     response.cookies.set("dmp_session",token,sessionCookieOptions);

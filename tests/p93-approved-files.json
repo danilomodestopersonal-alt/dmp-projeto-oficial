@@ -1,0 +1,62 @@
+{
+  "base": "40906238815b6b3deac4396440d958208b012c6f",
+  "baseTree": "425cceef93a96d8b88be261cebf75b7b84225a19",
+  "files": {
+    "app/api/auth/login/route.ts": {
+      "before": "b7b01c7b52415413c226bb8505050e4f2d5797146ece5f86818669c173799b5b",
+      "after": "b32a38d0f8de298f65ad97fd68d04d30c1266fbb1f8c5a1cbf2d38ec1d67fbce"
+    },
+    "app/api/auth/passkeys/route.ts": {
+      "before": null,
+      "after": "e870993da9e39b839a7c2cf41e758104cafe69eafc3746343db3ddb87e13c395"
+    },
+    "app/api/settings/passkeys/route.ts": {
+      "before": null,
+      "after": "a863f5ad9111b20399e55a10a5be2ad472be580c382c330b82b4450fb546457d"
+    },
+    "components/DmpApp.tsx": {
+      "before": "db09a2a13f3ed9104caeec93d73566cd1d2d822fd13d56e9eb920ca81802bb26",
+      "after": "1aa59baaa0b838522583c3de1716ccb4ce54e237e6d4a8dcd02de7fdad42be0d"
+    },
+    "components/LoginForm.module.css": {
+      "before": null,
+      "after": "87dcab546ddd11567b849cfc681018e09f21949f1d41524ca1fcbdf245c25937"
+    },
+    "components/LoginForm.tsx": {
+      "before": "56e0e149fe396d262ebef2dcca49b17b1384e7df9e6f9aa8618c61bc8a80a98e",
+      "after": "8d0b95c646bbd7db2e5be2196778ce98ea192058b718a635d3f523645c223415"
+    },
+    "components/settings/Passkeys93.module.css": {
+      "before": null,
+      "after": "e0d2a514baa67423ce740ae0229b1a01a155b971cdb06c8e65f7729b2c0100d5"
+    },
+    "components/settings/Passkeys93.tsx": {
+      "before": null,
+      "after": "379b1ffb1adbab0e3f9cdd69610d7d1f3adb76502ed9926e3ff8c0bc53802a01"
+    },
+    "components/settings/passkeyClient93.ts": {
+      "before": null,
+      "after": "235f6172af75f5c42742d18ac4b040fb6cc6281ffcfc510c65ca2bb5d893898c"
+    },
+    "lib/auth-attempts.ts": {
+      "before": "1cfb08bb5bb42e67f9da630c628bbafc894c42e4a0df6f178b69d9f189ec0d62",
+      "after": "6998e8a9c57bba7dbcef4f858691d24f723881c651ab48b8456a52319314bb90"
+    },
+    "lib/key-state93.ts": {
+      "before": null,
+      "after": "ba3094224746f06d6af824ef7bb4c0505b4f855fd63c6b79e6ce62e14546d61a"
+    },
+    "lib/passkeys93.ts": {
+      "before": null,
+      "after": "7a78c5e002bce318c135ff8a20b6cb1a8470c46b78e13659e0548a7500eae0a6"
+    },
+    "package-lock.json": {
+      "before": "435508b64ff66fb2ee72998d53b90fd9377d03b79b5c265d2e3343322f9ac736",
+      "after": "80dc2a3350498caaa638b0906245d885184d69b6abfdf518ec623b9753bdc2a9"
+    },
+    "package.json": {
+      "before": "6830b5905965787a12b30d204ef0242569ab94ccc9362c5d379eb2435c6ada86",
+      "after": "cd4e8833ac2ee44b57badfe4ce0f46bfd99ecbb44dabaf5e8071cdb5f7eb66c3"
+    }
+  }
+}

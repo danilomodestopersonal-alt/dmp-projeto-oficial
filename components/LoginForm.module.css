@@ -1,0 +1,46 @@
+.login { gap: 13px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere }
+.login input { min-width: 0; font-size: 16px }
+.login button { min-height: 44px; white-space: normal }
+.login button:disabled { opacity: .62; cursor: default }
+.login button:focus-visible { outline: 3px solid #337767; outline-offset: 2px }
+.login p, .login small { margin: 0; font-size: 14px; line-height: 1.45; font-weight: 400; color: #486258 }
+.entry { display: grid; gap: 8px }
+.key {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border: 1px solid #91b9ad;
+  border-radius: 12px;
+  background: #e8f6ee;
+  color: #104d3d;
+  font-weight: 750;
+}
+.key svg { flex: none }
+.key:hover:enabled { background: #d9f1e3 }
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #50635b;
+  font-size: 14px;
+}
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #d6e1d9 }
+.login .error { color: #912e1b; font-weight: 600 }
+.recover {
+  border: 0;
+  color: #11573e;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 500px) {
+  :global(.center-page):has(.login) { padding: 12px; grid-template-columns: minmax(0, 1fr) }
+  :global(.auth-card):has(.login) { min-width: 0; padding: 18px }
+  :global(.auth-card):has(.login) h1 { font-size: 1.45rem }
+  :global(.auth-card):has(.login) :global(.login-logo) { max-width: 205px; margin-bottom: 16px }
+  .login { margin-top: 14px; gap: 11px }
+}
