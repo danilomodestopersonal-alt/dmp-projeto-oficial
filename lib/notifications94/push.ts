@@ -35,7 +35,12 @@ export async function transmit94(
   try {
     const {day,hour}=clock94(now);
     const night=overnight && kind.startsWith("security") && (hour<5 || hour>=21);
-    const receipt = await sendNotification(sub, JSON.stringify({kind,day,until,...(night?{night:true}:{})}), {
+    // A phone with the earlier worker only recognises "test". Keep one
+    // message so every version can display it without a second attempt.
+    const payload = kind === "watchTest"
+      ? {kind:"test",day,until,watch:true}
+      : {kind,day,until,...(night?{night:true}:{})};
+    const receipt = await sendNotification(sub, JSON.stringify(payload), {
       TTL: ttl, timeout: 8000, urgency:"high", contentEncoding:"aes128gcm",
       vapidDetails: {...keys, subject:"https://dmp-projeto-oficial.onrender.com/"}
     });

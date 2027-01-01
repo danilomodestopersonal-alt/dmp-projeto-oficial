@@ -63,7 +63,9 @@ self.addEventListener("push", event => {
   if (!info || !validKind95(info.kind) ||
       typeof info.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(info.day) ||
       !Number.isFinite(info.until) || info.until <= Date.now()) return;
-  const {kind, day} = info;
+  const {day} = info;
+  // Also accept native watchTest messages that were already in transit.
+  const kind = info.kind === "test" && info.watch === true ? "watchTest" : info.kind;
   if (kind !== "test" && kind !== "watchTest") {
     const local = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo", year:"numeric",
       month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).format(new Date());

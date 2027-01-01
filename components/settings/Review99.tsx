@@ -129,9 +129,9 @@ export function Review99({ saved, dirty, busy, blocked, fromWatch, send }: Props
               <button type="button" className={s.send} disabled={busy} onClick={test} data-send99="">
                 {phase === "failed" ? "Tentar novamente" : "Enviar teste"}</button>}
           </> : sending ? <div role="status"><strong>Bloqueie a tela do celular agora.</strong>
-            <p>Se aparecer um pedido de permissão, confirme antes de bloquear. Aguarde o aviso “Teste do relógio”.</p></div> :
+            <p>Se o celular pedir permissão, confirme antes de bloquear. Aguarde o aviso do DMP.</p></div> :
           phase === "check" ? <>
-            <p role="status">Onde apareceu o aviso “Teste do relógio”? Confira o pulso e o painel do celular. Só você pode confirmar o recebimento.</p>
+            <p role="status">Onde apareceu o aviso? Procure “Teste do relógio” ou “Aviso de teste” no relógio e no painel do celular. Só você pode confirmar o recebimento.</p>
             <div className={s.options}>
               <button type="button" data-result99="watch" onClick={() => setPhase("watch")}>Vi no relógio</button>
               <button type="button" data-result99="phone" onClick={() => setPhase("phone")}>Só no celular</button>

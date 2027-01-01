@@ -66,7 +66,7 @@ async function test(){
  A.equal(off.active,false);A.match(off.message,/aceito pelo serviço/);
  A.deepEqual(off.prefs,{days:[2]});
  A.deepEqual(wait,[10000]);A.equal(sent.length,1);
- A.deepEqual(sent[0],{sub:subscription,data:{kind:'watchTest',day:'2027-01-01',until:start+70000},ttl:60,when:start+10000});
+ A.deepEqual(sent[0],{sub:subscription,data:{kind:'test',day:'2027-01-01',until:start+70000,watch:true},ttl:60,when:start+10000});
  revision='first';
  A.equal((await call()).active,true);A.equal(sent.length,2);
  change=()=>{live=false};await call(401);live=true;

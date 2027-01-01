@@ -66,7 +66,7 @@ async function activated(registration: ServiceWorkerRegistration) {
   });
 }
 
-export async function subscribe94(publicKey: string) {
+export async function subscribe94(publicKey: string, refreshWatch = false) {
   let permission = permission94();
   if (permission === "unsupported") throw Error(unsupported);
   if (permission === "default") permission = await Notification.requestPermission().catch(() => "default" as const);
@@ -79,7 +79,15 @@ export async function subscribe94(publicKey: string) {
     const key = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
     if (key.length !== 65) throw Error();
     const registration = await navigator.serviceWorker.register("/dmp-push94.js", { scope, updateViaCache: "none" });
-    await activated(registration);
+    if (refreshWatch && registration.active?.state === "activated") {
+      // The active worker already understands the compatible test. A slow
+      // or failed update must not delay the request or drop a subscription.
+      if (!registration.installing && !registration.waiting && typeof registration.update === "function") {
+        try { void registration.update().catch(() => undefined); } catch { /* active worker retained */ }
+      }
+    } else {
+      await activated(registration);
+    }
     // Only our dedicated registration can be renewed after a server key rotation.
     const manager = registration.pushManager;
     const prior = await manager.getSubscription();

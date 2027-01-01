@@ -132,7 +132,7 @@ function Manager() {
           return;
         }
       } else {
-        const subscription = await subscribe94(saved.publicKey);
+        const subscription = await subscribe94(saved.publicKey, action === "watchTest");
         setHasLocal(true);
         result = await request94({ action, subscription, ...(action === "save" ? { prefs: draft } : {}) });
       }
