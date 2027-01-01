@@ -1,3 +1,4 @@
+import {readSeries100} from "@/lib/calendar/read-series100";
 import {attachCalendarRosters} from "@/lib/calendar/roster";
 import { isAuthorized } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -83,7 +84,11 @@ export async function GET(request: NextRequest) {
       pages+=1;
       if(pageToken){if(seen.has(pageToken)||pages>=20)return reply({error:"calendar_incomplete"},503);seen.add(pageToken);}
     } while(pageToken);
-    const rosterItems=await attachCalendarRosters(items.filter(event=>event.status!=="cancelled"),async id=>{
+    const active=items.filter(event=>event.status!=="cancelled");
+    const parents=await readSeries100(active,accessToken);
+    const rosterItems=await attachCalendarRosters(active,async id=>{
+      const parent=parents.get(id);
+      if(parent)return parent;
       const r=await googleRead("https://www.googleapis.com/calendar/v3/calendars/primary/events/"+encodeURIComponent(id));
       if(!r.ok)throw Error("Série indisponível");
       return r.json();

@@ -1,5 +1,6 @@
 // DMP_HOME_TREINO_CLICAVEL_V2
 "use client";
+import dynamic from "next/dynamic";
 import {parallelRead} from "@/lib/calendar/parallel-read";
 import Consultation from "./desktop/Consultation";
 import {CompactActions,useWideWorkspace} from "./desktop/Workspace";
@@ -120,6 +121,7 @@ import { exportStudentSessionsCsv } from "@/lib/export";
 import { exportWorkoutJpeg, exportWorkoutPdf } from "@/lib/workout-export";
 import { parseGalileuStructuredText, ocrNumber, type GalileuPdfImport } from "@/lib/assessments/text-import";
 import { workoutPageTitle } from "@/lib/workout-page-title";
+import { useWorkoutTemplates100 } from "@/lib/use-workout-templates100";
 import RecordsConsultation, {type ConsultationRecord} from "@/components/assessments/RecordsConsultation";
 import consultationStyles from "@/components/assessments/RecordsConsultation.module.css";
 import AssessmentInsights from "@/components/assessments/AssessmentInsights";
@@ -127,11 +129,11 @@ import HomeStudentActions from "@/components/HomeStudentActions";
 import { rosterWriteHeaders } from "@/lib/students/revision";
 import {FinanceAlerts96} from "@/components/financeiro/FinanceAlerts96";
 import {financeKinds96,type FinanceKind96} from "@/lib/notifications94/policy";
-import FinanceiroPage from "@/components/financeiro/FinanceiroPage";
+
 import RoutineToday from "@/components/routine/RoutineToday";
-import PerformancePage from "@/components/performance/PerformancePage";
-import BackupCenter from "@/components/backup/BackupCenter";
-import KidsPage, {type KidsLessonOpenRequest} from "@/components/kids/KidsPage";
+
+
+import type {KidsLessonOpenRequest} from "@/components/kids/KidsPage";
 import HomeKidsLessonCard from "@/components/home/HomeKidsLessonCard";
 import type {KidsCategory,KidsData,KidsStudent} from "@/types/kids";
 import {normalizeKidsData} from "@/lib/kids/seed-core";
@@ -182,6 +184,15 @@ type PersonalWorkoutTemplate = {
   updatedAt:string;
 };
 
+
+// Load secondary screens only after their original navigation and access checks.
+function loadingModule100({error,retry}:{error?:Error|null;retry?:()=>void}){
+  return <div className="panel" role="status">{error?<>Falha ao abrir esta tela. <button type="button" onClick={retry}>Tentar novamente</button></>:"Carregando…"}</div>;
+}
+const FinanceiroPage = dynamic(()=>import("@/components/financeiro/FinanceiroPage"),{loading:loadingModule100});
+const PerformancePage = dynamic(()=>import("@/components/performance/PerformancePage"),{loading:loadingModule100});
+const KidsPage = dynamic(()=>import("@/components/kids/KidsPage"),{loading:loadingModule100});
+const BackupCenter = dynamic(()=>import("@/components/backup/BackupCenter"),{loading:loadingModule100});
 
 const FINANCE_UNLOCK_KEY = "dmp_finance_unlocked_until";
 const FINANCE_UNLOCK_MS = 10 * 60 * 1000;
@@ -292,8 +303,7 @@ const [cloudWritable, setCloudWritable] = useState(false);
     }
     homeRecord.current={studentId,area,id};
   }
-  const [personalWorkoutTemplates,setPersonalWorkoutTemplates]=useState<PersonalWorkoutTemplate[]>([]);
-  const [workoutTemplatesLoaded,setWorkoutTemplatesLoaded]=useState(false);
+  const templateLibrary = useWorkoutTemplates100<PersonalWorkoutTemplate>(view === "workout-editor");
 
   const [calendarStatus, setCalendarStatus] = useState<{configured:boolean;connected:boolean}>({configured:false,connected:false});
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
@@ -306,6 +316,9 @@ const [cloudWritable, setCloudWritable] = useState(false);
   const [coverage,setCoverage]=useState<{date:string;days:number}|null>(null);
   const currentStudents=useRef(students);
   const readingCalendar=useRef(false);
+  type InitialRead100={url:string;response:Promise<Response|null>};
+  const initialRead100=useRef<InitialRead100|null>(null);
+  const googleChecked100=useRef(false);
   const currentRead=useRef(refreshCalendarDay);
   const agendaInterval=view==="agenda"?agendaRequestRange(calendarAnchor,calendarRange,!wideWorkspace):null;
   const agendaKey=agendaInterval?agendaInterval.date+"/"+agendaInterval.days:"";
@@ -549,118 +562,11 @@ const [cloudWritable, setCloudWritable] = useState(false);
   },[view,tab,selectedStudentId,showFinancePin,financeFilter96,showStudentForm,showEditStudentForm,showAssessmentForm,showGoogleEventForm]);
 
 
-  useEffect(()=>{
-  let cancelled=false;
-
-  fetch("/api/workout-templates",{cache:"no-store"})
-    .then(async response=>{
-      const result=await response.json();
-
-      if(!response.ok||!result.ok){
-        throw new Error(
-          result.error||
-          "Falha ao carregar biblioteca de treinos."
-        );
-      }
-
-      if(cancelled)return;
-
-      if(result.updatedAt){
-        window.sessionStorage.setItem(
-          "dmp_workout_templates_cloud_updated_at",
-          String(result.updatedAt)
-        );
-      }else{
-        window.sessionStorage.removeItem(
-          "dmp_workout_templates_cloud_updated_at"
-        );
-      }
-
-      setPersonalWorkoutTemplates(
-        Array.isArray(result.data)
-          ?result.data
-          :[]
-      );
-
-      setWorkoutTemplatesLoaded(true);
-    })
-    .catch(error=>{
-      console.error(
-        "Erro ao carregar biblioteca de treinos:",
-        error
-      );
-    });
-
-  return()=>{cancelled=true;};
-},[]);
-
-  useEffect(()=>{
-  if(!workoutTemplatesLoaded)return;
-
-  const timer=window.setTimeout(()=>{
-    const expected=
-      window.sessionStorage.getItem(
-        "dmp_workout_templates_cloud_updated_at"
-      )||"";
-
-    const headers:Record<string,string>={
-      "Content-Type":"application/json"
-    };
-
-    if(expected){
-      headers["X-DMP-Expected-Updated-At"]=expected;
-    }
-
-    void fetch("/api/workout-templates",{
-      method:"PUT",
-      headers,
-      body:JSON.stringify(personalWorkoutTemplates)
-    })
-      .then(async response=>{
-        const result=
-          await response.json().catch(()=>({}));
-
-        if(response.status===409){
-          alert(
-            "A Biblioteca de Treinos foi alterada em outra aba ou dispositivo. Esta gravação foi bloqueada para proteger os dados. Atualize a página antes de continuar."
-          );
-          return;
-        }
-
-        if(!response.ok||!result.ok){
-          throw new Error(
-            result.error||
-            "Falha ao salvar biblioteca de treinos."
-          );
-        }
-
-        if(result.updatedAt){
-          window.sessionStorage.setItem(
-            "dmp_workout_templates_cloud_updated_at",
-            String(result.updatedAt)
-          );
-        }
-      })
-      .catch(error=>{
-        console.error(
-          "Erro ao salvar biblioteca de treinos:",
-          error
-        );
-      });
-  },350);
-
-  return()=>window.clearTimeout(timer);
-},[
-  personalWorkoutTemplates,
-  workoutTemplatesLoaded
-]);
-
 useEffect(() => {
   let cancelled = false;
 
   async function loadStudentsFromCloud() {
     const noCache:Student[] = [];
-    const localStudents = loadStudents(noCache);
 
     try {
       const response = await fetch("/api/data", { cache: "no-store" });
@@ -688,9 +594,15 @@ useEffect(() => {
 
       if (cancelled) return;
 
-      acceptSavedStudents(localStudents);
-      setStudentsUnavailable(localStudents === noCache);
+      let localStudents = noCache;
+      try { localStudents = loadStudents(noCache); } catch { /* local storage unavailable */ }
       setCloudWritable(false);
+      if (localStudents === noCache) {
+        setStudentsUnavailable(true);
+        return;
+      }
+      acceptSavedStudents(localStudents);
+      setStudentsUnavailable(false);
     } finally {
       if (!cancelled) {
         setStudentsLoaded(true);
@@ -1134,22 +1046,41 @@ useEffect(()=>{
   }
 
 useEffect(() => {
-fetch("/api/google/status")
-  .then(async response=>{
-    const payload=await response.json().catch(()=>null);
-    return response.ok?payload:null;
-  })
-  .then(payload=>{if(payload)setCalendarStatus(payload);})
-  .catch(()=>{});
+    let active=true;
+    fetch("/api/google/status",{cache:"no-store"})
+      .then(response=>response.ok?response.json():null)
+      .catch(()=>null)
+      .then(payload=>{
+        if(!active)return;
+        googleChecked100.current=true;
+        if(!payload?.connected)initialRead100.current=null;
+        if(payload)setCalendarStatus(payload);
+      });
     try {
       const dailyAt=localStorage.getItem("dmp_calendar_daily_sync")||"";
       const weeklyAt=localStorage.getItem("dmp_calendar_weekly_sync")||"";
       const weeklyCount=Number(localStorage.getItem("dmp_calendar_weekly_count")||"0");
       setCalendarSync({dailyAt,weeklyAt,weeklyCount:Number.isFinite(weeklyCount)?weeklyCount:0});
     } catch {}
+    return()=>{active=false;};
   }, []);
 
-  async function refreshCalendarDay(force=false) {
+  // Overlap the first calendar GET with the status check. The API authenticates
+  // both requests. Never apply anything until the connection is confirmed.
+  useEffect(()=>{
+    if(!navigationReady||googleChecked100.current||(view!=="today"&&view!=="agenda"))return;
+    const range=agendaInterval||{date:today().slice(0,7)+"-01",days:45};
+    const url=`/api/google/calendar?date=${range.date}&days=${range.days}`;
+    const ctrl=new AbortController();
+    const initial={url,response:fetch(url,{cache:"no-store",signal:ctrl.signal}).catch(()=>null)};
+    initialRead100.current=initial;
+    return()=>{
+      if(initialRead100.current===initial)initialRead100.current=null;
+      ctrl.abort();
+    };
+  },[navigationReady,view,agendaKey]);
+
+  async function refreshCalendarDay(force=false,initial?:InitialRead100|null) {
     if (!calendarStatus.connected) return;
     const last=readLocalStorage("dmp_calendar_daily_sync");
     if (!force && calendarLoaded && last && Date.now()-new Date(last).getTime()<CALENDAR_AUTO_REFRESH_MS) return;
@@ -1158,7 +1089,11 @@ fetch("/api/google/status")
     setCalendarFailure("");
     setCalendarLoading(true);
     try {
-      const monthStart=`${today().slice(0,7)}-01`; const range=view==="agenda"?agendaRequestRange(calendarAnchor,calendarRange,!wideWorkspace):{date:monthStart,days:45}; const response=await fetch(`/api/google/calendar?date=${range.date}&days=${range.days}`,{cache:"no-store"});
+      const monthStart=`${today().slice(0,7)}-01`;
+      const range=view==="agenda"?agendaRequestRange(calendarAnchor,calendarRange,!wideWorkspace):{date:monthStart,days:45};
+      const url=`/api/google/calendar?date=${range.date}&days=${range.days}`;
+      const response=initial?.url===url?await initial.response:await fetch(url,{cache:"no-store"});
+      if(!response)throw Error("calendar_day_failed");
       if (!response.ok) {
         const errorData=await response.json().catch(()=>({}));
         if(loadSequence!==calendarLoadSequence.current)return;
@@ -1217,9 +1152,9 @@ fetch("/api/google/status")
     }
   }
 
-  async function refreshCalendarAutomatic(forceDay=false) {
+  async function refreshCalendarAutomatic(forceDay=false,initial?:InitialRead100|null) {
     // A confirmation can arrive after navigation. Always read the visible interval.
-    await currentRead.current(forceDay);
+    await currentRead.current(forceDay,initial);
     await refreshCalendarWeek(false);
   }
 
@@ -1231,16 +1166,21 @@ fetch("/api/google/status")
       setCoverage(null);
       return;
     }
+    // A fast calendar response must not resolve a class with an empty roster
+    // while the student directory is still in transit.
+    if(!navigationReady || !studentsLoaded || studentsUnavailable)return;
+    const initial=initialRead100.current;
+    initialRead100.current=null;
     if(view==="agenda"){
-      void refreshCalendarAutomatic(true);
+      void refreshCalendarAutomatic(true,initial);
       return;
     }
     if(view!=="today"&&view!=="reports"&&view!=="workouts-overview"){
       setCalendarLoading(false);
       return;
     }
-    void refreshCalendarAutomatic(view==="today");
-  }, [view, calendarStatus.connected, agendaKey]);
+    void refreshCalendarAutomatic(view==="today",initial);
+  }, [view, calendarStatus.connected, agendaKey, navigationReady, studentsLoaded, studentsUnavailable]);
 
   useEffect(() => {
     // Student changes need only a local rematch. Pending GETs use the latest list.
@@ -1250,7 +1190,7 @@ fetch("/api/google/status")
   // A ausência registrada no DMP é a fonte de verdade.
   // A sincronização do Google nunca deve apagar automaticamente uma falta já confirmada.
   useEffect(() => {
-    if (!calendarStatus.connected||!(view==="today"||view==="agenda"||view==="reports"||view==="workouts-overview")) return;
+    if (!navigationReady||!studentsLoaded||studentsUnavailable||!calendarStatus.connected||!(view==="today"||view==="agenda"||view==="reports"||view==="workouts-overview")) return;
     const syncWhenActive=()=>{
       if(document.visibilityState==="visible"&&!readingCalendar.current)void refreshCalendarAutomatic(true);
     };
@@ -1264,7 +1204,7 @@ fetch("/api/google/status")
       document.removeEventListener("visibilitychange",syncWhenActive);
       window.clearInterval(timer);
     };
-  }, [calendarStatus.connected,view]);
+  }, [calendarStatus.connected,view,navigationReady,studentsLoaded,studentsUnavailable]);
 
   const canPreviewWeek=!!(view==="agenda"&&calendarRange==="week"&&agendaInterval&&coverage&&
     coverage.date<=agendaInterval.date&&dateOffset(coverage.date,coverage.days)>=dateOffset(agendaInterval.date,agendaInterval.days));
@@ -1377,7 +1317,9 @@ fetch("/api/google/status")
   const visibleStudents = useMemo(() => filterDirectory(directoryRows, studentFilter, search, directoryFilter),
     [directoryRows, studentFilter, search, directoryFilter]);
 
-  const exerciseCatalog = useMemo(() => buildExerciseCatalog(students,personalWorkoutTemplates), [students,personalWorkoutTemplates]);
+  const exerciseCatalog = useMemo(() =>
+    view === "workout-editor" ? buildExerciseCatalog(students, templateLibrary.items) : [],
+    [view, students, templateLibrary.items]);
 
   function updateStudentRecord(nextStudent: Student) {
     editLocalStudents(current => current.map(student => student.id === nextStudent.id ? nextStudent : student));
@@ -1915,7 +1857,7 @@ fetch("/api/google/status")
     return (
       <ModuleSurface choices={moduleAppearance} module={moduleFor(view,tab)}>
       <main data-m53={!wideWorkspace&& !["data","settings","weather"].includes(view)?view:undefined} data-desk={wideWorkspace?view:undefined} data-dmp-visual={sharedAppearance&&(view!=="today"||modernHome)?"2":undefined} id={view==="today"&&modernHome?"dmp-home-modern":undefined} className={`dashboard-shell ${view==="today"&&modernHome?homeVisual.root:""} ${sharedAppearance&&(view!=="today"||modernHome)?sharedVisual.shell:""} ${sharedAppearance&&view==="today"&&modernHome?homeRefinements.refined:""}`}>
-        <Sidebar refined={sharedAppearance&&(view!=="today"||modernHome)} modern={sharedAppearance&&(view!=="today"||modernHome)||view==="today"&&modernHome} current={view} onNavigate={navigateMain} logout={logout} students={students} onStudent={openStudent} onKidsStudent={openKidsStudent} onMobileQuick={()=>setShowMobileActions(true)} onMobileVoice={()=>{sessionStorage.setItem("dmp_finance_voice_start","1");navigateMain("finance");}} />
+        <Sidebar sharedKids={view==="today"||view==="agenda"?homeKidsCardData:undefined} refined={sharedAppearance&&(view!=="today"||modernHome)} modern={sharedAppearance&&(view!=="today"||modernHome)||view==="today"&&modernHome} current={view} onNavigate={navigateMain} logout={logout} students={students} onStudent={openStudent} onKidsStudent={openKidsStudent} onMobileQuick={()=>setShowMobileActions(true)} onMobileVoice={()=>{sessionStorage.setItem("dmp_finance_voice_start","1");navigateMain("finance");}} />
         <div className="dashboard-main">
           {["agenda","students"].includes(view)&&scheduleFeedback87}
           {view === "today" ? <>
@@ -1930,7 +1872,7 @@ fetch("/api/google/status")
                 <div id="home-summary74" className="today-highlight-grid todoist-home-grid"/>
               </div>}
               <section className={`dashboard-content home-main-content home-scroll74 ${homeCentral.central}`}>
-              <div data-home-size-key="highlights"><TodayHighlights trainingStatus={trainingStatus} retryTraining={()=>setTrainingRetry(n=>n+1)} wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}}/></div>
+              <div data-home-size-key="highlights"><TodayHighlights sharedKids={homeKidsCardData} trainingStatus={trainingStatus} retryTraining={()=>setTrainingRetry(n=>n+1)} wide={wideWorkspace} gears={homeGears} events={homeAgendaEvents} monthEvents={calendarEvents.filter(event=>calendarEventDate(event).slice(0,7)===todayKey.slice(0,7))} monthKidsCount={homeMonthKidsCount} monthKidsRows={homeMonthKidsCount===null?undefined:homeMonthKidsRows} students={students} sessions={todaySessions} notes={notes} performanceActivities={todayPerformanceActivities} monthPerformanceActivities={homePerformanceActivities} onAgenda={(date)=>{setCalendarAnchor(date);setView("agenda");}} onStudent={openStudent} onKids={openKidsCalendarEvent} onKidsModule={()=>{setKidsLessonRequest(null);setView("kids")}} onHistory={()=>setView("history-overview")} onAssessments={()=>setView("assessments-overview")} onPerformance={()=>{setSelectedPerformanceActivityId(null);setView("performance")}} onOpenPerformanceActivity={activity=>{setSelectedPerformanceActivityId(activity.id);setView("performance")}}/></div>
               <div data-home-size-key="calendar">{calendarWarning}{absenceSync.busy?<p role="status">Registrando ausência…</p>:null}{absenceSync.error?<p role="alert">{absenceSync.error}</p>:null}<CalendarTodayPanel wide lateral={wideWorkspace} desktopUpdated={wideWorkspace?(calendarLoaded&&!calendarLoading&&!calendarFailure?formatSyncTime(calendarSync.dailyAt):""):undefined} desktopTone={wideWorkspace&&showLessonColors} mobileCorrections={!wideWorkspace} onCorrected={next=>{acceptExternalStudents(next);const channel=new BroadcastChannel(STUDENTS_CHANNEL);channel.postMessage({type:"refresh"});channel.close();calendarLoadSequence.current++;void refreshCalendarAutomatic(true);}} kidsData={homeKidsCardData} onKidsData={acceptHomeKidsData} status={calendarStatus} events={homeAgendaEvents} loading={calendarLoading} sync={calendarSync} students={students} todaySessions={todaySessions.filter(({session})=>session.source==="ABSENCE"||isRealizedSession(session,todayKey))}
                 onOpenAgenda={()=>{setCalendarAnchor(todayKey);setView("agenda");}} onOpenStudent={openStudent}
                 onOpenRecord={openHomeRecord}
@@ -2019,7 +1961,7 @@ fetch("/api/google/status")
               </section>
               </TaskGroup>
               <SpecialDatesHome students={students} onStudent={openStudent} />
-            </section><aside className="home-right-rail">{!wideWorkspace?spotifyPlayer:null}{wideWorkspace?<MiniMonthCalendar wide onSelect={(date)=>{setCalendarAnchor(date);setView("agenda");}} notes={notes}/>:null}<DesktopAgendaRail events={calendarEvents} students={students}
+            </section><aside className="home-right-rail">{!wideWorkspace?spotifyPlayer:null}{wideWorkspace?<MiniMonthCalendar sharedKids={homeKidsCardData} wide onSelect={(date)=>{setCalendarAnchor(date);setView("agenda");}} notes={notes}/>:null}<DesktopAgendaRail events={calendarEvents} students={students}
               emptyNotice={calendarLoaded?"":calendarLoading?"Atualizando agenda…":calendarFailure?"Agenda indisponível.":"Aguardando o Google Agenda."}
               onOpenAgenda={(date,dayOnly)=>{setCalendarAnchor(date);if(dayOnly)setCalendarRange("day");setView("agenda");}} onOpenStudent={openStudent} onRefresh={()=>void refreshCalendarAutomatic(true)}/></aside></div>
             <div className="mobile-home-logout"><button type="button" onClick={logout}>Sair</button></div>
@@ -2274,7 +2216,7 @@ fetch("/api/google/status")
   }
 
   if(view==="historical-workout"&&historicalSessionPreview)return <ModuleSurface choices={moduleAppearance} module="treinos"><HistoricalWorkoutScreen student={selectedStudent} session={historicalSessionPreview} onBack={()=>{setHistoricalSessionPreview(null);if(new URLSearchParams(window.location.search).get("mode")==="historical-session"&&window.opener){window.close();return;}setTab("history");setView("student");}} onUseToday={editedSession=>{setSessionToReuse({...editedSession,completedExercises:editedSession.completedExercises.map(exercise=>({...exercise}))});setHistoricalSessionPreview(null);setSelectedWorkoutId(null);sessionReturnView.current="student";if(new URLSearchParams(window.location.search).get("mode")==="historical-session")window.history.replaceState(null,"","/app");setView("free-session");}} onSaveAsWorkout={(slot,editedSession,protocol)=>saveHistoricalSessionAsWorkout(editedSession,slot,protocol)} /></ModuleSurface>;
-  if (view === "workout-editor") return <ModuleSurface choices={moduleAppearance} module="treinos"><WorkoutEditor student={selectedStudent} workout={selectedWorkoutId ? selectedWorkout : null} slot={workoutEditorSlot} exerciseCatalog={exerciseCatalog} personalTemplates={personalWorkoutTemplates} onTemplatesChange={setPersonalWorkoutTemplates} onBack={() => {setTab("workouts");setView("student");}} onSave={saveWorkout} /></ModuleSurface>;
+  if (view === "workout-editor") return <ModuleSurface choices={moduleAppearance} module="treinos"><WorkoutEditor student={selectedStudent} workout={selectedWorkoutId ? selectedWorkout : null} slot={workoutEditorSlot} exerciseCatalog={exerciseCatalog} library={templateLibrary} onBack={() => {setTab("workouts");setView("student");}} onSave={saveWorkout} /></ModuleSurface>;
   if (view === "planned-session") return <ModuleSurface choices={moduleAppearance} module="treinos"><PlannedSession student={selectedStudent} workout={selectedWorkout} onBack={() => setView("student")} onSave={saveSession} /></ModuleSurface>;
   if (view === "attendance-session") {
     const slot=homePresence?.studentId===selectedStudent.id ? homePresence.slot : undefined;
@@ -2711,7 +2653,7 @@ function FinancePinModal({trust,onTrustChange,pin,error,busy,onChange,onClose,on
   return <div className="modal-backdrop"><section className="modal"><div className="modal-head"><div><h2>Financeiro protegido</h2><p className="muted">Digite seu PIN para acessar. O Financeiro ficará liberado por 10 minutos.</p></div><button className="text-button" onClick={onClose}>Fechar</button></div><form className="form-grid" autoComplete="off" onSubmit={onSubmit}><label className="full">PIN<input autoFocus className="finance-pin-input" type="text" name="dmp-finance-pin" inputMode="numeric" autoComplete="one-time-code" maxLength={4} disabled={busy} value={pin} onChange={event=>onChange(event.target.value)} placeholder="••••" /></label>{canTrust?<label className="full" style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" style={{width:20,height:20}} checked={trust} disabled={busy} onChange={event=>onTrustChange(event.target.checked)} />Confiar neste dispositivo por 30 dias</label>:null}<p className="full muted">No celular pessoal, marque “Confiar neste dispositivo” antes de digitar o PIN para acessar diretamente nos próximos 30 dias. A confiança pode ser revogada em Configurações → Segurança.</p>{error?<div className="full restriction-mini">⚠ {error}</div>:null}<button className="primary full" disabled={busy||pin.length!==4}>{busy?"Validando...":"Entrar no Financeiro"}</button></form></section></div>;
 }
 
-function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,onStudent,onKidsStudent,onMobileQuick,onMobileVoice}:{refined?:boolean;modern?:boolean;current:View;onNavigate:(view:View)=>void;logout:()=>void;students:Student[];onStudent:(id:string)=>void;onKidsStudent:(id:string)=>void;onMobileQuick:()=>void;onMobileVoice:()=>void}) {
+function Sidebar({sharedKids,refined=false,modern=false,current,onNavigate,logout,students,onStudent,onKidsStudent,onMobileQuick,onMobileVoice}:{sharedKids?:KidsData|null;refined?:boolean;modern?:boolean;current:View;onNavigate:(view:View)=>void;logout:()=>void;students:Student[];onStudent:(id:string)=>void;onKidsStudent:(id:string)=>void;onMobileQuick:()=>void;onMobileVoice:()=>void}) {
   const [mobile, setMobile] = useState(false);
   const wideScreen=useWideWorkspace();
   const wideMenu=wideScreen;
@@ -2721,11 +2663,12 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
   const [kidsSearchStudents,setKidsSearchStudents]=useState<KidsStudent[]>([]);
   useEffect(() => { setMobile(isPhoneDevice());for(const panel of ["sidebar","rail"]){const saved=localStorage.getItem(`dmp_${panel}_width`);if(saved)document.documentElement.style.setProperty(panel==="sidebar"?"--dmp-sidebar-width":"--dmp-agenda-rail-width",`${saved}px`);}}, []);
   useEffect(()=>{
-    if(mobile){setKidsSearchStudents([]);return;}
+    if(mobile||isPhoneDevice()){setKidsSearchStudents([]);return;}
     let cancelled=false;
-    parallelRead("/api/kids")
-      .then(response=>response.ok?response.json():null)
-      .then(payload=>{
+    const source=sharedKids===undefined
+      ?parallelRead("/api/kids").then(response=>response.ok?response.json():null)
+      :Promise.resolve({data:sharedKids});
+    source.then(payload=>{
         if(cancelled)return;
         const raw=payload?.data as KidsData|null;
         if(!raw){setKidsSearchStudents([]);return;}
@@ -2738,7 +2681,7 @@ function Sidebar({refined=false,modern=false,current,onNavigate,logout,students,
       })
       .catch(()=>{if(!cancelled)setKidsSearchStudents([]);});
     return()=>{cancelled=true;};
-  },[mobile]);
+  },[mobile,sharedKids]);
   const items:{view:View;icon?:string;label:string}[]=[{view:"today",icon:"🏠",label:"Hoje"},{view:"finance",label:"Financeiro"},{view:"performance",icon:"\u{1F4C8}",label:"Performance"},{view:"kids",label:"Aulas Kids"},{view:"students",icon:"👥",label:"Alunos"},{view:"assessments-overview",label:"Avaliações"},{view:"workouts-overview",label:"Treinos"},{view:"agenda",icon:"📅",label:"Agenda"},{view:"reports",icon:"📊",label:"Relatórios"},{view:"data",icon:"💾",label:"Dados"},{view:"settings",icon:"⚙️",label:"Configurações"}];
   const menuIcon=(item:typeof items[number])=>{
     const {view}=item;
@@ -3021,7 +2964,7 @@ function GlobalSearch({value,onChange,students,events,onStudent,onAgenda,onKidsS
   const eventHits=events.filter(event=>normalizeName(`${event.summary} ${event.description||""} ${event.location||""}`).includes(q)).slice(0,5);
   return <div className="global-search global-search-open"><span>⌕</span><input autoFocus value={value} onChange={e=>onChange(e.target.value)} placeholder="Buscar Personal, Kids, treino, avaliação, financeiro..."/><div className="global-search-results">{studentHits.map(hit=><button key={`${hit.student.id}-${hit.label}`} onClick={()=>{onChange("");onStudent(hit.student.id)}}><b>{hit.student.name}</b><small>{hit.label} · {hit.detail}</small></button>)}{kidsHits.map(student=><button key={`kids-${student.id}`} onClick={()=>{onChange("");onKidsStudent(student.id)}}><b>{student.name}</b><small>Kids · Abrir ficha da criança</small></button>)}{financeHits.map(item=>{const st=students.find(s=>normalizeName(s.name)===normalizeName(item.studentName));return <button key={`fin-${item.id}`} onClick={()=>{onChange("");if(st)onStudent(st.id)}}><b>{item.studentName}</b><small>Financeiro · {item.competence} · {formatStudentMoney(item.expectedAmount)}</small></button>})}{eventHits.map(event=><button key={`ev-${event.id}`} onClick={()=>{onChange("");onAgenda(calendarEventDate(event))}}><b>{event.summary}</b><small>Agenda · {formatDate(calendarEventDate(event))}</small></button>)}{!studentHits.length&&!kidsHits.length&&!financeHits.length&&!eventHits.length?<p>Nenhum resultado encontrado.</p>:null}</div></div>;
 }
-function TodayHighlights({trainingStatus="ready",retryTraining,wide=false,gears=[],events,monthEvents,monthKidsCount,monthKidsRows,notes,students,sessions,performanceActivities,monthPerformanceActivities,onAgenda,onStudent,onKids,onKidsModule,onHistory,onAssessments,onPerformance,onOpenPerformanceActivity}:{trainingStatus?:"loading"|"ready"|"error";retryTraining?:()=>void;wide?:boolean;events:CalendarEvent[];monthEvents:CalendarEvent[];monthKidsCount:number|null;monthKidsRows?:CalendarEvent[];notes:DmpNote[];students:Student[];sessions:{student:Student;session:Session}[];performanceActivities:PerformanceActivity[];monthPerformanceActivities:PerformanceActivity[];gears?:PerformanceGear[];onAgenda:(date:string)=>void;onStudent:(id:string,tab?:StudentTab)=>void;onKids:(event:CalendarEvent)=>void;onKidsModule:()=>void;onHistory:()=>void;onAssessments:()=>void;onPerformance:()=>void;onOpenPerformanceActivity:(activity:PerformanceActivity)=>void}){
+function TodayHighlights({sharedKids,trainingStatus="ready",retryTraining,wide=false,gears=[],events,monthEvents,monthKidsCount,monthKidsRows,notes,students,sessions,performanceActivities,monthPerformanceActivities,onAgenda,onStudent,onKids,onKidsModule,onHistory,onAssessments,onPerformance,onOpenPerformanceActivity}:{sharedKids?:KidsData|null;trainingStatus?:"loading"|"ready"|"error";retryTraining?:()=>void;wide?:boolean;events:CalendarEvent[];monthEvents:CalendarEvent[];monthKidsCount:number|null;monthKidsRows?:CalendarEvent[];notes:DmpNote[];students:Student[];sessions:{student:Student;session:Session}[];performanceActivities:PerformanceActivity[];monthPerformanceActivities:PerformanceActivity[];gears?:PerformanceGear[];onAgenda:(date:string)=>void;onStudent:(id:string,tab?:StudentTab)=>void;onKids:(event:CalendarEvent)=>void;onKidsModule:()=>void;onHistory:()=>void;onAssessments:()=>void;onPerformance:()=>void;onOpenPerformanceActivity:(activity:PerformanceActivity)=>void}){
   const [showSummary,setShowSummary]=useState(false);
   const [showMonthClosing,setShowMonthClosing]=useState(false);
   const [selectedMetric,setSelectedMetric]=useState<string|null>(null);
@@ -3382,7 +3325,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
   return <>
     <div className="today-highlight-grid todoist-home-grid">
 
-      {!wide?<MiniMonthCalendar onSelect={onAgenda} notes={notes}/>:null}
+      {!wide?<MiniMonthCalendar sharedKids={sharedKids} onSelect={onAgenda} notes={notes}/>:null}
 
       {wide&&summaryTarget?createPortal(summaryCard,summaryTarget):summaryCard}
 
@@ -3414,7 +3357,7 @@ const monthAssessmentRows=students.flatMap(student=>student.assessments.filter(i
   </>;
 }
 
-function MiniMonthCalendar({onSelect,notes,wide=false}:{wide?:boolean;onSelect:(date:string)=>void;notes:DmpNote[]}){
+function MiniMonthCalendar({onSelect,notes,wide=false,sharedKids}:{sharedKids?:KidsData|null;wide?:boolean;onSelect:(date:string)=>void;notes:DmpNote[]}){
   const todoistDates=todoistCalendarDates(notes);
   const now=new Date();
   const [cursor,setCursor]=useState(()=>new Date(now.getFullYear(),now.getMonth(),1));
@@ -3428,9 +3371,11 @@ function MiniMonthCalendar({onSelect,notes,wide=false}:{wide?:boolean;onSelect:(
 
   useEffect(()=>{
     let cancelled=false;
-    parallelRead("/api/kids")
-      .then(response=>response.ok?response.json():Promise.reject())
-      .then(raw=>{
+    if(sharedKids===null){setEventData([]);return;}
+    const source=sharedKids===undefined
+      ?parallelRead("/api/kids").then(response=>response.ok?response.json():Promise.reject())
+      :Promise.resolve({data:sharedKids});
+    source.then(raw=>{
         if(cancelled)return;
         const data=normalizeKidsData(raw?.data??raw);
         const source=(data?.events||[]).filter(event=>event.status!=="CANCELLED");
@@ -3460,7 +3405,7 @@ function MiniMonthCalendar({onSelect,notes,wide=false}:{wide?:boolean;onSelect:(
       .catch(()=>{if(!cancelled)setEventData([]);});
 
     return()=>{cancelled=true;};
-  },[]);
+  },[sharedKids]);
 
   const eventsByDate=new Map<string,typeof eventData>();
 
@@ -4868,7 +4813,8 @@ function WorkoutSlotsPanel({student,onEdit,onStart,onArchive,onClear,onCopy}:{st
   </div>;
 }
 
-function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,onTemplatesChange,onBack,onSave}:{student:Student;workout:Workout|null;slot:WorkoutSlot;exerciseCatalog:string[];personalTemplates:PersonalWorkoutTemplate[];onTemplatesChange:(templates:PersonalWorkoutTemplate[])=>void;onBack:()=>void;onSave:(workout:Workout)=>void}) {
+function WorkoutEditor({student,workout,slot,exerciseCatalog,library,onBack,onSave}:{student:Student;workout:Workout|null;slot:WorkoutSlot;exerciseCatalog:string[];library:ReturnType<typeof useWorkoutTemplates100<PersonalWorkoutTemplate>>;onBack:()=>void;onSave:(workout:Workout)=>void}) {
+  const personalTemplates = library.items || [];
   const initialProtocol=workout?.protocol||"CONVENTIONAL";
   const [name,setName]=useState(workout?.name||`Treino ${slot}`);
   const [week,setWeek]=useState(workout?.week||1);
@@ -5127,7 +5073,8 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
     })));
   }
 
-  function saveAsPersonalTemplate(){
+  async function saveAsPersonalTemplate(){
+    if(!library.ready)return;
     const cleanExercises=exercises
       .filter(exercise=>exercise.name.trim())
       .map((exercise,index)=>({
@@ -5175,8 +5122,8 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
       updatedAt:now
     };
 
-    onTemplatesChange([template,...personalTemplates]);
-    alert(`Modelo “${templateName}” salvo na Biblioteca de Treinos.`);
+    if(await library.save([template,...personalTemplates]))
+      alert(`Modelo “${templateName}” salvo na Biblioteca de Treinos.`);
   }
 
   function renamePersonalTemplate(template:PersonalWorkoutTemplate){
@@ -5187,7 +5134,7 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
       return;
     }
 
-    onTemplatesChange(personalTemplates.map(item=>
+    void library.save(personalTemplates.map(item=>
       item.id===template.id
         ?{...item,name:nextName,updatedAt:new Date().toISOString()}
         :item
@@ -5196,7 +5143,7 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
 
   function deletePersonalTemplate(template:PersonalWorkoutTemplate){
     if(!confirm(`Excluir o modelo “${template.name}” da biblioteca?`))return;
-    onTemplatesChange(personalTemplates.filter(item=>item.id!==template.id));
+    void library.save(personalTemplates.filter(item=>item.id!==template.id));
   }
 
   function applyTemplate(template:WorkoutTemplate){
@@ -5434,7 +5381,7 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
         <button
           type="button"
           className="primary"
-          disabled={!exercises.some(ex=>ex.name.trim())}
+          disabled={!library.ready || !exercises.some(ex=>ex.name.trim())}
           onClick={saveAsPersonalTemplate}
         >
           ⭐ Salvar como modelo
@@ -5444,10 +5391,17 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
       <div className="personal-workout-library">
         <div className="personal-workout-library-title">
           <strong>Meus modelos</strong>
-          <span>{personalTemplates.length} salvo{personalTemplates.length===1?"":"s"}</span>
+          {library.saving ? <span role="status">Salvando…</span> : library.ready &&
+            <span>{personalTemplates.length} salvo{personalTemplates.length===1?"":"s"}</span>}
         </div>
 
-        {personalTemplates.length?
+        {library.error?
+          <div className="empty-review compact-empty">
+            <span role="alert">{library.error}</span>
+            <button className="secondary" type="button" onClick={library.retry}>Recarregar modelos</button>
+          </div>
+        : !library.items ? <p role="status">Carregando modelos…</p>
+        : personalTemplates.length?
           <div className="personal-workout-template-grid">
             {personalTemplates.map(template=>
               <article className="personal-workout-template-card" key={template.id}>
@@ -5470,6 +5424,7 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
                   <button
                     type="button"
                     className="secondary"
+                    disabled={!library.ready}
                     onClick={()=>renamePersonalTemplate(template)}
                   >
                     Renomear
@@ -5478,6 +5433,7 @@ function WorkoutEditor({student,workout,slot,exerciseCatalog,personalTemplates,o
                   <button
                     type="button"
                     className="danger-link"
+                    disabled={!library.ready}
                     onClick={()=>deletePersonalTemplate(template)}
                   >
                     Excluir
@@ -6428,11 +6384,29 @@ function findPreviousExercise(student:Student,name:string){
 function normalizeName(value:string){return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
 const CALENDAR_STUDENT_ALIASES:Record<string,string>={bruna:"bruna sickler"};
 function matchCalendarEvents(events:CalendarEvent[],students:Student[],maintenanceCandidates=false):CalendarEvent[]{
-  const active=students.filter(student=>student.status==="ACTIVE");
-  // Inactive students still reserve their identity: archiving must not make a
-  // shared first name, surname or abbreviation identify a different student.
+  // Compute identities once per response. Inactive names still reserve aliases.
+  const people=students.map(student=>{
+    const full=normalizeName(student.name);
+    const words=full.split(" ").filter(Boolean);
+    return {student,full,words,parts:words.filter(word=>word.length>1)};
+  });
+  const active=people.filter(person=>person.student.status==="ACTIVE");
+  const knownTokens=new Set(people.flatMap(person=>person.words));
   const firstNameCount=new Map<string,number>();
-  students.forEach(student=>{const first=normalizeName(student.name).split(" ").filter(Boolean)[0];if(first)firstNameCount.set(first,(firstNameCount.get(first)||0)+1);});
+  const uniqueWord=new Map<string,Student|null>();
+  for(const {student,words} of people){
+    const first=words[0];
+    if(first)firstNameCount.set(first,(firstNameCount.get(first)||0)+1);
+    for(const word of new Set(words))uniqueWord.set(word,uniqueWord.has(word)?null:student);
+  }
+  const prefixOwners=new Map<string,Student|null>();
+  function prefixOwner(token:string){
+    if(!prefixOwners.has(token)){
+      const candidates=people.filter(person=>person.words[0]?.startsWith(token));
+      prefixOwners.set(token,candidates.length===1?candidates[0].student:null);
+    }
+    return prefixOwners.get(token);
+  }
   return events.map(event=>{
     if(event.allDay)return {...event,matchedStudentId:null,matchedStudentIds:[]};
     const title=normalizeName(event.summary||"");
@@ -6442,34 +6416,27 @@ function matchCalendarEvents(events:CalendarEvent[],students:Student[],maintenan
     const searchable=title;
     const padded=` ${searchable} `;
     const tokens=new Set(searchable.split(" ").filter(Boolean));
-    const matches=active.filter(student=>{
-      const full=normalizeName(student.name);
-      const parts=full.split(" ").filter(part=>part.length>1);
+    const tokenList=[...tokens];
+    const matches=active.filter(({student,full,parts})=>{
       if(!parts.length)return false;
       const first=parts[0];
       const firstLast=parts.length>=2?`${first} ${parts[parts.length-1]}`:"";
       if(full&&padded.includes(` ${full} `))return true;
       if(firstLast&&padded.includes(` ${firstLast} `))return true;
-      if([...tokens].some(token=>CALENDAR_STUDENT_ALIASES[token]===full))return true;
+      if(tokenList.some(token=>CALENDAR_STUDENT_ALIASES[token]===full))return true;
       if(first.length>=3&&firstNameCount.get(first)===1&&tokens.has(first))return true;
       // Aceita qualquer parte única do nome, inclusive sobrenomes usados na agenda.
       if(parts.some(part=>{
         if(part.length<3||!tokens.has(part))return false;
-        const candidates=students.filter(item=>normalizeName(item.name).split(" ").filter(Boolean).includes(part));
-        return candidates.length===1&&candidates[0].id===student.id;
+        return uniqueWord.get(part)?.id===student.id;
       }))return true;
       // Aceita abreviações como "Gra" somente quando apontam para um único aluno cadastrado, incluindo inativos.
-      return [...tokens].some(token=>{
-        if(token.length<3||!first.startsWith(token))return false;
-        const candidates=students.filter(item=>normalizeName(item.name).split(" ").filter(Boolean)[0]?.startsWith(token));
-        return candidates.length===1&&candidates[0].id===student.id;
-      });
-    });
+      return tokenList.some(token=>token.length>=3&&first.startsWith(token)&&prefixOwner(token)?.id===student.id);
+    }).map(person=>person.student);
     // Maintenance discovers candidates first and independently checks identity, ownership and conflicts.
     if(maintenanceCandidates)return projectRoster(event,matches.map(s=>s.id),students);
     const roster=event.calendarRoster;
     const edits=[...(roster?.rules||[]),...(roster?.single?.eventId===event.id?[roster.single]:[])];
-    const knownTokens=new Set(students.flatMap(s=>normalizeName(s.name).split(" ")));
     const onlyRoster=Boolean(title)&&[...tokens].every(token=>["aula","personal","treino","e","de","do","da"].includes(token)||knownTokens.has(token)||token.length>=3&&[...knownTokens].some(n=>n.startsWith(token)));
     const lessonLabel=/^(aula|personal|treino)\b/.test(title);
     // Stored occurrence IDs tie historical rosters to the same Google series.
